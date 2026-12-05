@@ -7,6 +7,7 @@ import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { useFollows } from '@/hooks/useFollows';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
+import { useMounted } from '@/hooks/useMounted';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
 import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import type {
@@ -114,7 +115,11 @@ export function HomePage({
 }: HomePageProps) {
   const { followedComps } = useFollows();
   const tMenu = useTranslations('megaMenu');
-  const patches = useLiveFixtures();
+  const mounted = useMounted();
+  const livePatches = useLiveFixtures();
+  // The app shell can fill the query cache before Home hydrates. Keep its first render
+  // on the server snapshot, then apply the latest live fixtures and featured selection.
+  const patches = mounted ? livePatches : null;
   const [nowMs, setNowMs] = useState(snapshot);
   const [day, setDay] = useState(todayKey);
   const [filter, setFilter] = useState<HomeFilter>('all');
@@ -141,7 +146,9 @@ export function HomePage({
   });
 
   const newestSelection =
-    selection && selection.observedAt >= (featured?.observedAt ?? 0) ? selection : featured;
+    mounted && selection && selection.observedAt >= (featured?.observedAt ?? 0)
+      ? selection
+      : featured;
 
   function featuredCompetitionName(item: FeaturedItem): string {
     const competition = item.competition;
@@ -174,7 +181,7 @@ export function HomePage({
   const priority = (id: number) => competitions[id]?.priority ?? 100;
 
   const patched = useMemo(() => {
-    if (patches.size === 0) return fixtures;
+    if (!patches?.size) return fixtures;
     return fixtures.map((f) => {
       const p = patches.get(f.id);
       if (!p || (p.liveRevision ?? 0) < (f.liveRevision ?? 0)) return f;
@@ -195,7 +202,7 @@ export function HomePage({
     ? { ...heroItem.fixture, kickoffAt: new Date(heroItem.fixture.kickoffAt) }
     : null;
   if (hero && isLive(hero.statusCode)) {
-    const patch = patches.get(hero.id);
+    const patch = patches?.get(hero.id);
     // The score may update within the live slot. Kick-off and full-time move slots together
     // only when the edition publishes its next selection.
     if (
