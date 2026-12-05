@@ -6,12 +6,7 @@ import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
-import {
-  buildGraph,
-  buildWebPage,
-  buildBreadcrumbList,
-  buildFixtureItemList,
-} from '@/lib/seo/jsonld';
+import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
 import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
 import { db } from '@/lib/db/client';
@@ -244,25 +239,8 @@ export async function renderLeaguePage(
             baseUrl: BASE_URL,
             type: 'CollectionPage',
             hasBreadcrumb: true,
-            mainEntityId: `${pageUrl}#fixtures`,
           }),
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
-          buildFixtureItemList({
-            fixtures: fixtures
-              .filter((f) => f.homeTeam && f.awayTeam)
-              .map((f) => ({
-                id: f.id,
-                kickoffAt: f.kickoffAt,
-                statusCode: f.statusCode,
-                homeName: teamLabel(f.homeTeam, locale),
-                awayName: teamLabel(f.awayTeam, locale),
-                homeSlug: f.homeTeam!.slug,
-                awaySlug: f.awayTeam!.slug,
-              })),
-            locale,
-            baseUrl: BASE_URL,
-            pageUrl,
-          }),
         )}
       />
       <div className={`mc ${mcFont.variable}`}>

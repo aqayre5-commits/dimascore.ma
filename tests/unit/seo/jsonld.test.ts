@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildFixtureItemList,
   buildGraph,
   buildSportsEventMatch,
   buildWebSite,
@@ -164,54 +163,5 @@ describe('buildWebSite', () => {
     expect(node).not.toHaveProperty('potentialAction');
     expect(JSON.stringify(buildGraph(node))).not.toContain('recherche');
     expect(JSON.stringify(node)).not.toContain('SearchAction');
-  });
-});
-
-describe('buildFixtureItemList', () => {
-  it('uses the locale url and EventScheduled for a finished match, with no score property', () => {
-    const list = buildFixtureItemList({
-      fixtures: [
-        {
-          id: 1528862,
-          kickoffAt: new Date('2026-09-24T18:45:00.000Z'),
-          statusCode: 'FT',
-          homeName: 'Netherlands',
-          awayName: 'Germany',
-          homeSlug: 'netherlands-1118',
-          awaySlug: 'germany-25',
-        },
-      ],
-      locale: 'en',
-      baseUrl: base,
-      pageUrl: `${base}/en/competition/uefa/nations-league`,
-    });
-    const item = (list?.itemListElement as { item: Record<string, unknown> }[])[0].item;
-    expect(item.url).toBe(`${base}/en/match/netherlands-germany-1528862`);
-    expect(item.eventStatus).toBe(SCHEDULED);
-    expect(item).not.toHaveProperty('homeScore');
-    expect(item).not.toHaveProperty('awayScore');
-  });
-});
-
-describe('buildFixtureItemList names in the page language', () => {
-  it('uses ضد, not vs, on /ar', () => {
-    const list = buildFixtureItemList({
-      fixtures: [
-        {
-          id: 977345,
-          kickoffAt: new Date('2022-12-06T15:00:00.000Z'),
-          statusCode: 'PEN',
-          homeName: 'المغرب',
-          awayName: 'إسبانيا',
-          homeSlug: 'morocco-31',
-          awaySlug: 'spain-9',
-        },
-      ],
-      locale: 'ar',
-      baseUrl: base,
-      pageUrl: `${base}/ar/competition/x/y`,
-    });
-    expect(JSON.stringify(list)).toContain('المغرب ضد إسبانيا');
-    expect(JSON.stringify(list)).not.toContain(' vs ');
   });
 });

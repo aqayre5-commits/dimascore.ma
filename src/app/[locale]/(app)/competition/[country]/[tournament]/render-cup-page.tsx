@@ -31,14 +31,8 @@ import { DynamicKnockoutBracket } from '@/components/tournament/DynamicKnockoutB
 import { buildDynamicBracket } from '@/lib/constants/dynamic-bracket-builder';
 import { WCFixturesTab } from '@/components/tournament/WCFixturesTab';
 import { BestThirdTab } from '@/components/tournament/BestThirdTab';
-import { sameAsForCompetition } from '@/lib/constants/entity-links';
 import { JsonLd } from '@/components/seo/JsonLd';
-import {
-  buildGraph,
-  buildWebPage,
-  buildSportsEventTournament,
-  buildBreadcrumbList,
-} from '@/lib/seo/jsonld';
+import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
 import { computeBestThirdPlaced } from '@/lib/standings/best-third';
 import type { TournamentPhase } from '@/components/tournament/StatusDescriptor';
@@ -510,17 +504,6 @@ export async function renderCupPage(
                   locale,
                   baseUrl: BASE_URL,
                   hasBreadcrumb: true,
-                }),
-                buildSportsEventTournament({
-                  url: cupContent?.urls[locale] ?? '',
-                  tournamentName: pageTitle,
-                  alternateNames: cupContent
-                    ? Object.values(cupContent.titles).filter((t) => t !== pageTitle)
-                    : [],
-                  kickoffDate: metadata.kickoffDate,
-                  finalDate: metadata.finalDate,
-                  hostCountryCodes: metadata.hostCountryCodes,
-                  sameAs: sameAsForCompetition(competitionId),
                 }),
                 buildBreadcrumbList(breadcrumbSegments, cupContent?.urls[locale] ?? '', BASE_URL),
               )}
