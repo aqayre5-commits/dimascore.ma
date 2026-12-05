@@ -24,6 +24,20 @@ describe('competition logo resolvers', () => {
     });
   });
 
+  it.each([
+    [39, 'premier-league'],
+    [140, 'la-liga'],
+  ])('uses the lossless local header for the known provider artwork for %i', (id, slug) => {
+    const provider = `https://media.api-sports.io/football/leagues/${id}.png`;
+    expect(resolveCompetitionHeaderLogo(id, provider)).toBe(`/competitions/${slug}-header.webp`);
+    expect(resolveCompetitionHeaderLogo(id, 'https://example.com/new-mark.png')).toBe(
+      'https://example.com/new-mark.png',
+    );
+    expect(resolveCompetitionRailLogos(id, provider)).toEqual({
+      logo: `/competitions/rail/${id}.svg`,
+    });
+  });
+
   it.each([6, 36])('uses the supplied AFCON 2027 logo for competition %i', (id) => {
     const path = '/competitions/afcon-2027.svg';
     expect(resolveCompetitionLogo(id, null, 'missing', 2027)).toBe(path);

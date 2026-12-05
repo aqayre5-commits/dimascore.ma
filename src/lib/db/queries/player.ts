@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { eq, and, or, asc, desc, gt, inArray, lte, sql } from 'drizzle-orm';
+import { eq, and, or, asc, desc, gt, inArray, lte, min, sql } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '../schema';
 import type { FixtureWithTeams } from '../queries';
@@ -377,11 +377,13 @@ export async function getPlayerTransfers(
   db: NeonHttpDatabase<typeof schema>,
   playerId: number,
 ): Promise<PlayerTransfer[]> {
+  const { id, date, type, fee, fromTeamId, toTeamId } = schema.transfers;
   const rows = await db
-    .select()
+    .select({ id: min(id).mapWith(id), date, type, fee, fromTeamId, toTeamId })
     .from(schema.transfers)
     .where(eq(schema.transfers.playerId, playerId))
-    .orderBy(desc(schema.transfers.date));
+    .groupBy(date, type, fee, fromTeamId, toTeamId)
+    .orderBy(desc(date), asc(min(id)));
 
   if (rows.length === 0) return [];
 
@@ -417,19 +419,13 @@ export async function getPlayerTrophies(
   db: NeonHttpDatabase<typeof schema>,
   playerId: number,
 ): Promise<PlayerTrophy[]> {
-  const rows = await db
-    .select({
-      id: schema.playerTrophies.id,
-      league: schema.playerTrophies.league,
-      country: schema.playerTrophies.country,
-      season: schema.playerTrophies.season,
-      place: schema.playerTrophies.place,
-    })
+  const { id, league, country, season, place } = schema.playerTrophies;
+  return db
+    .select({ id: min(id).mapWith(id), league, country, season, place })
     .from(schema.playerTrophies)
     .where(eq(schema.playerTrophies.playerId, playerId))
-    .orderBy(desc(schema.playerTrophies.season));
-
-  return rows;
+    .groupBy(league, country, season, place)
+    .orderBy(desc(season), asc(min(id)));
 }
 
 // ── Last N ratings for sparkline ──

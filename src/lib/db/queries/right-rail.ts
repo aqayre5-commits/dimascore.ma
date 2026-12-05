@@ -1,13 +1,12 @@
-import { eq, and, asc, desc, inArray, gte, lt, sql } from 'drizzle-orm';
+import { eq, and, asc, inArray, gte, lt, sql } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '../schema';
-import type { HomeFixture } from './homepage';
 import type { StandingRow } from '../queries';
 import { applyComputedStandings } from '@/lib/standings/compute';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { hydrateTeams, type TeamSnapshot } from '../queries-hydrate';
-import { LIVE_CODES_ARRAY, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
+import { LIVE_CODES_ARRAY } from '@/lib/match-status';
 import { toSiteDateKey } from '@/lib/utils/date';
 import { usableLogoUrl } from '@/lib/logos/status';
 import { flagImageSrc } from '@/lib/logos/flag-src';
@@ -30,9 +29,6 @@ const DISPLAYABLE = sql`
     )
   )
 `;
-// Statuses that produced an official scored result (excludes CANC + ABD where no winner).
-const FINISHED_CODES: string[] = [...SCORED_STATUSES_ARRAY];
-
 export interface RightRailFixture {
   id: number;
   kickoffAt: Date;
@@ -42,8 +38,8 @@ export interface RightRailFixture {
   /** Real group (e.g. "Group A") for group-stage matches, resolved from standings; else null. */
   groupLabel: string | null;
   /**
-   * Short context label rendered after the competition name on featured-match cards (hero,
-   * HomeNextMatch, etc.). Adapts by tournament shape: 'Group A' for group stage, 'R32'/'QF'/
+   * Short context label rendered after the competition name on featured-match cards.
+   * Adapts by tournament shape: 'Group A' for group stage, 'R32'/'QF'/
    * 'SF'/'F'/'3rd' for knockout, 'MD 14' for league rounds, null when round can't be
    * classified (friendlies, oddly-named qualifiers). Replaces the brittle
    * `groupLabel ?? round` fallback that mis-rendered 'Group F' for R32 matches.

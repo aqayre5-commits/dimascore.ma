@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { type LogoStatus } from '@/lib/logos/status';
+import { compactCompetitionLogoSrc } from '@/lib/constants/competition-logos';
 import { compactTeamLogoSrc } from '@/lib/constants/team-logos';
 import { FallbackMark, type FallbackMarkProps } from './FallbackMark';
 import { flagImageSrc } from '@/lib/logos/flag-src';
@@ -14,6 +15,10 @@ export type TeamMarkProps = FallbackMarkProps & {
   teamId?: number | null;
   alt?: string;
   invert?: boolean;
+  /** The page's above-the-fold identity mark. */
+  priority?: boolean;
+  /** CSS gives this mark a slot of at most 32px when no numeric size is set. */
+  compact?: boolean;
 };
 
 /**
@@ -31,13 +36,16 @@ export function TeamMark({
   className,
   size,
   sizeVar,
+  compact,
+  priority,
   ...rest
 }: TeamMarkProps) {
   const [failed, setFailed] = useState(false);
   const image = failed
     ? null
     : flagImageSrc({ teamId, countryCode, logoUrl: src, isNational, logoStatus: status });
-  const display = compactTeamLogoSrc(image, size);
+  const compactSize = size ?? (compact ? 32 : undefined);
+  const display = compactCompetitionLogoSrc(compactTeamLogoSrc(image, compactSize), compactSize);
 
   if (display) {
     const cls = [className, invert ? 'logo-invert' : null].filter(Boolean).join(' ') || undefined;
@@ -51,7 +59,8 @@ export function TeamMark({
         width={size}
         height={size}
         style={style}
-        loading={size && size >= 64 ? 'eager' : 'lazy'}
+        loading={priority || (size && size >= 64) ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : undefined}
         decoding="async"
         onError={() => setFailed(true)}
       />

@@ -28,4 +28,22 @@ describe('competition player rankings', () => {
     expect(positions.map(([, position]) => Number(position))).toEqual([1, 2, 3, 4]);
     expect(totals.map(([, value]) => Number(value))).toEqual([9, 6, 6, 4]);
   });
+
+  it('renders only the first 20 rows until the ranking is expanded', () => {
+    const players = Array.from({ length: 25 }, (_, index) => ({
+      id: index + 1,
+      slug: `player-${index + 1}`,
+      name: `Player ${index + 1}`,
+      team: 'Club',
+      teamLogo: null,
+      value: 25 - index,
+    }));
+    const table = renderToStaticMarkup(
+      createElement(PlayerRanking, { title: 'Goals', players, locale: 'en' }),
+    );
+
+    expect(table.match(/<td class="stand-pos">/g)).toHaveLength(20);
+    expect(table).not.toContain('/joueur/player-21');
+    expect(table).toContain('aria-expanded="false"');
+  });
 });

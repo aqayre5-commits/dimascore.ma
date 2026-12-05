@@ -1368,10 +1368,6 @@ html:not([data-theme='light']) .pl .standing-live {
   line-height: 1.4;
 }
 
-.player-ranking[data-open='false'] tbody tr:nth-child(n + 21) {
-  display: none;
-}
-
 .player-ranking > button {
   display: flex;
   align-items: center;

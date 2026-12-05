@@ -18,6 +18,10 @@ export const SHORT_MATCH_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
  */
 export const SITE_TZ = 'Africa/Casablanca';
 
+const dayKeyFormatters = new Map<string, Intl.DateTimeFormat>();
+const shortDateLabelFormatters = new Map<Locale, Intl.DateTimeFormat>();
+const MAX_DAY_KEY_FORMATTERS = 32;
+
 /**
  * Format a match kickoff time for display.
  *
@@ -70,27 +74,27 @@ export function formatSeason(year: number): string {
 }
 
 /**
- * Format a date-key string (YYYY-MM-DD) as a readable label.
- * Returns `todayLabel` if the key matches today's date.
- *
- * "Today" is decided in the site timezone (matching the server-side day bucketing),
- * not the viewer's — deterministic across SSR and hydration, no mismatch.
- */
-/**
  * Calendar-day key (`YYYY-MM-DD`) for an instant, in the site timezone. Use this for day-grouping
  * so groups line up with the "today" test in `formatDateLabel` — grouping by UTC instead
  * (`toISOString().slice(0,10)`) mis-buckets any kickoff near the UTC/local midnight boundary.
  */
 export function toSiteDateKey(date: Date, timeZone: string | undefined = SITE_TZ): string {
-  // en-CA yields YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  let formatter = dayKeyFormatters.get(timeZone);
+  if (!formatter) {
+    // en-CA yields YYYY-MM-DD. Reuse the formatter across every fixture in the same zone.
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    if (dayKeyFormatters.size >= MAX_DAY_KEY_FORMATTERS) dayKeyFormatters.clear();
+    dayKeyFormatters.set(timeZone, formatter);
+  }
+  return formatter.format(date);
 }
 
+/** Format a date key, or return the supplied label if it is today in the selected time zone. */
 export function formatDateLabel(
   dateKey: string,
   locale: Locale,
@@ -99,11 +103,15 @@ export function formatDateLabel(
 ): string {
   if (todayLabel && dateKey === toSiteDateKey(new Date(), timeZone)) return todayLabel;
 
-  const d = new Date(dateKey + 'T12:00:00Z');
-  return new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-    ...SHORT_MATCH_DATE_OPTIONS,
-    timeZone: 'UTC',
-  }).format(d);
+  let formatter = shortDateLabelFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+      ...SHORT_MATCH_DATE_OPTIONS,
+      timeZone: 'UTC',
+    });
+    shortDateLabelFormatters.set(locale, formatter);
+  }
+  return formatter.format(new Date(dateKey + 'T12:00:00Z'));
 }
 
 /**

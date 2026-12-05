@@ -156,7 +156,7 @@ async function main() {
     const apiUrl = canonicalApiUrl(row.kind, row.id, row.url);
     const api = await classifyLogoUrl(apiUrl, { cache, timeoutMs: 8000 });
     let displayStatus: LogoStatus = api.status;
-    // Bundled / curated assets (e.g. /competitions/wc-2026-trophy.png) are display-ok
+    // Bundled / curated assets (e.g. /competitions/wc-2026.svg) are display-ok
     // even when the API file is a placeholder or the stored URL is a relative path.
     if (isLocalAsset(row.displayUrl) || isLocalAsset(row.url)) {
       displayStatus = 'ok';

@@ -9,8 +9,6 @@
  * over the network, never the source of truth.
  */
 
-import type { TeamSnapshot } from '@/lib/db/queries-hydrate';
-import type { DayFixture } from '@/lib/db/queries/fixtures-by-day';
 import type { TickerFixture } from '@/lib/db/queries';
 import type { MatchDetail } from '@/lib/db/queries/match-detail';
 
@@ -85,24 +83,6 @@ export function previewFromFixtureRow(p: {
     extraMinute: p.extraMinute ?? null,
     kickoffAt: typeof p.kickoffAt === 'string' ? p.kickoffAt : p.kickoffAt.toISOString(),
     competition: p.competition ?? null,
-  };
-}
-
-/** Homepage day fixtures — competition is optional (lives on the parent group). */
-export function previewFromDayFixture(
-  f: DayFixture,
-  competition?: { name: Record<string, string>; slug: string } | null,
-): MatchHeaderPreview {
-  return {
-    homeTeam: normalizeTeam(f.homeTeam as TeamSnapshot | null),
-    awayTeam: normalizeTeam(f.awayTeam as TeamSnapshot | null),
-    homeScore: f.homeScore,
-    awayScore: f.awayScore,
-    statusCode: f.statusCode,
-    minute: f.minute,
-    extraMinute: f.extraMinute ?? null,
-    kickoffAt: f.kickoffAt.toISOString(),
-    competition: competition ?? null,
   };
 }
 

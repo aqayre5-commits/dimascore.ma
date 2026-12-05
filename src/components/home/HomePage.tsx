@@ -356,6 +356,7 @@ export function HomePage({
                     label: s.label,
                     icon: (
                       <TeamMark
+                        compact
                         className="mark"
                         src={s.logo}
                         name={s.label}

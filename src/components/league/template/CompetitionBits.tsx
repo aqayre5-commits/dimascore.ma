@@ -147,6 +147,8 @@ function Crest({
   src,
   status,
   sizeVar,
+  compact,
+  priority,
   invert,
   name,
   shortName,
@@ -160,6 +162,8 @@ function Crest({
   src: string | null | undefined;
   status?: LogoStatus | null;
   sizeVar?: string;
+  compact?: boolean;
+  priority?: boolean;
   invert?: boolean;
   name?: string | Record<string, string> | null;
   shortName?: string | Record<string, string> | null;
@@ -176,6 +180,8 @@ function Crest({
       src={src}
       status={status}
       sizeVar={sizeVar}
+      compact={compact}
+      priority={priority}
       invert={invert}
       name={name}
       shortName={shortName}
@@ -273,7 +279,7 @@ export function CompetitionIdentity({
 
   return (
     <div className="pl-identity">
-      <Crest src={logoSrc} invert={invertLogo} name={name} variant="competition" />
+      <Crest src={logoSrc} invert={invertLogo} name={name} variant="competition" priority />
       <div>
         <h1>{name}</h1>
         {countryName && (
@@ -428,6 +434,7 @@ export function UpcomingCard({
         <div className="pair">
           <div className="teamline">
             <Crest
+              compact
               src={fixture.homeTeam?.logoUrl}
               status={fixture.homeTeam?.logoStatus}
               isNational={fixture.homeTeam?.isNational}
@@ -450,6 +457,7 @@ export function UpcomingCard({
           </div>
           <div className="teamline">
             <Crest
+              compact
               src={fixture.awayTeam?.logoUrl}
               status={fixture.awayTeam?.logoStatus}
               isNational={fixture.awayTeam?.isNational}
@@ -882,6 +890,7 @@ export function CompetitionMatchRow({
         <div className="duo">
           <div className={`teamline${awayWon ? ' is-loser' : ''}`}>
             <Crest
+              compact
               src={fixture.homeTeam?.logoUrl}
               status={fixture.homeTeam?.logoStatus}
               isNational={fixture.homeTeam?.isNational}
@@ -907,6 +916,7 @@ export function CompetitionMatchRow({
           </div>
           <div className={`teamline${homeWon ? ' is-loser' : ''}`}>
             <Crest
+              compact
               src={fixture.awayTeam?.logoUrl}
               status={fixture.awayTeam?.logoStatus}
               isNational={fixture.awayTeam?.isNational}
@@ -1094,6 +1104,7 @@ export function StandingsTable({
             const team = (
               <>
                 <Crest
+                  compact
                   src={row.team?.logoUrl}
                   status={row.team?.logoStatus}
                   isNational={row.team?.isNational}
@@ -1199,9 +1210,11 @@ export function PlayerRanking({
       </section>
     );
   }
-  const canToggle = players.length > 20;
+  const collapsedLimit = 20;
+  const canToggle = players.length > collapsedLimit;
+  const visiblePlayers = canToggle && !open ? players.slice(0, collapsedLimit) : players;
   return (
-    <section className="player-ranking" data-open={open ? 'true' : 'false'}>
+    <section className="player-ranking">
       {!hideTitle ? (
         <div className="pl-head">
           <h2>{title}</h2>
@@ -1226,12 +1239,12 @@ export function PlayerRanking({
           </tr>
         </thead>
         <tbody>
-          {players.map((p, i) => (
+          {visiblePlayers.map((p, i) => (
             <tr key={`${p.id}-${p.team}-${i}`}>
               <td className="stand-pos">{i + 1}</td>
               <td>
                 <IntentLink className="player-cell" href={`/${locale}/joueur/${p.slug}`}>
-                  <Crest src={p.teamLogo} name={p.team} />
+                  <Crest compact src={p.teamLogo} name={p.team} />
                   <bdi>{p.name}</bdi>
                 </IntentLink>
               </td>
@@ -1241,7 +1254,7 @@ export function PlayerRanking({
         </tbody>
       </table>
       {canToggle && (
-        <button type="button" onClick={() => setOpen((v) => !v)}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? t('showFewer') : t('viewMore')}
           <Chevron />
         </button>
@@ -1355,6 +1368,7 @@ function ClubLinks({ teams, locale }: { teams: CompetitionClub[]; locale: Locale
     <li key={team.id}>
       <IntentLink className="pl-club-link" href={teamHref(locale, team)}>
         <Crest
+          compact
           src={team.logoUrl}
           status={team.logoStatus}
           name={team.name}

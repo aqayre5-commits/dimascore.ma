@@ -32,6 +32,52 @@ const RAIL_THEMED_LOGOS: Partial<Record<number, { logo: string; darkLogo: string
   },
 };
 
+const PROVIDER_COMPETITION_PNG = /^https:\/\/media\.api-sports\.io\/football\/leagues\/(\d+)\.png$/;
+
+// Lossless copies of the current artwork, preserving every source pixel for the larger headers.
+const PROVIDER_HEADER_COPIES = new Map([
+  [
+    'https://media.api-sports.io/football/leagues/39.png',
+    '/competitions/premier-league-header.webp',
+  ],
+  ['https://media.api-sports.io/football/leagues/140.png', '/competitions/la-liga-header.webp'],
+]);
+
+// 96 px copies of the provider artwork already used in the rail. Provider images
+// with identical pixels share a file. Full-size and edition-specific art stays in place.
+const COMPACT_PROVIDER_COMPETITION_LOGOS = new Map([
+  [8, 490],
+  [29, 29],
+  [44, 44],
+  [82, 82],
+  [139, 139],
+  [142, 142],
+  [301, 301],
+  [480, 480],
+  [490, 490],
+  [524, 524],
+  [538, 538],
+  [587, 490],
+  [822, 822],
+  [920, 490],
+  [950, 490],
+  [953, 538],
+  [960, 960],
+  [973, 1015],
+  [1015, 1015],
+  [1191, 1191],
+]);
+
+export function compactCompetitionLogoSrc(src: string | null, size?: number): string | null {
+  if (!src || size == null || size > 32) return src;
+  if (src === COMPETITION_LOGO_OVERRIDES[922]) return '/competitions/rail/wafcon-trophy-96.webp';
+  const headerCopy = PROVIDER_HEADER_COPIES.get(src);
+  if (headerCopy) return headerCopy;
+  const match = src.match(PROVIDER_COMPETITION_PNG);
+  const compactId = match && COMPACT_PROVIDER_COMPETITION_LOGOS.get(Number(match[1]));
+  return compactId ? `/competitions/rail/${compactId}-96.webp` : src;
+}
+
 /** The custom logo for a competition if one exists, otherwise the provided DB logo url. */
 export function resolveCompetitionLogo(
   competitionId: number | null | undefined,
@@ -78,5 +124,6 @@ export function resolveCompetitionHeaderLogo(
   if (competitionId != null && COMPETITION_LOGO_FULL[competitionId]) {
     return COMPETITION_LOGO_FULL[competitionId];
   }
-  return resolveCompetitionLogo(competitionId, dbLogoUrl, logoStatus, seasonYear);
+  const source = resolveCompetitionLogo(competitionId, dbLogoUrl, logoStatus, seasonYear);
+  return source ? (PROVIDER_HEADER_COPIES.get(source) ?? source) : null;
 }

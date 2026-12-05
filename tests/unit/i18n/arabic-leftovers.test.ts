@@ -12,7 +12,7 @@ import {
   resultLetter,
 } from '@/lib/i18n/feed-labels';
 import { teamLabel } from '@/lib/i18n/localized-names';
-import { WorldCupHistoryCard } from '@/components/team/WorldCupHistoryCard';
+import { CompetitionMatchRow } from '@/components/league/template/CompetitionBits';
 import { CupOverviewTab } from '@/components/tournament/CupOverviewTab';
 import { CupFixturesTab } from '@/components/tournament/CupFixturesTab';
 import type { FixtureWithTeams } from '@/lib/db/queries';
@@ -90,40 +90,54 @@ describe('teamLabel (query rows and stats-feed team names)', () => {
 });
 
 describe('rendered on /ar', () => {
-  it('World Cup history: Arabic penalty suffix and result letter (/ar/equipe/morocco-31)', () => {
+  it('national-team fixtures show localised shootout scores and flags', () => {
+    const fixture: FixtureWithTeams = {
+      id: 1,
+      kickoffAt: new Date('2022-12-06T15:00:00Z'),
+      round: 'Round of 16',
+      roundNumber: null,
+      statusCode: 'PEN',
+      homeTeamId: 31,
+      awayTeamId: 9,
+      homeScore: 0,
+      awayScore: 0,
+      homeScoreHt: 0,
+      awayScoreHt: 0,
+      homeScorePen: 3,
+      awayScorePen: 0,
+      homeTeam: {
+        id: 31,
+        name: { en: 'Morocco', ar: 'المغرب' },
+        shortName: {},
+        countryCode: 'MA',
+        slug: 'morocco',
+        isNational: true,
+        code: 'MAR',
+        logoUrl: null,
+      },
+      awayTeam: {
+        id: 9,
+        name: { en: 'Spain', ar: 'إسبانيا' },
+        shortName: {},
+        countryCode: 'ES',
+        slug: 'spain',
+        isNational: true,
+        code: 'ESP',
+        logoUrl: null,
+      },
+      venue: null,
+      venueId: null,
+    };
     const html = renderToStaticMarkup(
-      createElement(WorldCupHistoryCard, {
-        locale: 'ar',
-        results: [
-          {
-            fixtureId: 1,
-            kickoffAt: new Date('2022-12-06T15:00:00Z'),
-            seasonYear: 2022,
-            round: 'Round of 16',
-            statusCode: 'PEN',
-            home: {
-              name: { en: 'Morocco', ar: 'المغرب' },
-              countryCode: 'MA',
-              slug: 'morocco',
-              score: 0,
-              pen: 3,
-            },
-            away: {
-              name: { en: 'Spain', ar: 'Spain' },
-              countryCode: 'ES',
-              slug: 'spain',
-              score: 0,
-              pen: 0,
-            },
-            result: 'W',
-          },
-        ],
-      } as Parameters<typeof WorldCupHistoryCard>[0]),
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        withIntl(createElement(CompetitionMatchRow, { locale: 'ar', fixture })),
+      ),
     );
-    expect(html).toContain('(ركلات الترجيح 3-0)');
-    expect(html).not.toContain(' pen)');
-    expect(html).not.toContain('>W<');
-    expect(html).toContain('دور الـ16');
+    expect(html).toContain('>ركلات</div>');
+    expect(html).toMatch(/>المغرب<.*>\(3\)<.*>إسبانيا<.*>\(0\)</);
+    expect(html).toContain('href="/ar/match/morocco-spain-1"');
     expect(html).toContain('src="/flags/ma.svg"');
     expect(html).toContain('src="https://media.api-sports.io/flags/es.svg"');
   });

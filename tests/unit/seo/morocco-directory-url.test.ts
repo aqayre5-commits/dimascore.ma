@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
-  moroccoDirectoryHref,
-  moroccoDirectorySelection,
-  moroccoDirectoryView,
-  moroccoEditionHref,
-} from '@/lib/seo/morocco-edition-url';
+  countryDirectoryHref,
+  countryDirectoryPath,
+  countryDirectorySelection,
+  countryDirectoryView,
+} from '@/lib/seo/country-directory-url';
 
 describe('Morocco directory URLs', () => {
   it('opens the base directory and its explicit views without changing the canonical', () => {
-    expect(moroccoDirectoryView({})).toBe('overview');
-    expect(moroccoDirectoryView({ view: 'teams', tab: 'results' })).toBe('teams');
-    expect(moroccoDirectoryHref('ar', 'overview')).toBe(moroccoEditionHref('ar'));
-    expect(moroccoDirectoryHref('fr', 'competitions')).toBe('/fr/edition/maroc?view=competitions');
+    expect(countryDirectoryView({})).toBe('overview');
+    expect(countryDirectoryView({ view: 'teams', tab: 'results' })).toBe('teams');
+    expect(countryDirectoryHref(countryDirectoryPath('ar', 'MA'), 'overview')).toBe(
+      '/ar/edition/maroc',
+    );
+    const french = countryDirectoryPath('fr', 'MA');
+    expect(countryDirectoryHref(french, 'overview')).toBe('/fr/edition/maroc');
+    expect(countryDirectoryHref(french, 'competitions')).toBe(
+      '/fr/edition/maroc?view=competitions',
+    );
   });
 
   it.each([
@@ -19,23 +25,25 @@ describe('Morocco directory URLs', () => {
     ['results', 'results'],
     ['live', 'live'],
   ])('handles the original %s match-tab deep link', (tab, status) => {
-    expect(moroccoDirectoryView({ tab })).toBe('matches');
-    expect(moroccoDirectorySelection({ tab })).toEqual({ status });
+    expect(countryDirectoryView({ tab })).toBe('matches');
+    expect(countryDirectorySelection({ tab })).toEqual({ status });
   });
 
   it('preserves day and covered squad selection in the locale URL', () => {
-    const selected = moroccoDirectorySelection({ tab: 'results', squad: '31', day: '2026-11-23' });
+    const selected = countryDirectorySelection({ tab: 'results', squad: '31', day: '2026-11-23' });
     expect(selected).toEqual({ status: 'results', squad: 31, day: '2026-11-23' });
-    expect(moroccoDirectoryHref('fr', 'matches', selected)).toBe(
+    expect(countryDirectoryHref(countryDirectoryPath('fr', 'MA'), 'matches', selected)).toBe(
       '/fr/edition/maroc?view=matches&tab=results&squad=31&day=2026-11-23',
     );
   });
 
   it('discards repeated parameters, impossible dates and unsupported IDs', () => {
+    expect(countryDirectoryView({ tab: ['live', 'results'] })).toBe('overview');
+    expect(countryDirectoryView({ tab: 'unknown' })).toBe('overview');
     expect(
-      moroccoDirectorySelection({ tab: ['live', 'results'], day: '2026-02-29', squad: '-1' }),
+      countryDirectorySelection({ tab: ['live', 'results'], day: '2026-02-29', squad: '-1' }),
     ).toEqual({ status: 'upcoming' });
-    expect(moroccoDirectorySelection({ squad: '9007199254740992', day: ['2026-11-23'] })).toEqual({
+    expect(countryDirectorySelection({ squad: '9007199254740992', day: ['2026-11-23'] })).toEqual({
       status: 'upcoming',
     });
   });

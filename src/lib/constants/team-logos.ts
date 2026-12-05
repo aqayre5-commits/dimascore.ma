@@ -52,6 +52,9 @@ const VERIFIED_CLUB_CRESTS = new Set([
 ]);
 
 const PROVIDER_TEAM_CREST = /^https:\/\/media\.api-sports\.io\/football\/teams\/(\d+)\.png$/;
+const LOCAL_TEAM_VECTOR = /^\/logos\/teams\/(\d+)\.svg$/;
+const COMPACT_PROVIDER_TEAMS = new Set([895, 969, 979, 3452, 5213, 6387, 24353, 25058, 26496]);
+const COMPACT_VECTOR_TEAMS = new Set([45, 64, 10780]);
 
 export function providerTeamId(logoUrl: string | null | undefined): number | undefined {
   const match = logoUrl?.match(PROVIDER_TEAM_CREST);
@@ -73,14 +76,22 @@ export function resolveTeamLogo(
 }
 
 /**
- * Prefer the compact ticker/rail raster when the render size is at most 32 CSS px
- * and a compact asset was generated for a large or raster-embedded SVG.
+ * Prefer a 64 or 96 px variant of the same crest in slots up to 32 CSS px.
+ * The primary artwork remains available for larger marks.
  */
 export function compactTeamLogoSrc(src: string | null | undefined, size?: number): string | null {
   if (!src) return null;
-  if (size != null && size <= 32) {
-    const hit = Object.values(TEAM_LOGO_OVERRIDES).find((o) => o.src === src);
-    if (hit?.compact) return hit.compact;
+  if (size == null || size > 32) return src;
+
+  const localMatch = src.match(LOCAL_TEAM_VECTOR);
+  if (localMatch) {
+    const id = Number(localMatch[1]);
+    const override = TEAM_LOGO_OVERRIDES[id];
+    if (override?.src === src && override.compact) return override.compact;
+    if (COMPACT_VECTOR_TEAMS.has(id)) return `/logos/teams/${id}-96.webp`;
   }
+  const providerId = providerTeamId(src);
+  if (providerId != null && COMPACT_PROVIDER_TEAMS.has(providerId))
+    return `/logos/teams/${providerId}-96.webp`;
   return src;
 }
