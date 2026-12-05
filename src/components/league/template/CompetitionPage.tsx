@@ -1,14 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { TopPlayerRow, RoundInfo } from '@/lib/db/queries/league';
-import type {
-  LeagueXIPeriods,
-  PremierLeagueMatchweek,
-} from '@/lib/db/queries/premier-league-matchweek';
+import type { RoundInfo, TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
@@ -44,11 +40,27 @@ import {
   usePatchedFixtures,
   useCompetitionOverview,
 } from './CompetitionBits';
-import { CompetitionXI } from './PremierLeagueMatchweek';
 import '../competition-page.css';
 import '@/components/home/home-page.css';
 
 export type { CompetitionHomeCards } from './CompetitionBits';
+
+export function LeagueStatsPanel({
+  topScorers,
+  topAssists,
+  ...stats
+}: {
+  topScorers: TopPlayerRow[];
+  topAssists: TopPlayerRow[];
+  cleanSheets: PremierLeagueCleanSheets;
+  locale: Locale;
+  playerCount: number;
+  throughLabel: string | null;
+}) {
+  return (
+    <StatsBoard {...stats} scorers={mapScorers(topScorers)} assists={mapAssists(topAssists)} />
+  );
+}
 
 export interface CompetitionPageProps {
   locale: Locale;
@@ -70,16 +82,11 @@ export interface CompetitionPageProps {
   rounds: RoundInfo[];
   defaultRound: number;
   initialTab?: 'overview' | 'fixtures';
-  topScorers: TopPlayerRow[];
-  topAssists: TopPlayerRow[];
-  cleanSheets?: PremierLeagueCleanSheets;
   clubs: CompetitionClub[];
   tableCaption?: string;
   homeCards: CompetitionHomeCards;
-  statsPlayerCount?: number;
-  statsThroughLabel?: string | null;
-  matchweek?: PremierLeagueMatchweek | null;
-  xiPeriods?: LeagueXIPeriods;
+  stats: ReactNode;
+  teamOfWeek: ReactNode;
 }
 
 const TAB_KEYS = ['overview', 'fixtures', 'standings', 'stats', 'teams'] as const;
@@ -142,16 +149,11 @@ export function CompetitionPage({
   rounds,
   defaultRound,
   initialTab = 'overview',
-  topScorers,
-  topAssists,
-  cleanSheets,
   clubs,
   tableCaption,
   homeCards,
-  statsPlayerCount = 0,
-  statsThroughLabel = null,
-  matchweek,
-  xiPeriods,
+  stats,
+  teamOfWeek,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
   const teamsLabel = useTranslations('chrome')('teams');
@@ -284,7 +286,7 @@ export function CompetitionPage({
           onSelect={select}
         />
 
-        <div data-pl-panel="overview" className={matchweek ? 'pl-matchweek-panel' : undefined}>
+        <div data-pl-panel="overview" className="pl-league-overview">
           <div className="pl-layout pl-overview">
             <section className="pl-feature">
               {featured ? (
@@ -349,14 +351,7 @@ export function CompetitionPage({
                   <p className="pl-empty">{t('comingSoon')}</p>
                 )}
               </section>
-              <CompetitionXI
-                key={`${competitionId}-${seasonYear}-${matchweek?.roundNumber ?? ''}`}
-                league={matchweek && xiPeriods ? { week: matchweek, periods: xiPeriods } : null}
-                competitionId={competitionId}
-                seasonYear={seasonYear}
-                fixtures={fixtures}
-                locale={locale}
-              />
+              {teamOfWeek}
             </div>
           </div>
         </div>
@@ -439,16 +434,7 @@ export function CompetitionPage({
         <div data-pl-panel="stats">
           <div className="pl-mobile-top">{rail}</div>
           <div className="pl-layout">
-            <div className="pl-main pl-stats-boards">
-              <StatsBoard
-                scorers={mapScorers(topScorers)}
-                assists={mapAssists(topAssists)}
-                cleanSheets={cleanSheets}
-                locale={locale}
-                playerCount={statsPlayerCount}
-                throughLabel={statsThroughLabel}
-              />
-            </div>
+            <div className="pl-main pl-stats-boards">{stats}</div>
             <aside className="pl-side pl-aux-desktop">{rail}</aside>
           </div>
         </div>

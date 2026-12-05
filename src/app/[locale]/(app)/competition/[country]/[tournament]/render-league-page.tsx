@@ -1,7 +1,9 @@
+import { Suspense } from 'react';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
-import { CompetitionPage } from '@/components/league/template/CompetitionPage';
+import { CompetitionPage, LeagueStatsPanel } from '@/components/league/template/CompetitionPage';
+import { CompetitionXI } from '@/components/league/template/PremierLeagueMatchweek';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
@@ -10,7 +12,7 @@ import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld'
 import { BASE_URL } from '@/lib/constants/site';
 import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
 import { db } from '@/lib/db/client';
-import { getStandings } from '@/lib/db/queries';
+import { getStandings, type FixtureWithTeams } from '@/lib/db/queries';
 import {
   getCompetitionById,
   getLeagueRounds,
@@ -40,55 +42,103 @@ import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
-async function getCachedLeagueData(
+async function getCachedLeagueOverview(
   competitionId: number,
   seasonYear: number,
-  locale: Locale,
   finishedSeason: boolean,
 ) {
   'use cache';
   cacheCompetitionData(finishedSeason);
-  const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
-  const currentRoundRead = getCurrentRound(db, competitionId, seasonYear);
-  const matchweekRead = Promise.all([fixturesRead, currentRoundRead]).then(
-    ([fixtures, currentRound]) =>
-      getLeagueXIOverview(db, competitionId, seasonYear, fixtures, currentRound, locale),
-  );
-  const [
-    standings,
-    rounds,
-    currentRound,
-    fixtures,
-    topScorers,
-    topAssists,
-    cleanSheets,
-    competitionTeams,
-    statsMeta,
-    xi,
-  ] = await Promise.all([
+  const [standings, rounds, currentRound, fixtures, competitionTeams] = await Promise.all([
     getStandings(db, competitionId, seasonYear),
     getLeagueRounds(db, competitionId, seasonYear),
-    currentRoundRead,
-    fixturesRead,
+    getCurrentRound(db, competitionId, seasonYear),
+    getLeagueFixtures(db, competitionId, seasonYear),
+    getCompetitionTeams(db, competitionId, seasonYear),
+  ]);
+  return { standings, rounds, currentRound, fixtures, competitionTeams };
+}
+
+interface LeagueEdition {
+  competitionId: number;
+  seasonYear: number;
+  locale: Locale;
+  finishedSeason: boolean;
+}
+
+async function getCachedLeagueStats({
+  competitionId,
+  seasonYear,
+  locale,
+  finishedSeason,
+}: LeagueEdition) {
+  'use cache';
+  cacheCompetitionData(finishedSeason);
+  const [topScorers, topAssists, cleanSheets, statsMeta] = await Promise.all([
     getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
     getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
     getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
-    getCompetitionTeams(db, competitionId, seasonYear),
     getLeagueStatsMeta(db, competitionId, seasonYear),
-    matchweekRead,
   ]);
-  return {
-    standings,
-    rounds,
-    currentRound,
-    fixtures,
-    topScorers,
-    topAssists,
-    cleanSheets,
-    competitionTeams,
-    statsMeta,
-    xi,
-  };
+  return { topScorers, topAssists, cleanSheets, statsMeta };
+}
+
+async function getCachedLeagueTeamOfWeek({
+  competitionId,
+  seasonYear,
+  locale,
+  finishedSeason,
+}: LeagueEdition) {
+  'use cache';
+  cacheCompetitionData(finishedSeason);
+  const { fixtures, currentRound } = await getCachedLeagueOverview(
+    competitionId,
+    seasonYear,
+    finishedSeason,
+  );
+  return getLeagueXIOverview(db, competitionId, seasonYear, fixtures, currentRound, locale);
+}
+
+async function LeagueStats({ edition }: { edition: LeagueEdition }) {
+  const { topScorers, topAssists, cleanSheets, statsMeta } = await getCachedLeagueStats(edition);
+  const throughLabel = statsMeta.throughAt
+    ? new Intl.DateTimeFormat(INTL_LOCALE[edition.locale], {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: SITE_TZ,
+      }).format(new Date(statsMeta.throughAt))
+    : null;
+  return (
+    <LeagueStatsPanel
+      topScorers={topScorers}
+      topAssists={topAssists}
+      cleanSheets={cleanSheets}
+      locale={edition.locale}
+      playerCount={statsMeta.playerCount}
+      throughLabel={throughLabel}
+    />
+  );
+}
+
+async function LeagueTeamOfWeek({
+  edition,
+  fixtures,
+}: {
+  edition: LeagueEdition;
+  fixtures: FixtureWithTeams[];
+}) {
+  const league = await getCachedLeagueTeamOfWeek(edition);
+  return (
+    <CompetitionXI
+      key={`${edition.competitionId}-${edition.seasonYear}-${league?.week.roundNumber ?? ''}`}
+      league={league}
+      competitionId={edition.competitionId}
+      seasonYear={edition.seasonYear}
+      fixtures={fixtures}
+      locale={edition.locale}
+    />
+  );
 }
 
 async function getSiteTime() {
@@ -157,31 +207,10 @@ export async function renderLeaguePage(
     );
   }
 
-  const {
-    standings,
-    rounds,
-    currentRound,
-    fixtures,
-    topScorers,
-    topAssists,
-    cleanSheets,
-    competitionTeams,
-    statsMeta,
-    xi,
-  } = await getCachedLeagueData(
-    competition.id,
-    seasonYear,
-    locale,
-    currentSeasonYear != null && seasonYear < currentSeasonYear,
-  );
-  const statsThroughLabel = statsMeta.throughAt
-    ? new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: SITE_TZ,
-      }).format(new Date(statsMeta.throughAt))
-    : null;
+  const finishedSeason = currentSeasonYear != null && seasonYear < currentSeasonYear;
+  const edition = { competitionId: competition.id, seasonYear, locale, finishedSeason };
+  const { standings, rounds, currentRound, fixtures, competitionTeams } =
+    await getCachedLeagueOverview(competition.id, seasonYear, finishedSeason);
 
   const competitionName = competitionHubDisplayName(
     competition.id,
@@ -230,19 +259,6 @@ export async function renderLeaguePage(
 
   return (
     <>
-      <JsonLd
-        graph={buildGraph(
-          buildWebPage({
-            url: pageUrl,
-            name: competitionHeading(competitionName, seasonLabel),
-            locale,
-            baseUrl: BASE_URL,
-            type: 'CollectionPage',
-            hasBreadcrumb: true,
-          }),
-          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
-        )}
-      />
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
           <CompetitionPage
@@ -265,22 +281,38 @@ export async function renderLeaguePage(
             rounds={rounds}
             defaultRound={requestedRound ?? currentRound ?? 1}
             initialTab={requestedRound == null ? 'overview' : 'fixtures'}
-            topScorers={topScorers}
-            topAssists={topAssists}
-            cleanSheets={cleanSheets}
             clubs={clubs}
             tableCaption={tL('tableCaption', {
               competition: competitionName,
               season: seasonLabel,
             })}
             homeCards={homeCards}
-            statsPlayerCount={statsMeta.playerCount}
-            statsThroughLabel={statsThroughLabel}
-            matchweek={xi?.week}
-            xiPeriods={xi?.periods}
+            stats={
+              <Suspense fallback={<div aria-busy="true" />}>
+                <LeagueStats edition={edition} />
+              </Suspense>
+            }
+            teamOfWeek={
+              <Suspense fallback={<div aria-busy="true" />}>
+                <LeagueTeamOfWeek edition={edition} fixtures={fixtures} />
+              </Suspense>
+            }
           />
         </div>
       </div>
+      <JsonLd
+        graph={buildGraph(
+          buildWebPage({
+            url: pageUrl,
+            name: competitionHeading(competitionName, seasonLabel),
+            locale,
+            baseUrl: BASE_URL,
+            type: 'CollectionPage',
+            hasBreadcrumb: true,
+          }),
+          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
+        )}
+      />
     </>
   );
 }
