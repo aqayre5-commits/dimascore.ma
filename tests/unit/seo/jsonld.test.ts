@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import {
   buildGraph,
   buildSportsEventMatch,
   buildWebSite,
   sportsEventStatus,
 } from '@/lib/seo/jsonld';
+import { getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 
 const base = 'https://dimascore.ma';
 const SCHEDULED = 'https://schema.org/EventScheduled';
+const venue = getVerifiedMatchVenue({ id: 519, name: 'Stamford Bridge' });
 
 describe('sportsEventStatus', () => {
   it('uses only schema.org EventStatusType values', () => {
@@ -35,7 +37,9 @@ describe('buildSportsEventMatch', () => {
       competitionName: 'UEFA Nations League',
       kickoffAt: new Date('2026-09-24T18:45:00.000Z'),
       statusCode: 'FT',
+      venue,
     });
+    assert(node);
     expect(node.url).toBe(url);
     expect(node['@id']).toBe(`${url}#event`);
     expect(node.name).toBe('Netherlands 1–1 Germany — UEFA Nations League');
@@ -55,7 +59,9 @@ describe('buildSportsEventMatch', () => {
       competitionName: 'دوري الأمم الأوروبية',
       kickoffAt: new Date('2026-11-20T18:00:00.000Z'),
       statusCode: 'NS',
+      venue,
     });
+    assert(node);
     expect(node.url).toBe(url);
     expect(node.eventStatus).toBe(SCHEDULED);
     expect(node).not.toHaveProperty('homeScore');
@@ -70,7 +76,9 @@ describe('buildSportsEventMatch', () => {
       competitionName: 'Botola Pro',
       kickoffAt: new Date('2026-11-01T18:00:00.000Z'),
       statusCode: 'PST',
+      venue,
     });
+    assert(node);
     expect(node.eventStatus).toBe('https://schema.org/EventPostponed');
     expect(node).not.toHaveProperty('homeScore');
   });
@@ -92,15 +100,21 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
     competitionName: 'الدوري الإنجليزي الممتاز',
     kickoffAt: new Date('2026-11-21T15:00:00.000Z'),
     statusCode: 'HT',
-    venueName: 'Etihad Stadium',
-    venueCity: 'Manchester',
+    venue,
   });
+  assert(node);
 
   it('has location with a PostalAddress, image, performer, home/away teams', () => {
     expect(node.location).toEqual({
       '@type': 'Place',
-      name: 'Etihad Stadium',
-      address: { '@type': 'PostalAddress', addressLocality: 'Manchester' },
+      name: 'Stamford Bridge',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: 'Fulham Road',
+        addressLocality: 'London',
+        postalCode: 'SW6 1HS',
+        addressCountry: 'GB',
+      },
     });
     expect(node.eventAttendanceMode).toBe('https://schema.org/OfflineEventAttendanceMode');
     expect(node.image).toHaveLength(2);
@@ -128,7 +142,9 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
       competitionName: 'الدوري الإنجليزي الممتاز',
       kickoffAt: new Date('2026-11-21T15:00:00.000Z'),
       statusCode: 'FT',
+      venue,
     });
+    assert(n);
     expect(n.image).toEqual([og]);
     // The crest stays on the team node.
     const competitors = n.competitor as Array<Record<string, unknown>>;
@@ -150,9 +166,38 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
       competitionName: 'كأس العالم',
       kickoffAt: new Date('2022-12-06T15:00:00.000Z'),
       statusCode: 'PEN',
+      venue,
     });
+    assert(n);
     expect(n.name).toBe('المغرب ضد إسبانيا');
-    expect(n).not.toHaveProperty('location');
+  });
+});
+
+describe('verified match venue gate', () => {
+  it.each([
+    null,
+    { id: 593, name: 'Tottenham Hotspur Stadium' },
+    { id: 10503, name: 'Stamford Bridge' },
+    { id: 519, name: null },
+  ])('omits the Event node for a missing or unverified venue (%j)', (fixtureVenue) => {
+    const node = buildSportsEventMatch({
+      url: `${base}/en/match/example-1`,
+      homeName: 'Home',
+      awayName: 'Away',
+      competitionName: 'League',
+      kickoffAt: new Date('2026-12-05T18:00:00.000Z'),
+      statusCode: 'NS',
+      venue: getVerifiedMatchVenue(fixtureVenue),
+    });
+    expect(node).toBeNull();
+    expect(buildGraph(node)['@graph']).toEqual([]);
+  });
+
+  it('recognizes a reviewed stadium by fixture venue ID and name', () => {
+    expect(getVerifiedMatchVenue({ id: 10503, name: ' Gtech Community Stadium ' })).toMatchObject({
+      name: 'Gtech Community Stadium',
+      address: { streetAddress: 'Lionel Road South', postalCode: 'TW8 0RU' },
+    });
   });
 });
 

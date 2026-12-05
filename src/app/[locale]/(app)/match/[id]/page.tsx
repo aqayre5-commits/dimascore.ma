@@ -33,6 +33,7 @@ import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildSportsEventMatch } from '@/lib/seo/jsonld';
+import { getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { buildMatchSlug } from '@/lib/seo/match-slug';
 import { matchOgImageAlt, matchOgImageUrl } from '@/lib/og/og-urls';
@@ -302,6 +303,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
     primary: tm?.primaryColor ?? null,
     secondary: tm?.secondaryColor ?? null,
   });
+  const venue = getVerifiedMatchVenue(match.venue);
+  const address = venue?.address;
   const view: McMatch = {
     competitionId: match.competition.id,
     seasonYear: match.seasonYear,
@@ -322,6 +325,9 @@ export default async function MatchDetailPage({ params }: PageProps) {
     awayScorePen: match.awayScorePen,
     kickoffIso: match.kickoffAt.toISOString(),
     venue: match.venue?.name ?? null,
+    venueAddress: address
+      ? `${address.streetAddress}, ${address.addressLocality} ${address.postalCode}`
+      : null,
     competition: {
       id: match.competition.id,
       name: compName,
@@ -365,9 +371,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
             competitionName: compName,
             kickoffAt: match.kickoffAt,
             statusCode: match.statusCode,
-            // The header card shows the stadium name only (no city, no summary text), so the
-            // structured data carries no description or address either.
-            venueName: match.venue?.name,
+            venue,
             homeSameAs: sameAsForTeam(match.homeTeam?.id),
             awaySameAs: sameAsForTeam(match.awayTeam?.id),
             competitionSameAs: sameAsForCompetition(match.competition.id),

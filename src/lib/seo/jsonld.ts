@@ -11,6 +11,7 @@
  */
 
 import { matchupLabel } from '@/lib/i18n/feed-labels';
+import type { VerifiedMatchVenue } from './verified-match-venues';
 import { SOCIAL_ALLOWLIST } from '@/lib/constants/social-links';
 
 export interface JsonLdNode {
@@ -193,12 +194,13 @@ export function buildSportsEventMatch(args: {
   competitionName: string;
   kickoffAt: Date;
   statusCode: string;
-  venueName?: string | null;
-  venueCity?: string | null;
+  venue?: VerifiedMatchVenue;
   homeSameAs?: string[];
   awaySameAs?: string[];
   competitionSameAs?: string[];
-}): JsonLdNode {
+}): JsonLdNode | null {
+  const { venue } = args;
+  if (!venue) return null;
   const team = (
     side: 'home' | 'away',
     name: string,
@@ -225,7 +227,7 @@ export function buildSportsEventMatch(args: {
   const images = args.image
     ? [args.image]
     : [args.homeLogo, args.awayLogo].filter((x): x is string => !!x);
-  // Only what the page shows: the venue strip (name, city), the share image, the answer sentence. No
+  // Only what the page shows: the venue strip (name and address), the share image, the answer sentence. No
   // score property (the visible H1 carries it), no organizer/offers/endDate (we don't have them).
   // No athlete or lineup fields: those must stay omitted when the fixture has no stored lineups
   // (lineupState === 'none'), and this builder does not emit them for any state.
@@ -243,18 +245,12 @@ export function buildSportsEventMatch(args: {
     awayTeam: ref(away),
     competitor: [home, away],
     performer: [named(home), named(away)],
-    ...(args.venueName
-      ? {
-          eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-          location: {
-            '@type': 'Place',
-            name: args.venueName,
-            ...(args.venueCity
-              ? { address: { '@type': 'PostalAddress', addressLocality: args.venueCity } }
-              : {}),
-          },
-        }
-      : {}),
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: {
+      '@type': 'Place',
+      name: venue.name,
+      address: { '@type': 'PostalAddress', ...venue.address },
+    },
     superEvent: {
       '@type': 'SportsOrganization',
       name: args.competitionName,

@@ -83,6 +83,7 @@ export function MatchScoreCard({
     | 'roundLabel'
     | 'kickoffIso'
     | 'venue'
+    | 'venueAddress'
     | 'home'
     | 'away'
   >;
@@ -232,7 +233,17 @@ export function MatchScoreCard({
         <span>
           <LocalTime date={m.kickoffIso} locale={m.locale} format="kickoff" />
         </span>
-        {m.venue && <span>{m.venue}</span>}
+        {m.venue && (
+          <span>
+            {m.venue}
+            {m.venueAddress && (
+              <>
+                {' '}
+                · <bdi>{m.venueAddress}</bdi>
+              </>
+            )}
+          </span>
+        )}
       </div>
     </article>
   );

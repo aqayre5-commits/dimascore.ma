@@ -38,6 +38,7 @@ export interface McMatch {
   awayScorePen: number | null;
   kickoffIso: string;
   venue: string | null;
+  venueAddress?: string | null;
   competition: { id: number; name: string; href: string | null; logo: string | null };
   roundLabel: string | null;
   home: McTeam;
