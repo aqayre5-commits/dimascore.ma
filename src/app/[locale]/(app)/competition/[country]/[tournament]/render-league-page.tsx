@@ -302,23 +302,6 @@ export async function renderLeaguePage(
           {isBotolaPilot && (
             <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           )}
-          {isBotolaPilot && (
-            <nav aria-label={calendarLabel} className="flex flex-wrap gap-4 px-4 py-2 text-sm">
-              <Link href={botolaSeasonOpenerPath(locale)} className="underline">
-                {calendarLabel}
-              </Link>
-              {linkedRounds.map(({ roundNumber }) => (
-                <Link
-                  key={roundNumber}
-                  href={botolaRoundPath(locale, roundNumber)}
-                  aria-current={requestedRound === roundNumber ? 'page' : undefined}
-                  className="underline"
-                >
-                  {tL('roundNumber', { n: roundNumber })}
-                </Link>
-              ))}
-            </nav>
-          )}
           <CompetitionPage
             locale={locale}
             competitionId={competition.id}
@@ -357,6 +340,26 @@ export async function renderLeaguePage(
               </Suspense>
             }
           />
+          {isBotolaPilot && (
+            <details className="px-4 py-2 text-sm">
+              <summary className="cursor-pointer">{tL('fixturesHeading')}</summary>
+              <nav aria-label={calendarLabel} className="grid justify-items-start gap-2 pt-2">
+                <Link href={botolaSeasonOpenerPath(locale)} className="underline">
+                  {calendarLabel}
+                </Link>
+                {linkedRounds.map(({ roundNumber }) => (
+                  <Link
+                    key={roundNumber}
+                    href={botolaRoundPath(locale, roundNumber)}
+                    aria-current={requestedRound === roundNumber ? 'page' : undefined}
+                    className="underline"
+                  >
+                    {tL('roundNumber', { n: roundNumber })}
+                  </Link>
+                ))}
+              </nav>
+            </details>
+          )}
         </div>
       </div>
       <JsonLd

@@ -160,6 +160,7 @@ export function CompetitionPage({
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
   const isBotola = competitionId === LEAGUE_IDS.BOTOLA_PRO_1;
+  const tTracker = useTranslations('standingsTracker');
   const teamsLabel = useTranslations('chrome')('teams');
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
@@ -201,6 +202,12 @@ export function CompetitionPage({
     [patched, rounds, locale, t, isBotola],
   );
   const currentWeek = matchweeks.find((w) => w.roundNumber === round) ?? matchweeks[0];
+  const selectedRoundLabel =
+    currentWeek && isBotola && locale === 'en'
+      ? [tTracker('shortMatchweek', { number: currentWeek.roundNumber }), currentWeek.rangeLabel]
+          .filter(Boolean)
+          .join(' · ')
+      : currentWeek?.openLabel;
 
   const dayFixtures = useMemo(
     () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
@@ -378,9 +385,8 @@ export function CompetitionPage({
                     value={String(currentWeek.roundNumber)}
                     onChange={(v) => setRound(Number(v))}
                     display={
-                      isBotola
-                        ? currentWeek.openLabel
-                        : currentWeek.rangeLabel || currentWeek.openLabel
+                      (isBotola ? selectedRoundLabel : currentWeek.rangeLabel) ||
+                      currentWeek.openLabel
                     }
                   >
                     {matchweeks.map((w) => (
