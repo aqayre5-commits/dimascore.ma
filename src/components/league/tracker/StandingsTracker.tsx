@@ -16,6 +16,7 @@ interface TrackerProps {
   locale: Locale;
   edition: TrackerEdition | null;
   tableHref: string;
+  showMatchweekSelector?: boolean;
   regularPhaseOnly?: boolean;
 }
 
@@ -27,7 +28,13 @@ function ClubMark({ team }: { team: TrackerTeam }) {
   return <TeamMark className="mark" src={team.logo} name={team.name} teamId={team.id} />;
 }
 
-export function StandingsTracker({ locale, edition, tableHref, regularPhaseOnly }: TrackerProps) {
+export function StandingsTracker({
+  locale,
+  edition,
+  tableHref,
+  showMatchweekSelector = true,
+  regularPhaseOnly,
+}: TrackerProps) {
   const t = useTranslations('standingsTracker');
   const titleId = useId();
 
@@ -39,7 +46,11 @@ export function StandingsTracker({ locale, edition, tableHref, regularPhaseOnly 
       {edition?.weeks.length ? (
         <>
           {regularPhaseOnly && <p className="tracker-phase-note">{t('regularPhaseOnly')}</p>}
-          <TrackerEditionView edition={edition} locale={locale} />
+          <TrackerEditionView
+            edition={edition}
+            locale={locale}
+            showMatchweekSelector={showMatchweekSelector}
+          />
         </>
       ) : (
         <div className="tracker-empty">
@@ -51,7 +62,15 @@ export function StandingsTracker({ locale, edition, tableHref, regularPhaseOnly 
   );
 }
 
-function TrackerEditionView({ edition, locale }: { edition: TrackerEdition; locale: Locale }) {
+function TrackerEditionView({
+  edition,
+  locale,
+  showMatchweekSelector,
+}: {
+  edition: TrackerEdition;
+  locale: Locale;
+  showMatchweekSelector: boolean;
+}) {
   const t = useTranslations('standingsTracker');
   const match = useTranslations('matchDetail');
   const { dateTime, number } = useFormatter();
@@ -143,59 +162,61 @@ function TrackerEditionView({ edition, locale }: { edition: TrackerEdition; loca
 
   return (
     <>
-      <div className="tracker-toolbar">
-        <span id={weekLabel} className="sr-only">
-          {t('matchweekLabel')}
-        </span>
-        <div className="tracker-round-pager">
-          <button
-            type="button"
-            className="tracker-arrow"
-            aria-label={t('previousMatchweek')}
-            disabled={weekIndex === 0}
-            onClick={() => chooseWeek(weekIndex - 1)}
-          >
-            {locale === 'ar' ? (
-              <ChevronRight aria-hidden="true" />
-            ) : (
-              <ChevronLeft aria-hidden="true" />
-            )}
-          </button>
-          <PeriodSelect
-            value={String(weekIndex)}
-            display={t('matchweek', { number: week.number })}
-            labelledBy={weekLabel}
-            onChange={(value) => chooseWeek(Number(value))}
-          >
-            {weeks
-              .map((item, index) => ({ item, index }))
-              .reverse()
-              .map(({ item, index }) => (
-                <option key={item.number} value={index}>
-                  {t('shortMatchweek', { number: item.number })} ·{' '}
-                  {dateTime(new Date(`${item.cutoff}T12:00:00Z`), {
-                    day: 'numeric',
-                    month: 'short',
-                    timeZone: 'UTC',
-                  })}
-                </option>
-              ))}
-          </PeriodSelect>
-          <button
-            type="button"
-            className="tracker-arrow"
-            aria-label={t('nextMatchweek')}
-            disabled={weekIndex === weeks.length - 1}
-            onClick={() => chooseWeek(weekIndex + 1)}
-          >
-            {locale === 'ar' ? (
-              <ChevronLeft aria-hidden="true" />
-            ) : (
-              <ChevronRight aria-hidden="true" />
-            )}
-          </button>
+      {showMatchweekSelector && (
+        <div className="tracker-toolbar">
+          <span id={weekLabel} className="sr-only">
+            {t('matchweekLabel')}
+          </span>
+          <div className="tracker-round-pager">
+            <button
+              type="button"
+              className="tracker-arrow"
+              aria-label={t('previousMatchweek')}
+              disabled={weekIndex === 0}
+              onClick={() => chooseWeek(weekIndex - 1)}
+            >
+              {locale === 'ar' ? (
+                <ChevronRight aria-hidden="true" />
+              ) : (
+                <ChevronLeft aria-hidden="true" />
+              )}
+            </button>
+            <PeriodSelect
+              value={String(weekIndex)}
+              display={t('matchweek', { number: week.number })}
+              labelledBy={weekLabel}
+              onChange={(value) => chooseWeek(Number(value))}
+            >
+              {weeks
+                .map((item, index) => ({ item, index }))
+                .reverse()
+                .map(({ item, index }) => (
+                  <option key={item.number} value={index}>
+                    {t('shortMatchweek', { number: item.number })} ·{' '}
+                    {dateTime(new Date(`${item.cutoff}T12:00:00Z`), {
+                      day: 'numeric',
+                      month: 'short',
+                      timeZone: 'UTC',
+                    })}
+                  </option>
+                ))}
+            </PeriodSelect>
+            <button
+              type="button"
+              className="tracker-arrow"
+              aria-label={t('nextMatchweek')}
+              disabled={weekIndex === weeks.length - 1}
+              onClick={() => chooseWeek(weekIndex + 1)}
+            >
+              {locale === 'ar' ? (
+                <ChevronLeft aria-hidden="true" />
+              ) : (
+                <ChevronRight aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <p className="sr-only" role="status">
         {t('currentView', {
           number: week.number,
