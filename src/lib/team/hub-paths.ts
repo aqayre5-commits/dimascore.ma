@@ -28,6 +28,13 @@ const COUNTRY_SQUAD_PATHS = new Map(
   ),
 );
 
+export const REGISTERED_NATIONAL_TEAM_IDS = Array.from(COUNTRY_SQUAD_PATHS.keys());
+
+export function registeredCountrySquadIds(countrySlug: string): number[] {
+  const squads = COUNTRY_SQUADS.get(`team/${countrySlug}`);
+  return squads ? Object.values(squads).filter((id) => id !== TEAM_IDS.BASQUE_COUNTRY) : [];
+}
+
 function countrySquadOf(slug: string) {
   const id = parseTrailingId(slug);
   return id == null ? undefined : COUNTRY_SQUAD_PATHS.get(id);

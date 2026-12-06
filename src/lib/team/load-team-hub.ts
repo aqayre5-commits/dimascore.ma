@@ -30,6 +30,7 @@ import { arabicCompetitionName, teamLabel } from '@/lib/i18n/localized-names';
 import { buildCompetitionHubHref } from '@/lib/competitions/paths';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeason } from '@/lib/utils/date';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { teamHubKind } from './hub-paths';
 import {
   buildTallies,
@@ -162,6 +163,7 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
   const msg = {
     nationalTeam: t('nationalTeam'),
     womenNationalTeam: t('womenNationalTeam'),
+    regionalTeam: t('regionalTeam'),
     leaguePlace: (place: string, points: number) => t('leaguePlace', { place, points }),
     winsFrom: (round: string, wins: number, played: number) =>
       t('winsFrom', { round, wins, played }),
@@ -400,9 +402,11 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
       competitionDisplayName(primaryComp.name, locale))
     : (competitions[0]?.name ?? '');
   const subtitle = national
-    ? team.isWomen
-      ? msg.womenNationalTeam
-      : msg.nationalTeam
+    ? team.id === TEAM_IDS.BASQUE_COUNTRY
+      ? msg.regionalTeam
+      : team.isWomen
+        ? msg.womenNationalTeam
+        : msg.nationalTeam
     : [leagueName, team.venue?.city].filter(Boolean).join(' · ');
 
   return {

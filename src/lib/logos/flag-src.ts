@@ -1,5 +1,6 @@
 import type { LogoStatus } from './status';
 import { providerTeamId, resolveTeamLogo } from '@/lib/constants/team-logos';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 
 const PROVIDER_FLAGS = 'https://media.api-sports.io/flags/';
 const LOCAL_FLAGS = new Set([
@@ -194,12 +195,11 @@ export function flagImageSrc({
   isNational,
   logoStatus,
 }: FlagImageInput): string | null {
-  const nationalCountry = nationalFlagCountry(
-    teamId ?? providerTeamId(logoUrl),
-    isNational,
-    countryCode,
-  );
-  if (nationalCountry || isNational) return countryFlagSrc(nationalCountry);
+  const id = teamId ?? providerTeamId(logoUrl);
+  const nationalCountry = nationalFlagCountry(id, isNational, countryCode);
+  if (id !== TEAM_IDS.BASQUE_COUNTRY && (nationalCountry || isNational)) {
+    return countryFlagSrc(nationalCountry);
+  }
   const crest = resolveTeamLogo(teamId, logoUrl ?? null, logoStatus);
   return crest ?? (isNational == null ? countryFlagSrc(countryCode) : null);
 }

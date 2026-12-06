@@ -8,7 +8,6 @@ const COUNTRY_BY_CLUB_ID = new Map(
     ids.map((id) => [id, code] as const),
   ),
 );
-const UNSCOPED_TEAM_IDS = new Set(clubCountryCodes.unscopedTeamIds);
 
 // Match the published football association names where the display dictionary differs.
 const FOOTBALL_COUNTRY_SLUGS: Readonly<Partial<Record<string, string>>> = {
@@ -21,7 +20,6 @@ const FOOTBALL_COUNTRY_SLUGS: Readonly<Partial<Record<string, string>>> = {
 };
 
 export function clubCountryCode(id: number | null, storedCode?: string | null): string | null {
-  if (id != null && UNSCOPED_TEAM_IDS.has(id)) return null;
   const verified = id == null ? undefined : COUNTRY_BY_CLUB_ID.get(id);
   return verified ?? (storedCode ? normalizeCountryDirectoryCode(storedCode) : null);
 }

@@ -23,7 +23,6 @@ import { ALL_ENTRIES, findEntryByCompetitionId } from '@/lib/constants/competiti
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
-import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import {
   FIFA_RANKING_META,
   FIFA_RANKING_SNAPSHOT,
@@ -31,13 +30,16 @@ import {
 } from '@/lib/constants/fifa-ranking';
 import { classifyNationalTeamName } from '@/lib/competitions/national-category';
 import { competitionEditionPath } from '@/lib/seo/competition-canonical';
-import { normalizeCountryDirectoryCode } from '@/lib/seo/country-directory-url';
+import {
+  namedCountryDirectorySlug,
+  normalizeCountryDirectoryCode,
+} from '@/lib/seo/country-directory-url';
 import { competitionPublicSeasons } from '@/lib/seo/competition-http';
 import type { SeasonSnapshot } from '@/lib/seo/competition-season-redirect';
 import type { Locale } from '@/lib/i18n/config';
 import { isLiveObservationStale, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 import { flagImageSrc } from '@/lib/logos/flag-src';
-import { hubPath, teamHubKind } from '@/lib/team/hub-paths';
+import { hubPath, registeredCountrySquadIds, teamHubKind } from '@/lib/team/hub-paths';
 import { SITE_TZ, toSiteDateKey } from '@/lib/utils/date';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { countryHighlightCandidates } from './country-highlights';
@@ -240,14 +242,14 @@ export function countryDirectoryDay(day: string | undefined): string | undefined
     : undefined;
 }
 
-const nationalTeamFilter = (code: string) =>
-  and(
-    eq(teams.countryCode, code),
-    or(
-      eq(teams.isNational, true),
-      code === 'TN' ? eq(teams.id, TEAM_IDS.TUNISIA_MEN_U18) : undefined,
-    ),
+function nationalTeamFilter(code: string) {
+  const countrySlug = namedCountryDirectorySlug(code);
+  const registeredIds = countrySlug ? registeredCountrySquadIds(countrySlug) : [];
+  return or(
+    and(eq(teams.countryCode, code), eq(teams.isNational, true)),
+    registeredIds.length ? inArray(teams.id, registeredIds) : undefined,
   );
+}
 
 export function countrySquadIds(
   countryCode: string,

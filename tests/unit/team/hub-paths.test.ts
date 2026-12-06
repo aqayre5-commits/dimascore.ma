@@ -4,6 +4,7 @@ import {
   legacyHashTab,
   parseHubPath,
   parseTeamRequest,
+  registeredCountrySquadIds,
   tabOfSegment,
   requestedTeamSlug,
   teamHref,
@@ -170,8 +171,8 @@ describe('team hub paths', () => {
     );
   });
 
-  it('has one valid country assignment per published club and leaves representative sides outside it', () => {
-    const knownIds = new Set(clubCountryCodes.unscopedTeamIds);
+  it('has one valid country assignment per club and no overlap with representative teams', () => {
+    const knownIds = new Set<number>();
     const nationalIds = new Set(Object.values(nationalSquadRoutes).flatMap(Object.values));
     for (const [code, clubs] of Object.entries(clubCountryCodes.countries)) {
       expect(clubCountrySlug(code)).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
@@ -181,9 +182,33 @@ describe('team hub paths', () => {
         knownIds.add(id);
       }
     }
-    expect(hubPath('en', 'club', 'basque-country-23263', 'overview', 'ES')).toBe(
-      '/en/teams/basque-country-23263',
-    );
+  });
+
+  it.each([
+    ['basque-country-23263', 'spain/basque-country', 23263],
+    ['macau-1544', 'macau/men-1544', 1544],
+    ['mexico-u17-w-25229', 'mexico/women-u17-25229', 25229],
+    ['morocco-u17-w-20529', 'morocco/women-u17', 20529],
+  ])('preserves the identity of %s when changing its URL family', (slug, route, id) => {
+    const team = { id, slug, isNational: false };
+    expect(teamHubKind(team)).toBe('national');
+    for (const locale of ['ar', 'fr', 'en'] as const) {
+      const canonical = `/${locale}/team/${route}`;
+      expect(teamHref(locale, team)).toBe(canonical);
+      expect(hubPath(locale, 'club', slug, 'matches')).toBe(`${canonical}/matches`);
+      expect(parseTeamRequest(`${canonical}/matches`)).toMatchObject({
+        kind: 'national',
+        slug: String(id),
+        tab: 'matches',
+      });
+    }
+  });
+
+  it('lists registered country squads and keeps the Basque regional side distinct', () => {
+    expect(registeredCountrySquadIds('morocco')).toContain(20529);
+    expect(registeredCountrySquadIds('spain')).not.toContain(23263);
+    expect(parseHubPath('/en/team/macau/men')?.slug).toBe('4767');
+    expect(parseHubPath('/en/team/mexico/women-u17')?.slug).toBe('12513');
   });
   it('parses every path it builds, in every locale', () => {
     for (const locale of ['en', 'fr', 'ar'] as const)

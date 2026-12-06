@@ -23,6 +23,10 @@ export function countryDirectoryCodeFromSlug(slug: string): string | undefined {
   return COUNTRY_CODE_BY_SLUG.get(slug.toLowerCase());
 }
 
+export function namedCountryDirectorySlug(countryCode: string): string | undefined {
+  return COUNTRY_PUBLIC_SLUGS.get(countryCode.toUpperCase());
+}
+
 // Association identifiers from the previously published Arabic country routes.
 const COUNTRY_ASSOCIATIONS = new Map([
   ['UAE', 'AE'],
@@ -104,7 +108,7 @@ export function countryDirectoryRenderPath(locale: Locale, countryCode: string):
 export function countryDirectoryPath(locale: Locale, countryCode: string): string {
   const code = normalizeCountryDirectoryCode(countryCode);
   if (!code) throw new RangeError('Invalid football country code');
-  const slug = COUNTRY_PUBLIC_SLUGS.get(code) ?? code.toLowerCase();
+  const slug = namedCountryDirectorySlug(code) ?? code.toLowerCase();
   return `/${locale}/country/${slug}`;
 }
 
