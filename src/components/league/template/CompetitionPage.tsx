@@ -71,6 +71,7 @@ export interface CompetitionPageProps {
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
+  countryHref?: string;
   countryFlag: string | null;
   seasonYear: number;
   seasonLabel: string;
@@ -142,6 +143,7 @@ export function CompetitionPage({
   logoSrc,
   invertLogo,
   countryName,
+  countryHref,
   countryFlag,
   seasonYear,
   seasonLabel,
@@ -286,6 +288,7 @@ export function CompetitionPage({
         logoSrc={logoSrc}
         invertLogo={invertLogo}
         countryName={countryName}
+        countryHref={countryHref}
         countryFlag={countryFlag}
         seasonYear={seasonYear}
         availableSeasons={availableSeasons}

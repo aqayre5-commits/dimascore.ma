@@ -235,6 +235,7 @@ export function CompetitionIdentity({
   logoSrc,
   invertLogo,
   countryName,
+  countryHref,
   countryFlag,
   seasonYear,
   availableSeasons,
@@ -247,6 +248,7 @@ export function CompetitionIdentity({
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
+  countryHref?: string;
   countryFlag: string | null;
   seasonYear: number;
   availableSeasons: { year: number; isCurrent: boolean }[];
@@ -264,6 +266,15 @@ export function CompetitionIdentity({
   const { followedComps, toggleComp } = useFollows();
   const isFavourite = followedComps.has(competitionId);
   const flagSrc = competitionId === PREMIER_LEAGUE_ID ? '/flags/gb-eng.svg' : countryFlag;
+  const countryLabel = (
+    <>
+      {flagSrc && (
+        // eslint-disable-next-line @next/next/no-img-element -- small country SVG
+        <img className="pl-country-flag" src={flagSrc} alt="" width={28} height={28} />
+      )}
+      <span>{countryName}</span>
+    </>
+  );
   const sorted = [...availableSeasons].sort((a, b) => b.year - a.year);
   const shown = (() => {
     const top = sorted.slice(0, 8);
@@ -307,15 +318,14 @@ export function CompetitionIdentity({
       <Crest src={logoSrc} invert={invertLogo} name={name} variant="competition" priority />
       <div>
         <h1>{name}</h1>
-        {countryName && (
-          <p className="byline">
-            {flagSrc && (
-              // eslint-disable-next-line @next/next/no-img-element -- small country SVG
-              <img className="pl-country-flag" src={flagSrc} alt="" width={28} height={28} />
-            )}
-            {countryName}
-          </p>
-        )}
+        {countryName &&
+          (countryHref ? (
+            <Link className="byline pl-country-link" href={countryHref} prefetch={false}>
+              {countryLabel}
+            </Link>
+          ) : (
+            <p className="byline">{countryLabel}</p>
+          ))}
       </div>
       {shown.length > 0 && (
         <details className="edition-menu">

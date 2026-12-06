@@ -114,6 +114,20 @@
   gap: 6px;
 }
 
+.pl .pl-identity .byline.pl-country-link {
+  display: inline-flex;
+}
+
+.pl .pl-identity .pl-country-link span {
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+
+.pl .pl-identity .pl-country-link:is(:hover, :focus-visible) span {
+  text-decoration-color: currentColor;
+}
+
 .pl-country-flag {
   inline-size: var(--coming-crest);
   block-size: var(--coming-crest);

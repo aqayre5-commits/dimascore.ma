@@ -19,6 +19,9 @@ import {
 } from '@/lib/competitions/standings-tracker-data';
 import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
 import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import { getDirectoryCountry } from '@/lib/directory/country';
 import { CompetitionIdentity } from '@/components/league/template/CompetitionBits';
 import { LeagueNavigation } from '@/components/league/template/LeagueNavigation';
 import { StandingsTracker } from '@/components/league/tracker/StandingsTracker';
@@ -43,12 +46,18 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
   const entry = resolveCompetitionEntry(tournament);
   if (!entry || !supportsLeagueStandingsTracker(entry.competitionId)) notFound();
   const id = entry.competitionId;
-  const [search, competition, trackerYears, season, menu] = await Promise.all([
+  const competitionRequest = getCachedCompetition(id);
+  const [search, competition, trackerYears, season, menu, country] = await Promise.all([
     searchParams,
-    getCachedCompetition(id),
+    competitionRequest,
     getStandingsTrackerSeasons(id),
     resolveCompetitionSeason(id),
     getTranslations({ locale, namespace: 'megaMenu' }),
+    isDomesticLeague(entry)
+      ? competitionRequest.then((result) =>
+          result?.countryCode ? getDirectoryCountry(result.countryCode, locale) : null,
+        )
+      : null,
   ]);
 
   const name = competition
@@ -95,6 +104,9 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
       ? `${basePath}/${year}`
       : basePath;
   const hashes = LEAGUE_TAB_HASHES[locale];
+  const countryName =
+    getLeagueCountryName(competition?.countryCode ?? null, locale) ?? country?.name ?? null;
+  const countryHref = country ? countryDirectoryPath(locale, country.code) : undefined;
 
   return (
     <div className={`mc ${mcFont.variable}`}>
@@ -109,7 +121,8 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
             name={name}
             logoSrc={logo}
             invertLogo={DARK_LOGOS.has(id)}
-            countryName={competition ? getLeagueCountryName(competition.countryCode, locale) : null}
+            countryName={countryName}
+            countryHref={countryHref}
             countryFlag={countryFlagSrc(competition?.countryCode)}
             seasonYear={year ?? 0}
             availableSeasons={availableSeasons}

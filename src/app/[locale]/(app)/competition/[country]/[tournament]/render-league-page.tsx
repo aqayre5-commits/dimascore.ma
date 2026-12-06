@@ -25,7 +25,8 @@ import { TvListings } from '@/components/shared/TvListings';
 import { verifiedLeagueTv } from '@/lib/constants/verified-tv-listings';
 import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
-import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import { isDomesticLeague, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import { getDirectoryCountry } from '@/lib/directory/country';
 import { db } from '@/lib/db/client';
 import { getStandings, type FixtureWithTeams } from '@/lib/db/queries';
 import {
@@ -184,7 +185,7 @@ export async function renderLeaguePage(
   const requestedRound = roundMatch ? Number(roundMatch[1]) : null;
   // Independent reads (translation bundles, season snapshot and today key) run together; only the
   // league data below needs the resolved season year. This used to be six awaits in series.
-  const [tBc, tL, tMenu, season, snapshotTime, homeCardLabels] = await Promise.all([
+  const [tBc, tL, tMenu, season, snapshotTime, homeCardLabels, country] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
@@ -194,6 +195,9 @@ export async function renderLeaguePage(
     ),
     getSiteTime(),
     getCompetitionMatchCardLabels(rawLocale),
+    isDomesticLeague(entry) && competition.countryCode
+      ? getDirectoryCountry(competition.countryCode, locale)
+      : null,
   ]);
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
   const logoSrc = resolveCompetitionHeaderLogo(
@@ -203,7 +207,9 @@ export async function renderLeaguePage(
   );
   const invertLogo = DARK_LOGOS.has(competition.id);
   const flag = countryFlagSrc(competition.countryCode);
-  const countryName = getLeagueCountryName(competition.countryCode, locale);
+  const countryName =
+    getLeagueCountryName(competition.countryCode, locale) ?? country?.name ?? null;
+  const countryHref = country ? countryDirectoryPath(locale, country.code) : undefined;
   const basePath = canonicalCompetitionPath(entry, locale);
 
   if (!seasonYear) {
@@ -224,6 +230,7 @@ export async function renderLeaguePage(
         logoSrc={logoSrc}
         invertLogo={invertLogo}
         countryName={countryName}
+        countryHref={countryHref}
         countryFlag={flag}
       />
     );
@@ -252,13 +259,7 @@ export async function renderLeaguePage(
     : competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
-    ...(countryName
-      ? [
-          competition.countryCode === 'MA'
-            ? { label: countryName, href: countryDirectoryPath(locale, 'MA') }
-            : { label: countryName },
-        ]
-      : []),
+    ...(countryName ? [{ label: countryName, href: countryHref }] : []),
     ...(section
       ? [
           { label: competitionName, href: editionPath },
@@ -342,6 +343,7 @@ export async function renderLeaguePage(
             logoSrc={logoSrc}
             invertLogo={invertLogo}
             countryName={countryName}
+            countryHref={countryHref}
             countryFlag={flag}
             seasonYear={seasonYear}
             seasonLabel={seasonLabel}
