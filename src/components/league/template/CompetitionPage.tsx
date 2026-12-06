@@ -10,6 +10,7 @@ import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
 import { LeagueNavigation } from './LeagueNavigation';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { formatDateLabel } from '@/lib/utils/date';
 import { useViewerTimeZone } from '@/components/shared/LocalTime';
@@ -158,6 +159,7 @@ export function CompetitionPage({
   teamOfWeek,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
+  const isBotola = competitionId === LEAGUE_IDS.BOTOLA_PRO_1;
   const teamsLabel = useTranslations('chrome')('teams');
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
@@ -194,9 +196,9 @@ export function CompetitionPage({
         patched,
         rounds,
         locale,
-        (n, label) => localizeRound(label, locale) || t('roundNumber', { n }),
+        (n, label) => (isBotola ? null : localizeRound(label, locale)) || t('roundNumber', { n }),
       ),
-    [patched, rounds, locale, t],
+    [patched, rounds, locale, t, isBotola],
   );
   const currentWeek = matchweeks.find((w) => w.roundNumber === round) ?? matchweeks[0];
 
@@ -363,13 +365,23 @@ export function CompetitionPage({
           <div className="pl-mobile-top">{rail}</div>
           <div className="pl-layout">
             <div className="pl-main">
-              <div className="ds-fixture-toolbar">
+              <div
+                className={
+                  isBotola
+                    ? 'ds-fixture-toolbar ds-fixture-toolbar--round-label'
+                    : 'ds-fixture-toolbar'
+                }
+              >
                 <CompetitionFixtureFilters value={filter} onChange={setFilter} />
                 {currentWeek && (
                   <PeriodSelect
                     value={String(currentWeek.roundNumber)}
                     onChange={(v) => setRound(Number(v))}
-                    display={currentWeek.rangeLabel || currentWeek.openLabel}
+                    display={
+                      isBotola
+                        ? currentWeek.openLabel
+                        : currentWeek.rangeLabel || currentWeek.openLabel
+                    }
                   >
                     {matchweeks.map((w) => (
                       <option key={w.roundNumber} value={w.roundNumber}>

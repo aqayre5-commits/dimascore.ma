@@ -538,6 +538,14 @@
   margin-block-end: 8px;
 }
 
+.ds-fixture-toolbar--round-label {
+  flex-wrap: wrap;
+}
+
+.ds-fixture-toolbar--round-label .ds-period > bdi {
+  white-space: normal;
+}
+
 .ds-fixture-toolbar > .pl-controls {
   margin: 0;
   border: 0;

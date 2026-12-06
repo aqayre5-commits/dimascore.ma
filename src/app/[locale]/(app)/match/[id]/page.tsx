@@ -427,7 +427,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
       >
         <div className="mc-mainarea">
           {breadcrumbs.length > 0 && (
-            <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} wrap />
+            <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           )}
           <div className="mc-page">
             <MatchBoard match={view} />

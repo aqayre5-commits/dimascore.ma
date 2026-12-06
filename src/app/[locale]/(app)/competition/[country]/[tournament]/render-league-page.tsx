@@ -299,7 +299,9 @@ export async function renderLeaguePage(
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          {isBotolaPilot && <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} wrap />}
+          {isBotolaPilot && (
+            <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
+          )}
           {isBotolaPilot && (
             <nav aria-label={calendarLabel} className="flex flex-wrap gap-4 px-4 py-2 text-sm">
               <Link href={botolaSeasonOpenerPath(locale)} className="underline">
