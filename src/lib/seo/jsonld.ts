@@ -11,6 +11,7 @@
  */
 
 import { matchupLabel } from '@/lib/i18n/feed-labels';
+import { defaultLocale } from '@/lib/i18n/config';
 import type { VerifiedMatchVenue } from './verified-match-venues';
 import { SOCIAL_ALLOWLIST } from '@/lib/constants/social-links';
 
@@ -69,11 +70,11 @@ export function buildOrganization(baseUrl: string): JsonLdNode {
  * WebSite node. No SearchAction: site search is the header modal (`/api/v1/search`), and
  * `/{locale}/recherche` is not a page, so a SearchAction target would 404.
  */
-export function buildWebSite(baseUrl: string, locale: string): JsonLdNode {
+export function buildWebSite(baseUrl: string): JsonLdNode {
   return {
     '@type': 'WebSite',
     '@id': webSiteId(baseUrl),
-    url: `${baseUrl}/${locale}`,
+    url: `${baseUrl}/${defaultLocale}`,
     name: 'DimaScore',
     alternateName: ['ديماسكور', 'DimaScore'],
     inLanguage: ['fr-MA', 'ar-MA', 'en'],
@@ -154,7 +155,7 @@ export function buildWebPage(args: {
   type?: string;
   hasBreadcrumb?: boolean;
   primaryImage?: string | null;
-  /** @id of the node this page is primarily about — e.g. a hub's fixtures ItemList. */
+  about?: JsonLdNode;
 }): JsonLdNode {
   return {
     '@type': args.type ?? 'WebPage',
@@ -164,6 +165,7 @@ export function buildWebPage(args: {
     inLanguage: bcp47(args.locale),
     isPartOf: { '@id': webSiteId(args.baseUrl) },
     ...(args.hasBreadcrumb ? { breadcrumb: { '@id': breadcrumbId(args.url) } } : {}),
+    ...(args.about ? { about: args.about } : {}),
     ...(args.primaryImage
       ? { primaryImageOfPage: { '@type': 'ImageObject', url: args.primaryImage } }
       : {}),
@@ -191,16 +193,15 @@ export function buildSportsEventMatch(args: {
   /** Team pages the visible team names link to. */
   homeUrl?: string | null;
   awayUrl?: string | null;
-  competitionName: string;
   kickoffAt: Date;
   statusCode: string;
   venue?: VerifiedMatchVenue;
   homeSameAs?: string[];
   awaySameAs?: string[];
-  competitionSameAs?: string[];
 }): JsonLdNode | null {
   const { venue } = args;
-  if (!venue) return null;
+  if (!venue || args.statusCode === 'TBD' || !Number.isFinite(args.kickoffAt.getTime()))
+    return null;
   const team = (
     side: 'home' | 'away',
     name: string,
@@ -236,7 +237,7 @@ export function buildSportsEventMatch(args: {
     '@id': `${args.url}#event`,
     name: args.name ?? matchupLabel(args.homeName, args.awayName, args.locale ?? 'en'),
     ...(args.description ? { description: args.description } : {}),
-    sport: 'https://schema.org/Soccer',
+    sport: 'Football',
     startDate: args.kickoffAt.toISOString(),
     eventStatus: sportsEventStatus(args.statusCode),
     mainEntityOfPage: { '@id': webPageId(args.url) },
@@ -250,13 +251,6 @@ export function buildSportsEventMatch(args: {
       '@type': 'Place',
       name: venue.name,
       address: { '@type': 'PostalAddress', ...venue.address },
-    },
-    superEvent: {
-      '@type': 'SportsOrganization',
-      name: args.competitionName,
-      ...(args.competitionSameAs && args.competitionSameAs.length > 0
-        ? { sameAs: args.competitionSameAs }
-        : {}),
     },
     url: args.url,
   };
@@ -274,7 +268,7 @@ export function buildSportsTeam(args: {
     '@type': 'SportsTeam',
     '@id': `${args.url}#team`,
     name: args.name,
-    sport: 'https://schema.org/Soccer',
+    sport: 'Football',
     mainEntityOfPage: { '@id': webPageId(args.url) },
     ...(args.logo ? { logo: args.logo } : {}),
     ...(args.competitionName

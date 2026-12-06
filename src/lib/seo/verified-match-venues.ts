@@ -1,3 +1,5 @@
+import type { Locale } from '@/lib/i18n/config';
+
 export interface VerifiedMatchVenue {
   name: string;
   address: {
@@ -45,4 +47,28 @@ export function getVerifiedMatchVenue(
   if (!venue) return;
   const verified = VERIFIED_VENUES.get(venue.id);
   if (verified && venue.name?.trim().toLowerCase() === verified.name.toLowerCase()) return verified;
+}
+export function getVerifiedFixtureVenue(
+  fixtureId: number,
+  locale: Locale,
+): VerifiedMatchVenue | undefined {
+  // The CAF and FRMF match notices confirm the stadium for this completed fixture.
+  // https://frmf.ma/articles/accreditations-presse-match-de-lequipe-nationale-aface-au-gabon
+  // https://www.sonarges.ma/ar/infrastructures/complexe-moulay-abdellah/
+  if (fixtureId !== 1545826) return undefined;
+
+  const names = {
+    ar: 'ملعب الأمير مولاي عبد الله',
+    fr: 'Stade Prince Moulay Abdellah',
+    en: 'Prince Moulay Abdellah Stadium',
+  };
+  return {
+    name: names[locale],
+    address: {
+      streetAddress: locale === 'ar' ? 'المسيرة، حي يعقوب المنصور' : 'El Massira C.Y.M.',
+      addressLocality: locale === 'ar' ? 'الرباط' : 'Rabat',
+      postalCode: '10000',
+      addressCountry: 'MA',
+    },
+  };
 }

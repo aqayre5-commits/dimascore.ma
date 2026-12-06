@@ -33,6 +33,8 @@ import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
+import { TvListings } from '@/components/shared/TvListings';
+import { verifiedFixtureTv } from '@/lib/constants/verified-tv-listings';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
   buildGraph,
@@ -49,7 +51,7 @@ import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls'
 import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from '@/lib/seo/botola-season-opener';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
-import { getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
+import { getVerifiedFixtureVenue, getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { buildMatchSlug, matchHref, matchPathFromSlug } from '@/lib/seo/match-slug';
 import { matchOgImageAlt, matchOgImageUrl } from '@/lib/og/og-urls';
@@ -370,7 +372,9 @@ export default async function MatchDetailPage({ params }: PageProps) {
     primary: tm?.primaryColor ?? null,
     secondary: tm?.secondaryColor ?? null,
   });
-  const venue = getVerifiedMatchVenue(match.venue);
+  const venue =
+    getVerifiedMatchVenue(match.venue) ??
+    (match.statusCode === 'FT' ? getVerifiedFixtureVenue(match.id, typedLocale) : undefined);
   const address = venue?.address;
   const view: McMatch = {
     competitionId: match.competition.id,
@@ -391,7 +395,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
     homeScorePen: match.homeScorePen,
     awayScorePen: match.awayScorePen,
     kickoffIso: match.kickoffAt.toISOString(),
-    venue: match.venue?.name ?? null,
+    venue: venue?.name ?? match.venue?.name ?? null,
     venueAddress: address
       ? `${address.streetAddress}, ${address.addressLocality} ${address.postalCode}`
       : null,
@@ -412,6 +416,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
     away: team(match.awayTeam, awayTeamId, away),
   };
 
+  const competitionSameAs = sameAsForCompetition(match.competition.id);
+  const tvListings = verifiedFixtureTv(match.id, match.kickoffAt, match.statusCode);
   const pageContent = (
     <>
       <JsonLd
@@ -422,6 +428,12 @@ export default async function MatchDetailPage({ params }: PageProps) {
             locale: typedLocale,
             baseUrl: BASE_URL,
             hasBreadcrumb: breadcrumbs.length > 0,
+            about: {
+              '@type': 'SportsOrganization',
+              name: compName,
+              ...(competitionHref ? { url: `${BASE_URL}${competitionHref}` } : {}),
+              ...(competitionSameAs?.length ? { sameAs: competitionSameAs } : {}),
+            },
           }),
           buildSportsEventMatch({
             url: `${BASE_URL}${matchPath}`,
@@ -436,13 +448,11 @@ export default async function MatchDetailPage({ params }: PageProps) {
             // The image the header card shows (the flag for national teams).
             homeLogo: match.homeTeam ? flagImageSrc(match.homeTeam) : null,
             awayLogo: match.awayTeam ? flagImageSrc(match.awayTeam) : null,
-            competitionName: compName,
             kickoffAt: match.kickoffAt,
             statusCode: match.statusCode,
             venue,
             homeSameAs: sameAsForTeam(match.homeTeam?.id),
             awaySameAs: sameAsForTeam(match.awayTeam?.id),
-            competitionSameAs: sameAsForCompetition(match.competition.id),
           }),
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
@@ -459,6 +469,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
           )}
           <div className="mc-page">
             <MatchBoard match={view} />
+            <TvListings locale={typedLocale} listings={tvListings} />
           </div>
           <Suspense fallback={null}>
             <MatchPanels match={view} />

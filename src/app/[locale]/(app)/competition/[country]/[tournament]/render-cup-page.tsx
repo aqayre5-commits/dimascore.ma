@@ -309,6 +309,7 @@ export async function renderCupPage(
   const basePath = entry
     ? competitionEditionPath(entry, locale, seasonYear, currentSeasonYear ?? null)
     : `/${locale}`;
+  const pageUrl = `${BASE_URL}${basePath}`;
   const hostNames = metadata.hostCountryCodes.map(
     (code) => getLocalizedCountryName(code, locale) ?? code,
   );
@@ -503,13 +504,13 @@ export async function renderCupPage(
             <JsonLd
               graph={buildGraph(
                 buildWebPage({
-                  url: cupContent?.urls[locale] ?? '',
+                  url: pageUrl,
                   name: pageTitle,
                   locale,
                   baseUrl: BASE_URL,
                   hasBreadcrumb: true,
                 }),
-                buildBreadcrumbList(breadcrumbSegments, cupContent?.urls[locale] ?? '', BASE_URL),
+                buildBreadcrumbList(breadcrumbSegments, pageUrl, BASE_URL),
               )}
             />
           </div>

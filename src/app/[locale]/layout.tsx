@@ -153,7 +153,7 @@ export default async function LocaleLayout({
       <body
         className={`${fontClass} flex min-h-full flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-text-primary md:pb-0`}
       >
-        <JsonLd graph={buildGraph(buildOrganization(baseUrl), buildWebSite(baseUrl, locale))} />
+        <JsonLd graph={buildGraph(buildOrganization(baseUrl), buildWebSite(baseUrl))} />
         {children}
       </body>
     </html>

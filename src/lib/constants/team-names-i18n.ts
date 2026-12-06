@@ -47,6 +47,18 @@ export const CLUB_NAMES: Record<number, L10n> = {
   25058: { en: 'Yacoub El Mansour', ar: 'يعقوب المنصور' },
 };
 
+// Names published by beIN SPORTS, the PFSA and FotMob for clubs outside the translation pack.
+// IDs are from the team links on the corresponding DimaScore FA Cup fixture pages.
+const OTHER_CLUB_NAMES_AR: Partial<Record<number, string>> = {
+  1356: 'بلاكبول',
+  1357: 'بليموث أرجايل',
+  1363: 'كرو ألكساندرا',
+  1369: 'بارنيت',
+  1839: 'إيه إف سي فايلد',
+  7744: 'ساليسبري',
+  8899: 'بليموث باركواي',
+};
+
 const SUFFIX = /\s+(W|U\d{2})(?:\s+(W))?$/;
 
 function suffixL10n(part: string, locale: 'fr' | 'ar'): string {
@@ -65,7 +77,10 @@ export interface TeamNameKey {
 /** Localized name for fr/ar when we have one; null means "use the stored name". */
 export function localizedTeamName(team: TeamNameKey, locale: string): string | null {
   if (locale !== 'fr' && locale !== 'ar') return null;
-  if (locale === 'ar' && team.id != null && TEAM_NAMES_AR[team.id]) return TEAM_NAMES_AR[team.id];
+  if (locale === 'ar' && team.id != null) {
+    const name = TEAM_NAMES_AR[team.id] ?? OTHER_CLUB_NAMES_AR[team.id];
+    if (name) return name;
+  }
   if (team.id != null && CLUB_NAMES[team.id]?.[locale]) return CLUB_NAMES[team.id][locale]!;
   if (!team.isNational) return null;
   const country = getCountryNames(team.countryCode ?? null);

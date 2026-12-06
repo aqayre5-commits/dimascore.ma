@@ -34,7 +34,6 @@ describe('buildSportsEventMatch', () => {
       name: 'Netherlands 1–1 Germany — UEFA Nations League',
       homeName: 'Netherlands',
       awayName: 'Germany',
-      competitionName: 'UEFA Nations League',
       kickoffAt: new Date('2026-09-24T18:45:00.000Z'),
       statusCode: 'FT',
       venue,
@@ -56,7 +55,6 @@ describe('buildSportsEventMatch', () => {
       name: 'هولندا ضد ألمانيا — دوري الأمم الأوروبية',
       homeName: 'هولندا',
       awayName: 'ألمانيا',
-      competitionName: 'دوري الأمم الأوروبية',
       kickoffAt: new Date('2026-11-20T18:00:00.000Z'),
       statusCode: 'NS',
       venue,
@@ -73,7 +71,6 @@ describe('buildSportsEventMatch', () => {
       url: `${base}/fr/match/example-1`,
       homeName: 'Raja',
       awayName: 'Wydad',
-      competitionName: 'Botola Pro',
       kickoffAt: new Date('2026-11-01T18:00:00.000Z'),
       statusCode: 'PST',
       venue,
@@ -97,7 +94,6 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
     awayLogo: 'https://media.api-sports.io/football/teams/36.png',
     homeUrl: `${base}/ar/equipe/manchester-city-50`,
     awayUrl: `${base}/ar/equipe/fulham-36`,
-    competitionName: 'الدوري الإنجليزي الممتاز',
     kickoffAt: new Date('2026-11-21T15:00:00.000Z'),
     statusCode: 'HT',
     venue,
@@ -116,6 +112,8 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
         addressCountry: 'GB',
       },
     });
+    expect(node.sport).toBe('Football');
+    expect(node).not.toHaveProperty('superEvent');
     expect(node.eventAttendanceMode).toBe('https://schema.org/OfflineEventAttendanceMode');
     expect(node.image).toHaveLength(2);
     expect(node.homeTeam).toEqual({ '@id': `${url}#home-team` });
@@ -139,7 +137,6 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
       homeName: 'مانشستر سيتي',
       awayName: 'فولهام',
       homeLogo: 'https://media.api-sports.io/football/teams/50.png',
-      competitionName: 'الدوري الإنجليزي الممتاز',
       kickoffAt: new Date('2026-11-21T15:00:00.000Z'),
       statusCode: 'FT',
       venue,
@@ -163,7 +160,6 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
       locale: 'ar',
       homeName: 'المغرب',
       awayName: 'إسبانيا',
-      competitionName: 'كأس العالم',
       kickoffAt: new Date('2022-12-06T15:00:00.000Z'),
       statusCode: 'PEN',
       venue,
@@ -184,7 +180,6 @@ describe('verified match venue gate', () => {
       url: `${base}/en/match/example-1`,
       homeName: 'Home',
       awayName: 'Away',
-      competitionName: 'League',
       kickoffAt: new Date('2026-12-05T18:00:00.000Z'),
       statusCode: 'NS',
       venue: getVerifiedMatchVenue(fixtureVenue),
@@ -203,8 +198,8 @@ describe('verified match venue gate', () => {
 
 describe('buildWebSite', () => {
   it('does not advertise a search url that 404s', () => {
-    const node = buildWebSite(base, 'fr');
-    expect(node.url).toBe(`${base}/fr`);
+    const node = buildWebSite(base);
+    expect(node.url).toBe(`${base}/en`);
     expect(node).not.toHaveProperty('potentialAction');
     expect(JSON.stringify(buildGraph(node))).not.toContain('recherche');
     expect(JSON.stringify(node)).not.toContain('SearchAction');

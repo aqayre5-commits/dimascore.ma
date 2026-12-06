@@ -21,6 +21,8 @@ import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { TvListings } from '@/components/shared/TvListings';
+import { verifiedLeagueTv } from '@/lib/constants/verified-tv-listings';
 import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
 import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
@@ -354,6 +356,9 @@ export async function renderLeaguePage(
               </Suspense>
             }
           />
+          {requestedRound == null && (
+            <TvListings locale={locale} listings={verifiedLeagueTv(competition.id, seasonYear)} />
+          )}
           {showRoundNavigation && (linkedRounds.length > 0 || isBotolaPilot) && (
             <details className="px-4 py-2 text-sm">
               <summary className="cursor-pointer">{tL('fixturesHeading')}</summary>

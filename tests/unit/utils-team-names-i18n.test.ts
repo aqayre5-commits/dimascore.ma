@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getTeamDisplayName } from '@/lib/utils/team-name';
+import { teamLabel } from '@/lib/i18n/localized-names';
+import { getTeamDisplayName, getTickerCode } from '@/lib/utils/team-name';
 
 // No id: these exercise the country-name rule, not the by-ID table (team-names-ar.ts).
 const nat = (en: string, countryCode: string) => ({
@@ -48,5 +49,35 @@ describe('getTeamDisplayName localization', () => {
         'ar',
       ),
     ).toBe('الرجاء');
+  });
+
+  it('uses a stored Arabic short name before an English fallback', () => {
+    const team = {
+      ...club(123456, 'Some Club'),
+      shortName: { ar: 'النادي الرياضي' },
+    };
+    expect(getTeamDisplayName(team, 'ar')).toBe('النادي الرياضي');
+  });
+
+  it.each([
+    [1356, 'Blackpool', 'بلاكبول'],
+    [1357, 'Plymouth', 'بليموث أرجايل'],
+    [1363, 'Crewe', 'كرو ألكساندرا'],
+    [1369, 'Barnet', 'بارنيت'],
+    [1839, 'AFC Fylde', 'إيه إف سي فايلد'],
+    [7744, 'Salisbury', 'ساليسبري'],
+    [8899, 'Plymouth Parkway', 'بليموث باركواي'],
+  ])('uses the published Arabic label for team %i (%s)', (id, en, ar) => {
+    const team = {
+      ...club(id, en),
+      countryCode: 'GB-ENG',
+      name: { en, ar: en },
+      shortName: { en, ar: en },
+    };
+    expect(getTeamDisplayName(team, 'ar')).toBe(ar);
+    expect(getTickerCode(team, 'ar')).toBe(ar);
+    expect(teamLabel(team, 'ar')).toBe(ar);
+    expect(getTeamDisplayName(team, 'en')).toBe(en);
+    expect(getTeamDisplayName(team, 'fr')).toBe(en);
   });
 });
