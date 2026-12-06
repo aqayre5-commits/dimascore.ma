@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
@@ -42,8 +43,11 @@ async function getCachedBotola2026Embed() {
 }
 
 export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
-  const t = await getTranslations({ locale, namespace: 'botolaSeasonOpener' });
-  const embed = await getCachedBotola2026Embed();
+  const [t, tLeague, embed] = await Promise.all([
+    getTranslations({ locale, namespace: 'botolaSeasonOpener' }),
+    getTranslations({ locale, namespace: 'leaguePage' }),
+    getCachedBotola2026Embed(),
+  ]);
 
   const hubHref = BOTOLA_COMPETITION_HUB[locale];
   const fixturesHref = botolaCompetitionFixturesHref(locale);
@@ -120,6 +124,22 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
           </Link>
         </div>
         <p className="mb-3 text-xs text-text-tertiary">{t('widgetNote')}</p>
+        {embed.rounds.length > 0 && (
+          <nav
+            aria-label={t('fixturesTitle')}
+            className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-sm"
+          >
+            {embed.rounds.map(({ roundNumber }) => (
+              <Link
+                key={roundNumber}
+                href={botolaRoundPath(locale, roundNumber)}
+                className="underline"
+              >
+                {tLeague('roundNumber', { n: roundNumber })}
+              </Link>
+            ))}
+          </nav>
+        )}
         {embed.rounds.length === 0 && embed.fixtures.length === 0 ? (
           <p className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-6 text-center text-sm text-text-tertiary">
             {t('fixturesEmpty')}
