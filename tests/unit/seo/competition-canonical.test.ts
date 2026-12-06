@@ -96,4 +96,25 @@ describe('canonicalCompetitionRedirect', () => {
       }
     }
   });
+
+  it.each([
+    ['england', 'fa-cup'],
+    ['spain', 'copa-del-rey'],
+    ['morocco', 'coupe-du-trone'],
+  ])('uses the named country for %s cup archive and round alternates', (country, slug) => {
+    const entry = resolveCompetitionEntry(slug)!;
+    const { canonical, languages } = competitionAlternates(
+      entry,
+      'ar',
+      2025,
+      2026,
+      '/round/quarter-finals',
+    );
+    for (const locale of locales) {
+      const hub = `/${locale}/competitions/${country}/${slug}`;
+      expect(canonicalCompetitionPath(entry, locale)).toBe(hub);
+      expect(new URL(languages[locale]).pathname).toBe(`${hub}/2025/round/quarter-finals`);
+    }
+    expect(canonical).toBe(languages.ar);
+  });
 });

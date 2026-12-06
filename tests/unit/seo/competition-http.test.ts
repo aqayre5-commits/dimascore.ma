@@ -41,6 +41,8 @@ describe('competition routing before streaming', () => {
     '/en/competition/dummy/botola-pro',
     '/en/leagues/morocco/premier-league',
     '/en/leagues/england/la-liga/fixtures',
+    '/en/competitions/spain/fa-cup',
+    '/en/competitions/england/fa-cup/bracket',
     '/en/leagues/tunisia/algeria-ligue-1',
     '/en/leagues/algeria/tunisia-ligue-1',
     '/en/competition/morocco/not-a-league',
@@ -214,6 +216,32 @@ describe('competition routing before streaming', () => {
       expect(await resolve(target)).toBeNull();
     },
   );
+
+  it.each([
+    ['en', 'england/fa-cup', 'gb-eng/fa-cup'],
+    ['fr', 'spain/copa-del-rey', 'espagne/coupe-du-roi'],
+    ['ar', 'england/fa-cup', 'إنجلترا/كأس-إنجلترا'],
+  ])('migrates cup rounds and tab aliases in one hop in %s', async (locale, canonical, legacy) => {
+    const final = `/${locale}/competitions/${canonical}`;
+    const slug = canonical.split('/')[1];
+    for (const alias of [`/${locale}/competitions/${slug}`, `/${locale}/competition/${legacy}`]) {
+      expect(await resolve(alias)).toMatchObject({ pathname: final, status: 308 });
+      expect(await resolve(`${alias}/stats`)).toMatchObject({ pathname: final, status: 301 });
+      expect(await resolve(`${alias}/2024/round/quarter-finals`)).toMatchObject({
+        pathname: `${final}/2024/round/quarter-finals`,
+        status: 308,
+      });
+      expect(await resolve(`${alias}/fixtures`, 'season=2024&ref=cup')).toEqual({
+        kind: 'redirect',
+        pathname: `${final}/2024`,
+        dropSeasonQuery: true,
+        status: 308,
+      });
+    }
+    expect(await resolve(final)).toBeNull();
+    expect(await resolve(`${final}/2024/round/quarter-finals`)).toBeNull();
+    expect(await resolve(`${final}/2024`, 'ref=cup')).toBeNull();
+  });
 
   it('validates the archive and keeps the explicit current edition available across its rollover', async () => {
     expect(await resolve(`${BOTOLA}/2024/round/9`)).toBeNull();

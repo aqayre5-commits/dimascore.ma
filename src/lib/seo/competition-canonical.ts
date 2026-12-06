@@ -10,6 +10,7 @@ import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
 import {
   ALL_ENTRIES,
   buildCompetitionHref,
+  isDomesticCup,
   isDomesticLeague,
   type MegaMenuEntry,
 } from '@/lib/constants/competitions-mega-menu';
@@ -68,7 +69,9 @@ export function competitionAlternates(
 
 const LEGACY_COMPETITION = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
 const DOMESTIC_COUNTRY_SLUGS = new Set(
-  ALL_ENTRIES.filter(isDomesticLeague).map(({ countryKey }) => getCountrySlug(countryKey, 'en')),
+  ALL_ENTRIES.filter((entry) => isDomesticLeague(entry) || isDomesticCup(entry)).map(
+    ({ countryKey }) => getCountrySlug(countryKey, 'en'),
+  ),
 );
 const PUBLIC_COMPETITION = new RegExp(
   `^/(fr|en|ar)/(?:leagues|competitions)/(?:(${[...DOMESTIC_COUNTRY_SLUGS].join('|')})/)?([^/]+)(/.*)?$`,
