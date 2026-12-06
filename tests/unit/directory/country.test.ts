@@ -23,7 +23,7 @@ describe('country directory data scope', () => {
   it('selects only the requested national squad on either side and keeps each home nation distinct', () => {
     const england = { id: 1, countryCode: 'GB-ENG', isNational: true };
     const scotland = { id: 2, countryCode: 'GB-SCT', isNational: true };
-    const domesticClub = { id: 3, countryCode: 'GB-ENG', isNational: false };
+    const domesticClub = { id: 1900000003, countryCode: 'GB-ENG', isNational: false };
     expect(countrySquadIds('GB-ENG', england, scotland)).toEqual([1]);
     expect(countrySquadIds('GB-SCT', england, scotland)).toEqual([2]);
     expect(countrySquadIds('GB-ENG', scotland, domesticClub)).toEqual([]);

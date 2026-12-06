@@ -39,7 +39,7 @@ it('renders Morocco-day fixtures and their links in the first HTML', () => {
               playerSlug: 'name-42',
               photoUrl: null,
               clubName: 'النادي الأول',
-              clubSlug: 'first-club-1',
+              clubSlug: 'first-club-1900000000',
               minutes: null,
               goals: null,
               assists: null,
@@ -53,7 +53,7 @@ it('renders Morocco-day fixtures and their links in the first HTML', () => {
 
   expect(html).toContain(ar.lionsAbroadPage.today);
   expect(html).toMatch(/href="\/ar\/match\/[^"]+-12345"/);
-  expect(html).toContain('href="/ar/teams/first-club-1"');
+  expect(html).toContain('href="/ar/teams/first-club-1900000000"');
   expect(html).toContain('href="/ar/player/name-42"');
   expect(html).toContain('اللاعب المغربي');
   expect(html).not.toContain(ar.lionsAbroadPage.rating);

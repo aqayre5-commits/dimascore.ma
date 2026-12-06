@@ -49,6 +49,15 @@ describe('localeSwitchPath', () => {
     ).toBe('/fr/country/tunisia?view=teams');
   });
 
+  it('switches named country hubs and their code aliases with view filters', () => {
+    expect(localeSwitchPath(new URL('https://example.test/fr/country/fr?view=teams'), 'ar')).toBe(
+      '/ar/country/france?view=teams',
+    );
+    expect(
+      localeSwitchPath(new URL('https://example.test/ar/country/england?view=competitions'), 'fr'),
+    ).toBe('/fr/country/england?view=competitions');
+  });
+
   it('translates a player fragment and reads it as a deep link after refresh', () => {
     const source = new URL('https://example.test/fr/joueur/hakimi-2780#carriere');
     const target = new URL(localeSwitchPath(source, 'ar'), source.origin);

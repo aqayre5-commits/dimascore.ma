@@ -32,9 +32,9 @@ function countrySquadOf(slug: string) {
   return id == null ? undefined : COUNTRY_SQUAD_PATHS.get(id);
 }
 
-/** The provider classifies Tunisia U18 as a club even though it is a national squad. */
+/** A verified route assignment survives a provider change to the national flag. */
 export function teamHubKind(team: { id: number; isNational?: boolean | null }): HubKind {
-  return team.isNational || team.id === TEAM_IDS.TUNISIA_MEN_U18 ? 'national' : 'club';
+  return team.isNational || COUNTRY_SQUAD_PATHS.has(team.id) ? 'national' : 'club';
 }
 
 export const TAB_SEGMENTS: Record<Locale, Record<PathTab, string>> = {

@@ -5,6 +5,15 @@ const COUNTRY_PUBLIC_SLUGS = new Map([
   ['MA', 'morocco'],
   ['DZ', 'algeria'],
   ['TN', 'tunisia'],
+  ['FR', 'france'],
+  ['GB-ENG', 'england'],
+  ['ES', 'spain'],
+  ['DE', 'germany'],
+  ['IT', 'italy'],
+  ['EG', 'egypt'],
+  ['SA', 'saudi-arabia'],
+  ['AE', 'uae'],
+  ['TR', 'turkey'],
 ]);
 const COUNTRY_CODE_BY_SLUG = new Map(
   Array.from(COUNTRY_PUBLIC_SLUGS, ([code, slug]) => [slug, code]),

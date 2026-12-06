@@ -153,7 +153,10 @@ function existingRegistry() {
 
 function flatten(registry: Registry): [number, string][] {
   return Object.entries(registry).flatMap(([country, squads]) =>
-    Object.entries(squads).map(([squad, id]) => [id, `/team/${country}/${squad}`]),
+    Object.entries(squads).map<[number, string]>(([squad, id]) => [
+      id,
+      `/team/${country}/${squad}`,
+    ]),
   );
 }
 

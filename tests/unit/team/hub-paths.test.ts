@@ -115,6 +115,7 @@ describe('team hub paths', () => {
       tab: 'matches',
       alias: true,
     });
+    expect(teamHubKind({ id: 2, isNational: false })).toBe('national');
     expect(teamHubKind({ id: 42, isNational: false })).toBe('club');
   });
 
@@ -191,7 +192,7 @@ describe('team hub paths', () => {
       tab: 'squad',
       alias: true,
     });
-    expect(parseTeamRequest('/en/team/morocco/men-u20')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/team/morocco/men-u99')?.tab).toBeNull();
     expect(parseTeamRequest('/en/team/morocco/men/matches/extra')?.tab).toBeNull();
     expect(parseTeamRequest('/en/team/france/men')).toMatchObject({
       kind: 'national',
