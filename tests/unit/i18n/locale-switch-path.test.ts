@@ -10,6 +10,12 @@ describe('localeSwitchPath', () => {
     expect(
       localeSwitchPath(new URL('https://example.test/en/national-team/morocco-31/matches'), 'fr'),
     ).toBe('/fr/team/morocco/men/matches');
+    expect(
+      localeSwitchPath(new URL('https://example.test/fr/selection/france-2/effectif'), 'ar'),
+    ).toBe('/ar/team/france/men/squad');
+    expect(
+      localeSwitchPath(new URL('https://example.test/ar/team/france/women-u20/matches'), 'en'),
+    ).toBe('/en/team/france/women-u20/matches');
   });
 
   it('keeps relative query and hash state across languages', () => {

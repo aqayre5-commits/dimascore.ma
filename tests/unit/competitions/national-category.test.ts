@@ -57,19 +57,19 @@ describe('classifyNationalTeamName', () => {
 });
 
 describe('nationalFamilyLinks', () => {
-  it('emits crawlable equipe URLs and skips sides with no fixtures', () => {
+  it('emits country-scoped team links and skips sides with no fixtures', () => {
     const links = nationalFamilyLinks('en', [
       { teamId: 2, slug: 'france-2', englishName: 'France', countryCode: 'FR', hasFixtures: true },
       {
-        teamId: 10,
-        slug: 'france-w-10',
+        teamId: 1725,
+        slug: 'france-w-1725',
         englishName: 'France W',
         countryCode: 'FR',
         hasFixtures: true,
       },
       {
-        teamId: 21,
-        slug: 'france-u21-21',
+        teamId: 8194,
+        slug: 'france-u21-8194',
         englishName: 'France U21',
         countryCode: 'FR',
         hasFixtures: true,
@@ -84,9 +84,9 @@ describe('nationalFamilyLinks', () => {
     ]);
     expect(links.map((l) => l.label)).toEqual(['Men', 'U21', 'Women']);
     expect(links.map((l) => l.href)).toEqual([
-      '/en/national-team/france-2',
-      '/en/national-team/france-u21-21',
-      '/en/national-team/france-w-10',
+      '/en/team/france/men',
+      '/en/team/france/men-u21',
+      '/en/team/france/women',
     ]);
   });
 

@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { mcFont } from '@/components/match/centre/font';
 import type { Locale } from '@/lib/i18n/config';
 import { LEGACY_HASHES, legacyHashTab, teamHref, type HubTab } from '@/lib/team/hub-paths';
@@ -137,6 +138,7 @@ export function TeamHub({
   locale,
   initialTab = 'overview',
   tabPaths = null,
+  countryLink,
 }: {
   data: TeamHubData;
   locale: Locale;
@@ -144,6 +146,7 @@ export function TeamHub({
   initialTab?: HubTab;
   /** Localised path of each populated tab. Null on the earlier `/equipe` URL (hash links only). */
   tabPaths?: Partial<Record<HubTab, string>> | null;
+  countryLink?: { href: string; label: string };
 }) {
   const t = useTranslations('teamHub');
   const tLeague = useTranslations('leaguePage');
@@ -970,7 +973,17 @@ export function TeamHub({
           <h1>
             <bdi>{team.name}</bdi>
           </h1>
-          {data.subtitle && <p className="byline">{data.subtitle}</p>}
+          {(data.subtitle || countryLink) && (
+            <p className="byline">
+              {countryLink && (
+                <Link className="pl-country-link" href={countryLink.href} prefetch={false}>
+                  <span>{countryLink.label}</span>
+                </Link>
+              )}
+              {countryLink && data.subtitle && ' · '}
+              {data.subtitle}
+            </p>
+          )}
         </div>
         <div className="nt-dateline">
           {national ? (

@@ -7,6 +7,7 @@ import { locales, type Locale } from '@/lib/i18n/config';
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { slugify } from '@/lib/ingestion/slug';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
+import nationalSquadRoutes from './national-squad-routes.json';
 
 export type HubTab = 'overview' | 'matches' | 'squad' | 'stats' | 'transfers';
 export type PathTab = Exclude<HubTab, 'overview'>;
@@ -15,39 +16,10 @@ export type HubKind = 'club' | 'national';
 const HUB_SEGMENTS: Record<HubKind, string> = { club: 'teams', national: 'national-team' };
 const WYDAD_SLUG = 'wydad-ac';
 
-/** Stable team IDs for published profiles that have a country-scoped route. */
-const COUNTRY_SQUADS = new Map<string, Readonly<Record<string, number>>>([
-  [
-    'team/morocco',
-    {
-      men: TEAM_IDS.MOROCCO_MEN,
-      women: TEAM_IDS.MOROCCO_WOMEN,
-      'men-u23': TEAM_IDS.MOROCCO_MEN_U23,
-    },
-  ],
-  [
-    'team/algeria',
-    {
-      men: 1532,
-      women: 18257,
-      'men-u23': 10186,
-      'men-u20': 11017,
-      'men-u18': 19068,
-      'men-u17': 21295,
-    },
-  ],
-  [
-    'team/tunisia',
-    {
-      men: 28,
-      women: 14463,
-      'men-u23': 20562,
-      'men-u20': 11049,
-      'men-u18': TEAM_IDS.TUNISIA_MEN_U18,
-      'men-u17': 22930,
-    },
-  ],
-]);
+/** Verified assignments keep team links stable even if provider names change. */
+const COUNTRY_SQUADS = new Map<string, Readonly<Record<string, number>>>(
+  Object.entries(nationalSquadRoutes).map(([country, squads]) => [`team/${country}`, squads]),
+);
 
 const COUNTRY_SQUAD_PATHS = new Map(
   [...COUNTRY_SQUADS].flatMap(([segment, squads]) =>

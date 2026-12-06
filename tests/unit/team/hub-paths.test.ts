@@ -12,13 +12,12 @@ import {
   TAB_SEGMENTS,
 } from '@/lib/team/hub-paths';
 import { parseEntityPath } from '@/lib/seo/entity-http';
+import nationalSquadRoutes from '@/lib/team/national-squad-routes.json';
 
 describe('team hub paths', () => {
   it('builds shared Latin club and national-team paths', () => {
     expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/teams/arsenal-42/squad');
-    expect(hubPath('fr', 'national', 'france-2', 'stats')).toBe(
-      '/fr/national-team/france-2/player-stats',
-    );
+    expect(hubPath('fr', 'national', 'france-2', 'stats')).toBe('/fr/team/france/men/player-stats');
     expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/teams/arsenal-42');
     expect(hubPath('ar', 'club', 'arsenal-42', 'squad')).toBe('/ar/teams/arsenal-42/squad');
   });
@@ -83,6 +82,29 @@ describe('team hub paths', () => {
     expect(parseTeamRequest('/fr/team/tunisia/constructor')?.tab).toBeNull();
   });
 
+  it('round-trips every published national profile using its unique stable ID in all locales', () => {
+    const ids = new Set<number>();
+    for (const [country, squads] of Object.entries(nationalSquadRoutes)) {
+      expect(country).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      for (const [squad, id] of Object.entries(squads)) {
+        expect(squad).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+        expect(ids.has(id)).toBe(false);
+        ids.add(id);
+        for (const locale of ['en', 'fr', 'ar'] as const) {
+          const url = `/${locale}/team/${country}/${squad}/matches`;
+          expect(hubPath(locale, 'national', String(id), 'matches')).toBe(url);
+          expect(parseTeamRequest(url)).toMatchObject({
+            locale,
+            kind: 'national',
+            slug: String(id),
+            tab: 'matches',
+            alias: false,
+          });
+        }
+      }
+    }
+  });
+
   it('uses the Tunisia U18 national route even when the provider marks it as a club', () => {
     const team = { id: 27791, slug: 'tunisia-u18-27791', isNational: false };
     expect(teamHubKind(team)).toBe('national');
@@ -109,21 +131,21 @@ describe('team hub paths', () => {
     for (const locale of ['en', 'fr', 'ar'] as const)
       for (const kind of ['club', 'national'] as const)
         for (const tab of ['overview', ...Object.keys(TAB_SEGMENTS.en)] as const) {
-          const p = hubPath(locale, kind, 'x-1', tab as never);
-          expect(parseHubPath(p)).toEqual({ locale, kind, slug: 'x-1', tab });
+          const p = hubPath(locale, kind, 'test-team-1900000000', tab as never);
+          expect(parseHubPath(p)).toEqual({ locale, kind, slug: 'test-team-1900000000', tab });
           expect(parseHubPath(encodeURI(decodeURIComponent(p)))).toEqual({
             locale,
             kind,
-            slug: 'x-1',
+            slug: 'test-team-1900000000',
             tab,
           });
         }
   });
 
   it('understands old path-tokens when building alternate links', () => {
-    expect(parseHubPath('/en/selection/x-1')?.kind).toBe('national');
+    expect(parseHubPath('/en/selection/test-team-1900000000')?.kind).toBe('national');
     expect(tabOfSegment('en', 'effectif')).toBeNull();
-    expect(parseHubPath('/en/club/x-1/effectif')?.tab).toBe('squad');
+    expect(parseHubPath('/en/club/test-team-1900000000/effectif')?.tab).toBe('squad');
   });
 
   it('recognizes old URLs and aliases without accepting unknown suffixes', () => {
@@ -171,7 +193,13 @@ describe('team hub paths', () => {
     });
     expect(parseTeamRequest('/en/team/morocco/men-u20')?.tab).toBeNull();
     expect(parseTeamRequest('/en/team/morocco/men/matches/extra')?.tab).toBeNull();
-    expect(parseTeamRequest('/en/team/france/men')).toBeNull();
+    expect(parseTeamRequest('/en/team/france/men')).toMatchObject({
+      kind: 'national',
+      slug: '2',
+      tab: 'overview',
+      alias: false,
+    });
+    expect(parseTeamRequest('/en/team/unknown-country/men')).toBeNull();
     expect(parseTeamRequest('/en/club/arsenal-42/nope')?.tab).toBeNull();
     expect(parseTeamRequest('/en/club/arsenal-42/squad/nope')?.tab).toBeNull();
     expect(parseTeamRequest('/en/equipe/old-directory/arsenal-42')?.tab).toBeNull();

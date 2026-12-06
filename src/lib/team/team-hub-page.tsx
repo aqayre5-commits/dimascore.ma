@@ -13,6 +13,9 @@ import { buildGraph, buildWebPage, buildSportsTeam, buildBreadcrumbList } from '
 import { sameAsForTeam } from '@/lib/constants/entity-links';
 import { db } from '@/lib/db/client';
 import { getTeamBySlug } from '@/lib/db/queries/team';
+import { getDirectoryCountry } from '@/lib/directory/country';
+import { nationalFlagCountry } from '@/lib/logos/flag-src';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { BASE_URL } from '@/lib/constants/site';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { loadTeamHub, type TeamHubData } from '@/lib/team/load-team-hub';
@@ -131,11 +134,18 @@ export async function TeamHubPage({
   if (team.slug !== teamSlug || route.kind !== kind)
     permanentRedirect(hubPath(typedLocale, kind, team.slug, tabNow));
   const tabPaths = tabPathsOf(typedLocale, kind, data);
+  const countryCode = team.isNational ? nationalFlagCountry(team.id, true, team.countryCode) : null;
+  const country = countryCode ? await getDirectoryCountry(countryCode, typedLocale) : null;
+  const countryLink = country
+    ? { label: country.name, href: countryDirectoryPath(typedLocale, country.code) }
+    : undefined;
 
   const breadcrumbs: BreadcrumbSegment[] = [{ label: tBc('football'), href: `/${locale}` }];
   const crumbComp =
     data.competitions.find((c) => c.id === data.primaryCompetitionId) ?? data.competitions[0];
-  if (crumbComp) breadcrumbs.push({ label: crumbComp.name, href: crumbComp.href ?? undefined });
+  if (countryLink) breadcrumbs.push(countryLink);
+  else if (crumbComp)
+    breadcrumbs.push({ label: crumbComp.name, href: crumbComp.href ?? undefined });
   breadcrumbs.push({ label: team.name });
   const pageUrl = `${baseUrl}${hubPath(typedLocale, kind, team.slug, tabNow)}`;
 
@@ -163,7 +173,13 @@ export async function TeamHubPage({
       />
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          <TeamHub data={data} locale={typedLocale} initialTab={tabNow} tabPaths={tabPaths} />
+          <TeamHub
+            data={data}
+            locale={typedLocale}
+            initialTab={tabNow}
+            tabPaths={tabPaths}
+            countryLink={countryLink}
+          />
         </div>
       </div>
     </>
