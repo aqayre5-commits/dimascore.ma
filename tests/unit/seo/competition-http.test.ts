@@ -40,6 +40,7 @@ describe('competition routing before streaming', () => {
   it.each([
     '/en/competition/dummy/botola-pro',
     '/en/leagues/morocco/premier-league',
+    '/en/leagues/england/la-liga/fixtures',
     '/en/leagues/tunisia/algeria-ligue-1',
     '/en/leagues/algeria/tunisia-ligue-1',
     '/en/competition/morocco/not-a-league',
@@ -244,22 +245,30 @@ describe('competition routing before streaming', () => {
   });
 
   it('routes published leagues to the tracker and keeps the season on aliases', async () => {
-    expect(await resolve('/en/leagues/premier-league/tracker', 'season=2024')).toBeNull();
+    expect(await resolve('/en/leagues/england/premier-league/tracker', 'season=2024')).toBeNull();
     expect(
       await resolve('/en/competition/angleterre/premier-league/tracker', 'season=2024'),
     ).toEqual({
       kind: 'redirect',
-      pathname: '/en/leagues/premier-league/tracker',
+      pathname: '/en/leagues/england/premier-league/tracker',
       dropSeasonQuery: false,
       status: 301,
     });
-    expect(await resolve('/en/leagues/ligue-1/tracker')).toBeNull();
-    expect(await resolve('/en/leagues/saudi-pro-league/tracker')).toBeNull();
+    expect(await resolve('/en/leagues/france/ligue-1/tracker')).toBeNull();
+    expect(await resolve('/en/leagues/saudi-arabia/saudi-pro-league/tracker')).toBeNull();
     expect(await resolve(`${BOTOLA}/tracker`)).toBeNull();
     expect(await resolve('/en/competition/morocco/coupe-du-trone/tracker')).toEqual({
       kind: 'missing',
     });
     expect(await resolve(`${UCL}/tracker`)).toEqual({ kind: 'missing' });
+  });
+
+  it('sends a country-code URL with an archive query straight to the final tab', async () => {
+    const target = '/en/leagues/england/premier-league/2025/fixtures';
+    expect(
+      await resolve('/en/competition/gb-eng/premier-league/fixtures', 'season=2025&utm=archive'),
+    ).toEqual({ kind: 'redirect', pathname: target, dropSeasonQuery: true, status: 308 });
+    expect(await resolve(target, 'utm=archive')).toBeNull();
   });
 
   it('resolves all parts of a compound alias directly to the locale and edition destination', async () => {
@@ -309,7 +318,7 @@ describe('competition routing before streaming', () => {
 
   it('lets Next serve a generated Open Graph image, preserving the suffix on canonical redirects', async () => {
     const suffix = '/opengraph-image-i9zysm';
-    const league = '/en/leagues/premier-league';
+    const league = '/en/leagues/england/premier-league';
     const lookup = vi.fn(loadSeasons);
     expect(
       await resolveCompetitionRequest(league + suffix, new URLSearchParams('asset-v'), lookup),

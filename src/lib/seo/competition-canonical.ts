@@ -7,11 +7,17 @@ import { BOTOLA_LEGACY_AR_HUB } from './botola-calendar-urls';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from './botola-round-urls';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
-import { buildCompetitionHref, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import {
+  ALL_ENTRIES,
+  buildCompetitionHref,
+  isDomesticLeague,
+  type MegaMenuEntry,
+} from '@/lib/constants/competitions-mega-menu';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { getCountrySlug } from '@/lib/constants/country-slugs';
 import { getCupContentForSeason } from '@/lib/constants/cup-content';
 import { BASE_URL } from '@/lib/constants/site';
+import { countryDirectoryCodeFromSlug } from './country-directory-url';
 
 export function canonicalCompetitionPath(entry: MegaMenuEntry, locale: Locale): string {
   return buildCompetitionHref(entry, locale);
@@ -61,14 +67,13 @@ export function competitionAlternates(
 }
 
 const LEGACY_COMPETITION = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
-const PUBLIC_COMPETITION =
-  /^\/(fr|en|ar)\/(?:leagues|competitions)\/(?:(morocco|algeria|tunisia)\/)?([^/]+)(\/.*)?$/;
+const DOMESTIC_COUNTRY_SLUGS = new Set(
+  ALL_ENTRIES.filter(isDomesticLeague).map(({ countryKey }) => getCountrySlug(countryKey, 'en')),
+);
+const PUBLIC_COMPETITION = new RegExp(
+  `^/(fr|en|ar)/(?:leagues|competitions)/(?:(${[...DOMESTIC_COUNTRY_SLUGS].join('|')})/)?([^/]+)(/.*)?$`,
+);
 const LEGACY_AR_BOTOLA = encodeURI(BOTOLA_LEGACY_AR_HUB);
-const COMPETITION_COUNTRY_CODES = new Map([
-  ['maroc', 'ma'],
-  ['algerie', 'dz'],
-  ['tunisie', 'tn'],
-]);
 
 export function parseCompetitionPath(pathname: string) {
   const path = new URL(pathname, BASE_URL).pathname;
@@ -102,7 +107,8 @@ export function rewriteCompetitionPath(pathname: string, locale: Locale): string
 
 export function isCompetitionCountryAlias(entry: MegaMenuEntry, requested: string): boolean {
   const value = requested.normalize('NFC').toLowerCase();
-  if (COMPETITION_COUNTRY_CODES.get(entry.countryKey) === value) return true;
+  const namedSlug = getCountrySlug(entry.countryKey, 'en');
+  if (countryDirectoryCodeFromSlug(namedSlug)?.toLowerCase() === value) return true;
   return locales.some((locale) => getCountrySlug(entry.countryKey, locale).toLowerCase() === value);
 }
 

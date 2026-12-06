@@ -1,5 +1,7 @@
 import type { Locale } from '@/lib/i18n/config';
+import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { LEAGUE_IDS } from './canonical-ids';
+import { getCountrySlug } from './country-slugs';
 
 export interface MegaMenuEntry {
   competitionId: number;
@@ -618,30 +620,27 @@ export function findEntryByCompetitionId(competitionId: number): MegaMenuEntry |
   return ALL_ENTRIES.find((e) => e.competitionId === competitionId) ?? null;
 }
 
-/** Domestic leagues use the same public slug in every language. */
-const DOMESTIC_LEAGUE_IDS = new Set([
-  39, 44, 61, 78, 82, 135, 139, 140, 142, 186, 200, 201, 202, 203, 233, 301, 307,
-]);
-
 export function isDomesticLeague(entry: MegaMenuEntry) {
-  return DOMESTIC_LEAGUE_IDS.has(entry.competitionId);
+  return getCompetitionFormat(entry.competitionId)?.kind === 'league';
+}
+
+function domesticLeaguePath(countryKey: string, leagueSlug: string): string {
+  return `/leagues/${getCountrySlug(countryKey, 'en')}/${leagueSlug}`;
 }
 
 export const COUNTRY_COMPETITION_PATHS = {
-  [LEAGUE_IDS.BOTOLA_PRO_1]: '/leagues/morocco/botola-pro',
-  [LEAGUE_IDS.BOTOLA_2]: '/leagues/morocco/botola-2',
-  [LEAGUE_IDS.COUPE_DU_TRONE]: '/competitions/morocco/coupe-du-trone',
-  [LEAGUE_IDS.ALGERIA_LIGUE_1]: '/leagues/algeria/algeria-ligue-1',
-  [LEAGUE_IDS.TUNISIA_LIGUE_1]: '/leagues/tunisia/tunisia-ligue-1',
+  [LEAGUE_IDS.BOTOLA_PRO_1]: domesticLeaguePath('maroc', 'botola-pro'),
+  [LEAGUE_IDS.BOTOLA_2]: domesticLeaguePath('maroc', 'botola-2'),
 } as const;
 
-const countryCompetitionPaths: Partial<Record<number, string>> = COUNTRY_COMPETITION_PATHS;
-
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {
-  const countryPath = countryCompetitionPaths[entry.competitionId];
-  if (countryPath) return `/${locale}${countryPath}`;
-  const section = isDomesticLeague(entry) ? 'leagues' : 'competitions';
-  return `/${locale}/${section}/${entry.slugs.en}`;
+  if (isDomesticLeague(entry)) {
+    return `/${locale}${domesticLeaguePath(entry.countryKey, entry.slugs.en)}`;
+  }
+  if (entry.competitionId === LEAGUE_IDS.COUPE_DU_TRONE) {
+    return `/${locale}/competitions/morocco/coupe-du-trone`;
+  }
+  return `/${locale}/competitions/${entry.slugs.en}`;
 }
 
 /**

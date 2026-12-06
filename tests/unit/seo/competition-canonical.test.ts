@@ -6,6 +6,11 @@ import {
   competitionAlternates,
 } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
+import { ALL_ENTRIES, isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import {
+  countryDirectoryCodeFromSlug,
+  countryDirectoryPath,
+} from '@/lib/seo/country-directory-url';
 import { locales } from '@/lib/i18n/config';
 
 describe('canonicalCompetitionRedirect', () => {
@@ -42,9 +47,31 @@ describe('canonicalCompetitionRedirect', () => {
 
   it('maps a Premier League URL that used the wrong country slug', () => {
     expect(canonicalCompetitionRedirect('/fr/competition/england/premier-league')).toBe(
-      '/fr/leagues/premier-league',
+      '/fr/leagues/england/premier-league',
     );
   });
+
+  it.each(ALL_ENTRIES.filter(isDomesticLeague))(
+    'uses the named directory country and the same Latin league slug for $labelKey',
+    (entry) => {
+      const country = canonicalCompetitionPath(entry, 'en').split('/')[3];
+      const code = countryDirectoryCodeFromSlug(country);
+      expect(code).toBeDefined();
+      expect(country).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
+      for (const locale of locales) {
+        const path = `/${locale}/leagues/${country}/${entry.slugs.en}`;
+        expect(canonicalCompetitionPath(entry, locale)).toBe(path);
+        expect(countryDirectoryPath(locale, code!)).toBe(`/${locale}/country/${country}`);
+        expect(canonicalCompetitionRedirect(path)).toBeNull();
+        expect(canonicalCompetitionRedirect(`/${locale}/leagues/${entry.slugs.en}/fixtures`)).toBe(
+          `${path}/fixtures`,
+        );
+        expect(
+          canonicalCompetitionRedirect(`/${locale}/competition/${code}/${entry.slugs[locale]}`),
+        ).toBe(path);
+      }
+    },
+  );
 
   it.each([
     ['algeria', 'algeria-ligue-1'],

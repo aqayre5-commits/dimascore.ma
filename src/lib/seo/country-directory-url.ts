@@ -19,6 +19,10 @@ const COUNTRY_CODE_BY_SLUG = new Map(
   Array.from(COUNTRY_PUBLIC_SLUGS, ([code, slug]) => [slug, code]),
 );
 
+export function countryDirectoryCodeFromSlug(slug: string): string | undefined {
+  return COUNTRY_CODE_BY_SLUG.get(slug.toLowerCase());
+}
+
 // Association identifiers from the previously published Arabic country routes.
 const COUNTRY_ASSOCIATIONS = new Map([
   ['UAE', 'AE'],
@@ -68,8 +72,7 @@ export function parseCountryDirectoryPath(
     const segment = legacy[2] ?? 'ma';
     return {
       locale: legacy[1] as Locale,
-      code:
-        COUNTRY_CODE_BY_SLUG.get(segment.toLowerCase()) ?? normalizeCountryDirectoryCode(segment),
+      code: countryDirectoryCodeFromSlug(segment) ?? normalizeCountryDirectoryCode(segment),
     };
   }
   let path: string;
