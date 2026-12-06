@@ -8,6 +8,8 @@ import {
   countryRankingsPath,
   normalizeCountryDirectoryCode,
   isCountryDirectoryPath,
+  parseCountryDirectoryPath,
+  rewriteCountryDirectoryPath,
 } from '@/lib/seo/country-directory-url';
 
 describe('country directory paths', () => {
@@ -24,6 +26,19 @@ describe('country directory paths', () => {
     expect(normalizeCountryDirectoryCode('GB-CAN')).toBeNull();
     expect(normalizeCountryDirectoryCode('FR/DE')).toBeNull();
     expect(() => countryDirectoryPath('en', '../fr')).toThrow(RangeError);
+  });
+
+  it('uses the named country and federation code for published Arabic hubs', () => {
+    const egypt = encodeURI('/ar/كرة-القدم/دولة/مصر/EGY');
+    expect(countryDirectoryPath('ar', 'EG')).toBe(egypt);
+    expect(parseCountryDirectoryPath(egypt)).toEqual({ locale: 'ar', code: 'EG' });
+    expect(parseCountryDirectoryPath('/ar/country/eg')).toEqual({ locale: 'ar', code: 'EG' });
+    expect(rewriteCountryDirectoryPath(egypt, 'fr')).toBe('/fr/country/eg');
+    expect(countryDirectoryPath('ar', 'GB-ENG')).toBe(encodeURI('/ar/كرة-القدم/دولة/إنجلترا/ENG'));
+    expect(parseCountryDirectoryPath('/ar/كرة-القدم/دولة/مصر/XYZ')).toEqual({
+      locale: 'ar',
+      code: null,
+    });
   });
 
   it('recognizes each directory pathname for intent-only chrome links', () => {
@@ -52,7 +67,7 @@ describe('country directory paths', () => {
     const selection = countryDirectorySelection({ tab: 'results', squad: '2', day: '2026-11-29' });
     expect(countryDirectoryView({ tab: 'results' })).toBe('matches');
     expect(countryDirectoryHref(countryDirectoryPath('ar', 'FR'), 'matches', selection)).toBe(
-      '/ar/country/fr?view=matches&tab=results&squad=2&day=2026-11-29',
+      encodeURI('/ar/كرة-القدم/دولة/فرنسا/FRA?view=matches&tab=results&squad=2&day=2026-11-29'),
     );
   });
 });
