@@ -64,6 +64,7 @@ function rewriteLocalizedPage(request: NextRequest, pathname: string, locale: Lo
   url.pathname = pathname;
   const headers = new Headers(request.headers);
   headers.set('X-NEXT-INTL-LOCALE', locale);
+  if (url.pathname === request.nextUrl.pathname) return NextResponse.next({ request: { headers } });
   return NextResponse.rewrite(url, { request: { headers } });
 }
 

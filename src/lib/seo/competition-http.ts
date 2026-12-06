@@ -126,7 +126,9 @@ export async function resolveCompetitionRequest(
   const querySeason = canTakeQuerySeason ? query.get('season') : null;
   if (querySeason != null && !/^\d{4}$/.test(querySeason)) return MISSING;
   const explicit = seasonPath ?? querySeason;
-  if (!explicit && !section) return redirect(base, false, isOldTab ? 301 : 308);
+  if (!explicit && !section) {
+    return route.editionHubAlias ? null : redirect(base, false, isOldTab ? 301 : 308);
+  }
 
   let round: string | undefined;
   try {

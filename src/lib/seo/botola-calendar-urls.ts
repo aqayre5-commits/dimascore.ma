@@ -4,6 +4,7 @@ import { COUNTRY_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-men
 
 const botolaPath = COUNTRY_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
 export const BOTOLA_LEGACY_PUBLIC_HUBS = [
+  '/competitions/morocco/botola-pro',
   '/leagues/morocco/botola-pro',
   '/leagues/botola-pro',
 ] as const;

@@ -62,12 +62,16 @@ type TeamTotals = {
   goalsAgainst: number;
 };
 
+export function supportsVerifiedFifaU20GroupStandings(competitionId: number, seasonYear: number) {
+  return competitionId === 490 && seasonYear === 2025;
+}
+
 export function verifiedFifaU20GroupStandings(
   competitionId: number,
   seasonYear: number,
   fixtures: readonly GroupFixture[],
 ): StandingRow[] {
-  if (competitionId !== 490 || seasonYear !== 2025) return [];
+  if (!supportsVerifiedFifaU20GroupStandings(competitionId, seasonYear)) return [];
 
   const groupByCountry = new Map(
     Object.entries(GROUPS).flatMap(([group, rows]) => rows.map(([country]) => [country, group])),

@@ -5,8 +5,8 @@ import {
   BEST_THIRDS_SLUG,
   GROUP_STAGE_TEMPLATE_IDS,
   GROUPS_SLUG,
+  groupStageRoundSlug,
   groupTableSlug,
-  isThirdPlaceRound,
   knockoutPath,
   THIRD_PLACE_SLUG,
 } from '@/lib/competitions/group-stage';
@@ -64,9 +64,7 @@ export function competitionRoundSlugs(
     ),
   );
   const indexable = new Set(
-    rounds.map((round) =>
-      groupMode && isThirdPlaceRound(round.slug) ? THIRD_PLACE_SLUG : round.slug,
-    ),
+    rounds.map((round) => (groupMode ? groupStageRoundSlug(round.slug) : round.slug)),
   );
   const available = new Set(indexable);
   if (leaguePhase) {

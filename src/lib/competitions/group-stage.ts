@@ -40,11 +40,11 @@ const THIRD_PLACE_RE = /^(3rd|third)[- ]place|^3rd-place|third-place/i;
 /** Feed ranking / combined tables that sit alongside the real groups. */
 const AGGREGATE_GROUP_RE = /^(group|groups|group stage|ranking of third-placed teams)$/i;
 
-/** "Groups - Group A" / "Group - Group A" → "Group A". */
+/** Normalize feed labels and variants with a leading "Group " removed by the standings query. */
 function normalizeGroupLabel(raw: string): string {
   const label = raw.trim() || 'Group';
-  const leaf = /(?:^|\b)(group\s+[a-z0-9]+)$/i.exec(label);
-  if (leaf && /^(groups?|group stage)\s*-/i.test(label)) {
+  const leaf = /^(?:(?:groups?|group stage)\s*)?-\s*(group\s+[a-z0-9]+)$/i.exec(label);
+  if (leaf) {
     return leaf[1].replace(/^group/i, 'Group');
   }
   return label;
@@ -55,6 +55,9 @@ export function isGroupRound(label: string): boolean {
 }
 export function isThirdPlaceRound(slugOrLabel: string): boolean {
   return THIRD_PLACE_RE.test(slugOrLabel.replace(/\s+/g, '-'));
+}
+export function groupStageRoundSlug(slug: string): string {
+  return isThirdPlaceRound(slug) ? THIRD_PLACE_SLUG : slug;
 }
 /** Knockout-path slot for a round slug, or null (group, third place or a preliminary round). */
 export function pathSlot(slug: string): string | null {

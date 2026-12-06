@@ -117,7 +117,8 @@ describe('shared competition rail data', () => {
           darkLogo: '/competitions/rail/20-dark.png',
         },
       ]);
-      if (locale === 'en') expect(search('WAFCON')[0].href).toBe('/en/competitions/wafcon-2024');
+      if (locale === 'en')
+        expect(search('WAFCON')[0].href).toBe('/en/competition/africa/wafcon/2024');
     },
   );
 });

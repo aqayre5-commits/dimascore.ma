@@ -4,9 +4,19 @@
  */
 
 import type { Locale } from '@/lib/i18n/config';
+import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { BASE_URL } from '@/lib/constants/site';
+import { buildCompetitionHref } from './competitions-mega-menu';
 
-const baseUrl = BASE_URL;
+function cupUrls(slug: string): Record<Locale, string> {
+  const entry = resolveCompetitionEntry(slug);
+  if (!entry) throw new Error(`Missing competition registry entry for ${slug}`);
+  return {
+    fr: new URL(buildCompetitionHref(entry, 'fr'), BASE_URL).href,
+    en: new URL(buildCompetitionHref(entry, 'en'), BASE_URL).href,
+    ar: new URL(buildCompetitionHref(entry, 'ar'), BASE_URL).href,
+  };
+}
 
 export interface CupContent {
   meta: Record<Locale, { title: string; description: string }>;
@@ -56,11 +66,7 @@ const WC_2026: CupContent = {
     ar: 'كأس العالم فيفا 2026',
   },
   slugs: ['coupe-du-monde-2026', 'world-cup-2026', 'كأس-العالم-2026'],
-  urls: {
-    fr: `${baseUrl}/fr/competitions/world-cup-2026`,
-    en: `${baseUrl}/en/competitions/world-cup-2026`,
-    ar: `${baseUrl}/ar/competitions/world-cup-2026`,
-  },
+  urls: cupUrls('world-cup-2026'),
   tabHashes: {
     fr: {
       overview: 'vue-densemble',
@@ -149,11 +155,7 @@ const AFCON_2025: CupContent = {
     ar: 'كأس أمم إفريقيا 2025',
   },
   slugs: ['can-2025', 'afcon-2025', 'كأس-أمم-إفريقيا-2025'],
-  urls: {
-    fr: `${baseUrl}/fr/competitions/afcon-2025`,
-    en: `${baseUrl}/en/competitions/afcon-2025`,
-    ar: `${baseUrl}/ar/competitions/afcon-2025`,
-  },
+  urls: cupUrls('afcon-2025'),
   tabHashes: {
     fr: {
       overview: 'vue-densemble',
@@ -236,11 +238,7 @@ const WAFCON_2024: CupContent = {
     ar: 'كأس أمم إفريقيا للسيدات 2024',
   },
   slugs: ['can-feminine-2024', 'wafcon-2024', 'كأس-أمم-إفريقيا-للسيدات-2024'],
-  urls: {
-    fr: `${baseUrl}/fr/competitions/wafcon-2024`,
-    en: `${baseUrl}/en/competitions/wafcon-2024`,
-    ar: `${baseUrl}/ar/competitions/wafcon-2024`,
-  },
+  urls: cupUrls('wafcon-2024'),
   tabHashes: {
     fr: {
       overview: 'vue-densemble',
@@ -352,11 +350,7 @@ const WAFCON_2026: CupContent = {
     ar: 'كأس أمم إفريقيا للسيدات 2026',
   },
   slugs: ['can-feminine-2026', 'wafcon-2026', 'كأس-أمم-إفريقيا-للسيدات-2026'],
-  urls: {
-    fr: `${baseUrl}/fr/competitions/wafcon-2026`,
-    en: `${baseUrl}/en/competitions/wafcon-2026`,
-    ar: `${baseUrl}/ar/competitions/wafcon-2026`,
-  },
+  urls: cupUrls('wafcon-2026'),
   tabHashes: {
     fr: {
       overview: 'vue-densemble',

@@ -6,6 +6,7 @@ import { Suspense } from 'react';
 import { sql } from 'drizzle-orm';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { SeoBreadcrumb } from '@/components/chrome/SeoBreadcrumb';
+import { editionYearLabel } from '@/lib/competitions/group-stage';
 import { orderRailCompetitions, railGroupOf } from '@/lib/constants/competition-directory';
 import { ALL_ENTRIES, buildCompetitionHref } from '@/lib/constants/competitions-mega-menu';
 import { findEditionYearBySlug } from '@/lib/constants/cup-content';
@@ -83,11 +84,12 @@ async function TournamentLists({ locale }: { locale: Locale }) {
     if (seen.has(href)) return [];
     seen.add(href);
     const year = findEditionYearBySlug(entry.competitionId, entry.slugs.en);
+    const edition = year === undefined ? undefined : editionYearLabel(entry.competitionId, year);
     const name = menu(entry.labelKey);
     return [
       {
         id: entry.competitionId,
-        label: year === undefined || name.includes(String(year)) ? name : `${name} ${year}`,
+        label: edition === undefined || name.includes(edition) ? name : `${name} ${edition}`,
         href,
         section,
       },

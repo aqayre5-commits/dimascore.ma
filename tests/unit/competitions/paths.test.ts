@@ -41,16 +41,16 @@ describe('isQualifyingRound', () => {
 describe('crawlable hrefs', () => {
   it('builds qualifier and named-round URLs under the competition hub (UCL = 2)', () => {
     expect(buildQualifyingHref(2, 'en')).toBe(
-      `/en/competitions/champions-league/${QUALIFYING_SEGMENT}`,
+      `/en/competition/europe/uefa-champions-league/${QUALIFYING_SEGMENT}`,
     );
     expect(buildRoundHref(2, 'en', '1st Qualifying Round')).toBe(
-      `/en/competitions/champions-league/${QUALIFYING_SEGMENT}/1st-qualifying-round`,
+      `/en/competition/europe/uefa-champions-league/${QUALIFYING_SEGMENT}/1st-qualifying-round`,
     );
     expect(buildRoundHref(2, 'en', 'League Stage - 5')).toBe(
-      `/en/competitions/champions-league/${ROUND_SEGMENT}/league-stage-5`,
+      `/en/competition/europe/uefa-champions-league/${ROUND_SEGMENT}/league-stage-5`,
     );
     expect(buildRoundHref(2, 'en', 'Knockout Round Play-offs')).toBe(
-      `/en/competitions/champions-league/${ROUND_SEGMENT}/knockout-round-play-offs`,
+      `/en/competition/europe/uefa-champions-league/${ROUND_SEGMENT}/knockout-round-play-offs`,
     );
   });
 

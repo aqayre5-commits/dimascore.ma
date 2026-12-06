@@ -67,10 +67,10 @@ describe('Morocco national team directory', () => {
       ],
     };
     expect(moroccoCompetitionHref('en', 1, 2022, snapshot)).toBe(
-      '/en/competitions/world-cup-2026/2022',
+      '/en/competition/world/world-cup/2022',
     );
     expect(moroccoCompetitionHref('fr', 1, 2022, snapshot)).toBe(
-      '/fr/competitions/world-cup-2026/2022',
+      '/fr/competition/world/world-cup/2022',
     );
     expect(moroccoCompetitionHref('en', 1, 2023, snapshot)).toBeNull();
     expect(moroccoCompetitionHref('en', 999_999, 2022, snapshot)).toBeNull();

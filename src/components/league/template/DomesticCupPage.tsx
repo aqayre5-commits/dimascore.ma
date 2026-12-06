@@ -54,7 +54,12 @@ import { DrawWindow, TieCard } from './CupDraw';
 import { CompetitionXI } from './PremierLeagueMatchweek';
 import { StagePicker } from './StagePicker';
 import { GroupSummary, TournamentStages, type GroupStageInput } from './TournamentStages';
-import { GROUPS_SLUG, isGroupRound, KNOCKOUT_OPEN_SLUG } from '@/lib/competitions/group-stage';
+import {
+  GROUPS_SLUG,
+  groupStageRoundSlug,
+  isGroupRound,
+  KNOCKOUT_OPEN_SLUG,
+} from '@/lib/competitions/group-stage';
 import { formatRoundRange } from '@/lib/competitions/round-range';
 import {
   BRACKET_LABELS,
@@ -217,10 +222,13 @@ export function DomesticCupPage({
 
   const initialIsPhase = !!leaguePhase && initialRoundSlug === LEAGUE_PHASE_SLUG;
   const initialIsKnockout = !!leaguePhase && !!initialRoundSlug && isBracketRound(initialRoundSlug);
+  const initialRound = groupStage
+    ? cupRounds.find((round) => groupStageRoundSlug(round.slug) === initialRoundSlug)
+    : findCupRound(cupRounds, initialRoundSlug);
   const [roundSlug, setRoundSlug] = useState(() => {
     if (initialIsPhase) return startRound?.slug ?? '';
     // A knockout slug opens its own round in Fixtures too, even before it has fixtures.
-    return initialRoundSlug ?? startRound?.slug ?? '';
+    return initialRound?.slug ?? initialRoundSlug ?? startRound?.slug ?? '';
   });
   const bracketHasFixtures = useMemo(
     () => cupRounds.some((r) => isBracketRound(r.slug) && r.fixtures.length > 0),
@@ -283,9 +291,8 @@ export function DomesticCupPage({
     if (!initialRoundSlug) return 'overview';
     // Group-stage tournaments: a group matchday opens Fixtures; groups and the draw open Stages.
     if (groupStage) {
-      const r = findCupRound(cupRounds, initialRoundSlug);
-      if (r && isGroupRound(r.label)) return 'fixtures';
-      return r && hasLegacyKnockout ? 'knockout' : defaultStagesTab;
+      if (initialRound && isGroupRound(initialRound.label)) return 'fixtures';
+      return initialRound && hasLegacyKnockout ? 'knockout' : defaultStagesTab;
     }
     if (!leaguePhase || initialIsPhase || initialIsKnockout) return defaultStagesTab;
     // League-phase matchdays and qualifying rounds open Fixtures.
@@ -315,7 +322,8 @@ export function DomesticCupPage({
 
   function hrefFor(slug: string): string {
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
-    return `${editionPath}/round/${slug}${hash}`;
+    const urlSlug = groupStage ? groupStageRoundSlug(slug) : slug;
+    return `${editionPath}/round/${urlSlug}${hash}`;
   }
 
   function roundLabel(r: { label: string; earlier?: boolean }): string {

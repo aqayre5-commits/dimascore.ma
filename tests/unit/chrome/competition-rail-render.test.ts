@@ -25,14 +25,14 @@ vi.mock('next/navigation', () => ({
 const botola = {
   id: 200,
   label: 'Botola Pro',
-  href: '/en/competitions/morocco/botola-pro',
+  href: '/en/competition/morocco/botola-pro',
   logo: null,
   searchTerms: [],
 };
 const throneCup = {
   id: 822,
   label: 'Moroccan Throne Cup',
-  href: '/en/competition/morocco/throne-cup',
+  href: '/en/competition/morocco/coupe-du-trone',
   logo: null,
   searchTerms: [],
 };
@@ -46,7 +46,7 @@ const premier = {
 const confederationCup = {
   id: 20,
   label: 'CAF Confederation Cup',
-  href: '/en/competitions/caf-confederation-cup',
+  href: '/en/competition/africa/caf-confederation-cup',
   logo: '/competitions/rail/20-light.png',
   darkLogo: '/competitions/rail/20-dark.png',
   searchTerms: [],

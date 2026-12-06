@@ -8,7 +8,7 @@ import {
   railGroupOf,
   RAIL_GROUP_ORDER,
 } from '@/lib/constants/competition-directory';
-import { getCupContent } from '@/lib/constants/cup-content';
+import { getCupContent, getCupContentForSeason } from '@/lib/constants/cup-content';
 import { listCompetitionFormats } from '@/lib/competitions/formats';
 
 const entries = (locale: 'en' | 'fr' | 'ar' = 'en') =>
@@ -51,7 +51,7 @@ describe('rail competition catalogue', () => {
     expect(INACTIVE_RAIL_COMPETITION_IDS).toEqual([32, 31, 34, 30, 33, 37]);
     expect(added.map((entry) => entry.competitionId)).toEqual([32, 30]);
     expect(added.find((entry) => entry.competitionId === 32)?.href).toBe(
-      '/en/competitions/wc-qualifiers-europe',
+      '/en/competition/europe/wc-qualifiers-europe',
     );
     expect(coveredEntries.map((entry) => entry.competitionId)).not.toContain(31);
   });
@@ -72,6 +72,18 @@ describe('rail competition catalogue', () => {
       expect(editorial.find((entry) => entry.competitionId === 922)?.labelKey).toBe('wafcon2024');
     },
   );
+
+  it.each([
+    [1, 2026, 'world/world-cup/2026'],
+    [6, 2025, 'africa/afcon/2025'],
+    [922, 2024, 'africa/wafcon/2024'],
+    [922, 2025, 'africa/wafcon/2026'],
+  ] as const)('uses the geography-based editorial URL for cup %s season %s', (id, year, path) => {
+    const content = getCupContentForSeason(id, year)!;
+    for (const locale of ['ar', 'fr', 'en'] as const) {
+      expect(new URL(content.urls[locale]).pathname).toBe(`/${locale}/competition/${path}`);
+    }
+  });
 });
 
 describe('rail Browse groups (type from the format registry)', () => {
