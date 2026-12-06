@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '@/app/logos/[...path]/route';
-import { proxiedProviderLogoUrl } from '@/lib/logos/provider-proxy';
+import { flagImageSrc } from '@/lib/logos/flag-src';
 
 const origin = 'https://dimascore.test';
 const provider = 'https://media.api-sports.io';
@@ -89,18 +89,11 @@ describe('proxying API-Sports images', () => {
   });
 });
 
-it('only rewrites known provider assets and preserves working local and custom sources', () => {
-  expect(proxiedProviderLogoUrl(`${provider}/flags/fr.svg`)).toBe('/logos/flags/fr.svg');
-  expect(proxiedProviderLogoUrl(`${provider}/football/teams/968.png`)).toBe(
-    '/logos/football/teams/968.png',
-  );
-  for (const src of [
-    '/logos/teams/968.svg',
-    '/flags/ma.svg',
-    'https://media-4.api-sports.io/football/teams/968.png',
-    'https://media.api-sports.io.example.org/football/teams/968.png',
-    `${provider}/football/teams/968.png?size=64`,
-  ]) {
-    expect(proxiedProviderLogoUrl(src)).toBe(src);
-  }
-});
+it.each(['AE', 'DE', 'DZ', 'EG', 'ES', 'FR', 'GB-ENG', 'IT', 'MA', 'SA', 'TN', 'TR'])(
+  'serves the directory flag for %s locally',
+  (countryCode) => {
+    expect(flagImageSrc({ countryCode, isNational: true })).toBe(
+      `/flags/${countryCode.toLowerCase()}.svg`,
+    );
+  },
+);

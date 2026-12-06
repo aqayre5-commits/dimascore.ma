@@ -159,6 +159,6 @@ describe('national-team flags', () => {
         isNational: false,
         logoUrl: 'https://media.api-sports.io/football/teams/27551.png',
       }),
-    ).toBe('https://media.api-sports.io/flags/eg.svg');
+    ).toBe('/flags/eg.svg');
   });
 });

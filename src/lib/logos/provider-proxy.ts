@@ -10,10 +10,3 @@ export function providerLogoMime(pathname: string): ProviderLogoMime | null {
   if (COUNTRY_SVG.test(pathname)) return 'image/svg+xml';
   return null;
 }
-
-/** Leave curated and other provider URLs untouched. */
-export function proxiedProviderLogoUrl(src: string): string {
-  if (!src.startsWith(PROVIDER_LOGO_ORIGIN)) return src;
-  const path = src.slice(PROVIDER_LOGO_ORIGIN.length);
-  return providerLogoMime(path) ? `/logos${path}` : src;
-}

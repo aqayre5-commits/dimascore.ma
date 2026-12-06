@@ -20,7 +20,7 @@ import { IntentLink } from '@/components/shared/IntentLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { FeaturedMatchNotice } from '@/components/home/FeaturedMatchNotice';
-import { localizeRound } from '@/lib/i18n/feed-labels';
+import { localizeRound, matchupLabel } from '@/lib/i18n/feed-labels';
 import { SINGLE_YEAR_EDITION_IDS, editionYearLabel } from '@/lib/competitions/group-stage';
 import {
   pickCompetitionOverview,
@@ -872,7 +872,11 @@ export function CompetitionMatchRow({
   const homeWon = scoredFinish && (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0);
   const awayWon = scoredFinish && (fixture.awayScore ?? 0) > (fixture.homeScore ?? 0);
   const saved = followedMatches.has(fixture.id);
-  const names = `${teamName(fixture.homeTeam, locale)} vs ${teamName(fixture.awayTeam, locale)}`;
+  const names = matchupLabel(
+    teamName(fixture.homeTeam, locale),
+    teamName(fixture.awayTeam, locale),
+    locale,
+  );
 
   let clock: ReactNode;
   if (fixture.awaitingUpdate) {
