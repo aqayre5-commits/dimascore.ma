@@ -1,12 +1,37 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ChevronRight, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import type { DirectoryCountry } from '@/lib/directory/country';
 import { DirectoryFlag } from './DirectoryFlag';
 
 type Entry = DirectoryCountry & { href: string };
+
+const FEATURED_COUNTRIES = ['MA', 'DZ', 'TN', 'EG', 'SA', 'AE'];
+
+function CountryCards({ entries }: { entries: Entry[] }) {
+  return (
+    <ul className="country-index country-list">
+      {entries.map((country) => (
+        <li className="country-panel" key={country.code}>
+          <Link className="country-directory-row" href={country.href} prefetch={false}>
+            <DirectoryFlag
+              country={country}
+              className="country-squad-flag"
+              width={25}
+              height={18}
+            />
+            <strong className="country-row-copy">
+              <bdi>{country.name}</bdi>
+            </strong>
+            <ChevronRight aria-hidden="true" className="country-chevron" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function searchKey(text: string) {
   return text
@@ -21,16 +46,28 @@ export function CountryIndex({
   labels,
 }: {
   entries: Entry[];
-  labels: { label: string; search: string; clear: string; noResults: string; rankings: string };
+  labels: {
+    label: string;
+    search: string;
+    clear: string;
+    noResults: string;
+    rankings: string;
+    moreCountries: string;
+  };
 }) {
   const [query, setQuery] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const key = searchKey(query);
-  const matches = key
+  const featured = FEATURED_COUNTRIES.flatMap((code) => {
+    const entry = entries.find((country) => country.code === code);
+    return entry ? [entry] : [];
+  });
+  const more = entries.filter((country) => !FEATURED_COUNTRIES.includes(country.code));
+  const visible = key
     ? entries.filter(
         ({ name, code }) => searchKey(name).includes(key) || code.toLowerCase().includes(key),
       )
-    : entries;
+    : featured;
 
   return (
     <section aria-label={labels.label}>
@@ -63,29 +100,20 @@ export function CountryIndex({
           <ChevronRight aria-hidden="true" className="country-chevron" />
         </a>
       </div>
-      {matches.length ? (
-        <ul className="country-index country-list">
-          {matches.map((country) => (
-            <li className="country-panel" key={country.code}>
-              <Link className="country-directory-row" href={country.href} prefetch={false}>
-                <DirectoryFlag
-                  country={country}
-                  className="country-squad-flag"
-                  width={25}
-                  height={18}
-                />
-                <strong className="country-row-copy">
-                  <bdi>{country.name}</bdi>
-                </strong>
-                <ChevronRight aria-hidden="true" className="country-chevron" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
+      {visible.length > 0 && <CountryCards entries={visible} />}
+      {key && visible.length === 0 && (
         <p className="country-empty" role="status">
           {labels.noResults}
         </p>
+      )}
+      {!key && more.length > 0 && (
+        <details className="country-index-more">
+          <summary>
+            {labels.moreCountries}
+            <ChevronDown aria-hidden="true" size={16} />
+          </summary>
+          <CountryCards entries={more} />
+        </details>
       )}
     </section>
   );

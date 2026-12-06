@@ -402,6 +402,33 @@
   margin-block: 4px 10px;
 }
 
+.country-index-more {
+  margin-block-start: 10px;
+}
+
+.country-index-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.country-index-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.country-index-more[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.country-index-more > .country-index {
+  margin-block-start: 4px;
+}
+
 .country-index-ranking {
   margin-block-start: var(--section);
   scroll-margin-block-start: calc(var(--app-sticky-offset, 88px) + 12px);
