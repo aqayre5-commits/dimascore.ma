@@ -6,6 +6,8 @@ import {
   parseTeamRequest,
   tabOfSegment,
   requestedTeamSlug,
+  teamHref,
+  teamHubKind,
   teamHubRenderPath,
   TAB_SEGMENTS,
 } from '@/lib/team/hub-paths';
@@ -22,14 +24,26 @@ describe('team hub paths', () => {
   });
 
   it.each([
-    ['men', 'morocco-31', '31'],
-    ['women', 'morocco-w-14461', '14461'],
-    ['men-u23', 'morocco-u23-10179', '10179'],
-  ])('publishes the Morocco %s team and its tabs using its stable team ID', (squad, slug, id) => {
+    ['morocco', 'men', 'morocco-31', '31'],
+    ['morocco', 'women', 'morocco-w-14461', '14461'],
+    ['morocco', 'men-u23', 'morocco-u23-10179', '10179'],
+    ['algeria', 'men', 'algeria-1532', '1532'],
+    ['algeria', 'women', 'algeria-w-18257', '18257'],
+    ['algeria', 'men-u23', 'algeria-u23-10186', '10186'],
+    ['algeria', 'men-u20', 'algeria-u20-11017', '11017'],
+    ['algeria', 'men-u18', 'algeria-u18-19068', '19068'],
+    ['algeria', 'men-u17', 'algeria-u17-21295', '21295'],
+    ['tunisia', 'men', 'tunisia-28', '28'],
+    ['tunisia', 'women', 'tunisia-women-14463', '14463'],
+    ['tunisia', 'men-u23', 'tunisia-u23-20562', '20562'],
+    ['tunisia', 'men-u20', 'tunisia-u20-11049', '11049'],
+    ['tunisia', 'men-u18', 'tunisia-u18-27791', '27791'],
+    ['tunisia', 'men-u17', 'tunisia-u17-22930', '22930'],
+  ])('uses the stable team ID for %s/%s paths', (country, squad, slug, id) => {
     for (const locale of ['ar', 'fr', 'en'] as const)
       for (const tab of ['overview', 'matches', 'squad', 'stats'] as const) {
         const tabPath = tab === 'overview' ? '' : `/${TAB_SEGMENTS.en[tab]}`;
-        const path = `/${locale}/team/morocco/${squad}${tabPath}`;
+        const path = `/${locale}/team/${country}/${squad}${tabPath}`;
         expect(hubPath(locale, 'national', slug, tab)).toBe(path);
         expect(hubPath(locale, 'national', id, tab)).toBe(path);
         expect(parseTeamRequest(path)).toMatchObject({
@@ -44,6 +58,42 @@ describe('team hub paths', () => {
           `/${locale}/national-team/${slug}${tabPath}`,
         );
       }
+  });
+
+  it('recognizes older Algeria and Tunisia team aliases and excludes unpublished squads', () => {
+    expect(parseTeamRequest('/fr/selection/algeria-u17-21295/statistiques-joueurs')).toMatchObject({
+      slug: 'algeria-u17-21295',
+      tab: 'stats',
+      alias: true,
+    });
+    expect(parseTeamRequest('/ar/national-team/14463/المباريات')).toMatchObject({
+      slug: '14463',
+      tab: 'matches',
+      alias: true,
+    });
+    expect(parseTeamRequest('/ar/equipe/tunisia-w-14463')).toMatchObject({
+      slug: 'tunisia-w-14463',
+      tab: 'overview',
+      alias: true,
+    });
+    expect(hubPath('ar', 'national', 'tunisia-w-14463', 'matches')).toBe(
+      '/ar/team/tunisia/women/matches',
+    );
+    expect(parseTeamRequest('/en/team/algeria/women-u20')?.tab).toBeNull();
+    expect(parseTeamRequest('/fr/team/tunisia/constructor')?.tab).toBeNull();
+  });
+
+  it('uses the Tunisia U18 national route even when the provider marks it as a club', () => {
+    const team = { id: 27791, slug: 'tunisia-u18-27791', isNational: false };
+    expect(teamHubKind(team)).toBe('national');
+    expect(teamHref('fr', team)).toBe('/fr/team/tunisia/men-u18');
+    expect(hubPath('ar', 'club', team.slug, 'matches')).toBe('/ar/team/tunisia/men-u18/matches');
+    expect(parseTeamRequest('/ar/teams/tunisia-u18-27791/matches')).toMatchObject({
+      slug: team.slug,
+      tab: 'matches',
+      alias: true,
+    });
+    expect(teamHubKind({ id: 42, isNational: false })).toBe('club');
   });
 
   it('keeps the requested Wydad URL tied to the correct club ID', () => {

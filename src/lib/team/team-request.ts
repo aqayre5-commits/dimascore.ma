@@ -13,6 +13,7 @@ import { createExistenceCache, entityLookupKey, type Existence } from '@/lib/seo
 import {
   hubPath,
   requestedTeamSlug,
+  teamHubKind,
   teamHubRenderPath,
   type PathTab,
   type TeamRequest,
@@ -51,7 +52,7 @@ async function findTeam(key: ReturnType<typeof entityLookupKey>, slug: string) {
 }
 
 async function hasSection(team: RoutedTeam, tab: PathTab): Promise<boolean> {
-  const national = Boolean(team.isNational);
+  const national = teamHubKind(team) === 'national';
   if (tab === 'squad') {
     const [squad, tournament] = await Promise.all([
       getTeamSquad(db, team.id),
@@ -107,7 +108,7 @@ export async function resolveTeamRequest(
       );
       if (status !== 'found') return { status };
     }
-    const kind = team.isNational ? 'national' : 'club';
+    const kind = teamHubKind(team);
     const canonical = hubPath(ref.locale, kind, team.slug, tab);
     if (ref.alias || ref.kind !== kind || (ref.pathname != null && ref.pathname !== canonical))
       return { status: 'found', destination: canonical };

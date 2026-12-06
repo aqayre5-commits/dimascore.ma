@@ -16,7 +16,7 @@ import { getTeamBySlug } from '@/lib/db/queries/team';
 import { BASE_URL } from '@/lib/constants/site';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { loadTeamHub, type TeamHubData } from '@/lib/team/load-team-hub';
-import { hubPath, type HubKind, type HubTab } from '@/lib/team/hub-paths';
+import { hubPath, teamHubKind, type HubKind, type HubTab } from '@/lib/team/hub-paths';
 import { TeamHub } from '@/components/team-hub/TeamHub';
 import { mcFont } from '@/components/match/centre/font';
 import '@/components/match/centre/match-centre.css';
@@ -63,7 +63,8 @@ export async function teamHubMetadata(
   // this runs; the body still notFound()s so a request that skips middleware gets the 404 UI.
   if (!team) return { title: 'Team | DimaScore', robots: { index: false, follow: false } };
 
-  const name = getTeamDisplayName(team, typedLocale);
+  const kind = teamHubKind(team);
+  const name = getTeamDisplayName({ ...team, isNational: kind === 'national' }, typedLocale);
   // Data-gate: only index teams with real data (fixtures / squad / standings). Mirrors
   // teamIndexableSitemapCondition so the page and sitemap agree.
   const { tab } = route;
@@ -74,7 +75,6 @@ export async function teamHubMetadata(
   const { description } = meta;
   const tTab = await getTranslations({ locale, namespace: 'teamHub' });
   const title = tab === 'overview' ? meta.title : `${tTab(tab)} · ${meta.title}`;
-  const kind: HubKind = team.isNational ? 'national' : 'club';
   const urlFor = (loc: Locale) => `${baseUrl}${hubPath(loc, kind, team.slug, tab)}`;
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.

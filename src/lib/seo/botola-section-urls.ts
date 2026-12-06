@@ -1,9 +1,9 @@
 import type { Locale } from '@/lib/i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
-import { MOROCCO_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
+import { COUNTRY_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
 
-const botolaProPath = MOROCCO_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
-const botola2Path = MOROCCO_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_2];
+const botolaProPath = COUNTRY_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
+const botola2Path = COUNTRY_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_2];
 
 type BotolaSection = 'fixtures' | 'standings' | 'second-division-standings';
 

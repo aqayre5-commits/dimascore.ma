@@ -3,6 +3,7 @@ import { botolaProCompetitionHreflang } from '@/lib/seo/botola-classement';
 import {
   canonicalCompetitionPath,
   canonicalCompetitionRedirect,
+  competitionAlternates,
 } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { locales } from '@/lib/i18n/config';
@@ -43,5 +44,29 @@ describe('canonicalCompetitionRedirect', () => {
     expect(canonicalCompetitionRedirect('/fr/competition/england/premier-league')).toBe(
       '/fr/leagues/premier-league',
     );
+  });
+
+  it.each([
+    ['algeria', 'algeria-ligue-1'],
+    ['tunisia', 'tunisia-ligue-1'],
+  ])('uses country-scoped %s alternates for exactly the same edition and tab', (country, slug) => {
+    const entry = resolveCompetitionEntry(slug)!;
+    for (const locale of locales) {
+      const path = `/${locale}/leagues/${country}/${slug}`;
+      expect(canonicalCompetitionPath(entry, locale)).toBe(path);
+      const { canonical, languages } = competitionAlternates(
+        entry,
+        locale,
+        2025,
+        2026,
+        '/fixtures',
+      );
+      expect(new URL(canonical).pathname).toBe(`${path}/2025/fixtures`);
+      for (const other of locales) {
+        expect(new URL(languages[other]).pathname).toBe(
+          `/${other}/leagues/${country}/${slug}/2025/fixtures`,
+        );
+      }
+    }
   });
 });

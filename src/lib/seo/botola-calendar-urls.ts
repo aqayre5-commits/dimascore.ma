@@ -1,8 +1,8 @@
 import { locales, type Locale } from '../i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
-import { MOROCCO_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
+import { COUNTRY_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
 
-const botolaPath = MOROCCO_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
+const botolaPath = COUNTRY_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
 export const BOTOLA_PREVIOUS_PUBLIC_HUB = '/leagues/botola-pro';
 
 export const BOTOLA_COMPETITION_HUB = {

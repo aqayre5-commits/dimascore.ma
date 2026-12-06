@@ -305,14 +305,14 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     isCurrentlyVisible: true,
   },
   {
-    competitionId: 186,
+    competitionId: LEAGUE_IDS.ALGERIA_LIGUE_1,
     labelKey: 'algeriaLigue1',
     countryKey: 'algerie',
     slugs: { fr: 'ligue-1-algerie', en: 'algeria-ligue-1', ar: 'الدوري-الجزائري' },
     isCurrentlyVisible: true,
   },
   {
-    competitionId: 202,
+    competitionId: LEAGUE_IDS.TUNISIA_LIGUE_1,
     labelKey: 'tunisiaLigue1',
     countryKey: 'tunisie',
     slugs: { fr: 'ligue-1-tunisie', en: 'tunisia-ligue-1', ar: 'الدوري-التونسي' },
@@ -627,17 +627,19 @@ export function isDomesticLeague(entry: MegaMenuEntry) {
   return DOMESTIC_LEAGUE_IDS.has(entry.competitionId);
 }
 
-export const MOROCCO_COMPETITION_PATHS = {
+export const COUNTRY_COMPETITION_PATHS = {
   [LEAGUE_IDS.BOTOLA_PRO_1]: '/leagues/morocco/botola-pro',
   [LEAGUE_IDS.BOTOLA_2]: '/leagues/morocco/botola-2',
   [LEAGUE_IDS.COUPE_DU_TRONE]: '/competitions/morocco/coupe-du-trone',
+  [LEAGUE_IDS.ALGERIA_LIGUE_1]: '/leagues/algeria/algeria-ligue-1',
+  [LEAGUE_IDS.TUNISIA_LIGUE_1]: '/leagues/tunisia/tunisia-ligue-1',
 } as const;
 
-const countryCompetitionPaths: Partial<Record<number, string>> = MOROCCO_COMPETITION_PATHS;
+const countryCompetitionPaths: Partial<Record<number, string>> = COUNTRY_COMPETITION_PATHS;
 
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {
-  const moroccoPath = countryCompetitionPaths[entry.competitionId];
-  if (moroccoPath) return `/${locale}${moroccoPath}`;
+  const countryPath = countryCompetitionPaths[entry.competitionId];
+  if (countryPath) return `/${locale}${countryPath}`;
   const section = isDomesticLeague(entry) ? 'leagues' : 'competitions';
   return `/${locale}/${section}/${entry.slugs.en}`;
 }

@@ -1,5 +1,5 @@
 /**
- * Team-page paths: /{locale}/{teams|national-team}/{slug}[/{tab}], plus the Morocco squad routes.
+ * Team-page paths: /{locale}/{teams|national-team}/{slug}[/{tab}], plus country-scoped squads.
  * Pure helpers (no DB) shared by the pages, the middleware existence check and the client.
  * The Overview tab has no tab segment; `#hash` links of the earlier page map onto these paths.
  */
@@ -14,16 +14,55 @@ export type HubKind = 'club' | 'national';
 
 const HUB_SEGMENTS: Record<HubKind, string> = { club: 'teams', national: 'national-team' };
 const WYDAD_SLUG = 'wydad-ac';
-const MOROCCO_SQUAD_PREFIX = 'team/morocco';
-const MOROCCO_SQUADS = [
-  ['men', TEAM_IDS.MOROCCO_MEN],
-  ['women', TEAM_IDS.MOROCCO_WOMEN],
-  ['men-u23', TEAM_IDS.MOROCCO_MEN_U23],
-] as const;
 
-function moroccoSquadOf(slug: string) {
+/** Stable team IDs for published profiles that have a country-scoped route. */
+const COUNTRY_SQUADS = new Map<string, Readonly<Record<string, number>>>([
+  [
+    'team/morocco',
+    {
+      men: TEAM_IDS.MOROCCO_MEN,
+      women: TEAM_IDS.MOROCCO_WOMEN,
+      'men-u23': TEAM_IDS.MOROCCO_MEN_U23,
+    },
+  ],
+  [
+    'team/algeria',
+    {
+      men: 1532,
+      women: 18257,
+      'men-u23': 10186,
+      'men-u20': 11017,
+      'men-u18': 19068,
+      'men-u17': 21295,
+    },
+  ],
+  [
+    'team/tunisia',
+    {
+      men: 28,
+      women: 14463,
+      'men-u23': 20562,
+      'men-u20': 11049,
+      'men-u18': TEAM_IDS.TUNISIA_MEN_U18,
+      'men-u17': 22930,
+    },
+  ],
+]);
+
+const COUNTRY_SQUAD_PATHS = new Map(
+  [...COUNTRY_SQUADS].flatMap(([segment, squads]) =>
+    Object.entries(squads).map(([squad, id]) => [id, { segment, squad }] as const),
+  ),
+);
+
+function countrySquadOf(slug: string) {
   const id = parseTrailingId(slug);
-  return MOROCCO_SQUADS.find(([, teamId]) => teamId === id)?.[0];
+  return id == null ? undefined : COUNTRY_SQUAD_PATHS.get(id);
+}
+
+/** The provider classifies Tunisia U18 as a club even though it is a national squad. */
+export function teamHubKind(team: { id: number; isNational?: boolean | null }): HubKind {
+  return team.isNational || team.id === TEAM_IDS.TUNISIA_MEN_U18 ? 'national' : 'club';
 }
 
 export const TAB_SEGMENTS: Record<Locale, Record<PathTab, string>> = {
@@ -81,8 +120,8 @@ export function hubPath(
   slug: string,
   tab: HubTab = 'overview',
 ): string {
-  const squad = kind === 'national' && moroccoSquadOf(slug);
-  if (squad) return teamPath(locale, MOROCCO_SQUAD_PREFIX, squad, tab);
+  const squad = countrySquadOf(slug);
+  if (squad) return teamPath(locale, squad.segment, squad.squad, tab);
   return teamPath(locale, HUB_SEGMENTS[kind], publicTeamSlug(kind, slug), tab);
 }
 
@@ -137,25 +176,27 @@ export interface TeamRequest {
 /** Recognize a team route family even when its subpath is invalid, before streaming begins. */
 export function parseTeamRequest(pathname: string): TeamRequest | null {
   const match =
-    /^\/(fr|en|ar)\/(team\/morocco|teams|club|national-team|selection|equipe)(?=\/|$)(.*)$/.exec(
+    /^\/(fr|en|ar)\/(team\/[^/]+|teams|club|national-team|selection|equipe)(?=\/|$)(.*)$/.exec(
       pathname,
     );
   if (!match) return null;
   const locale = match[1] as Locale;
   const segment = match[2];
-  const moroccoRoute = segment === MOROCCO_SQUAD_PREFIX;
-  const kind = moroccoRoute ? 'national' : (kindOfSegment(segment) ?? 'legacy');
+  const countrySquads = COUNTRY_SQUADS.get(segment);
+  if (segment.startsWith('team/') && !countrySquads) return null;
+  const kind = countrySquads ? 'national' : (kindOfSegment(segment) ?? 'legacy');
   const invalid: TeamRequest = { locale, kind, slug: '', tab: null, alias: false };
   const parts = match[3].replace(/^\//, '').replace(/\/$/, '').split('/');
   if (parts.length > 2) return invalid;
   try {
     const [pathSlug, section] = parts.map(decodeURIComponent);
-    const squad = moroccoRoute ? MOROCCO_SQUADS.find(([key]) => key === pathSlug) : undefined;
-    if (moroccoRoute && !squad) return invalid;
-    const slug = squad ? String(squad[1]) : pathSlug;
+    const squadId =
+      countrySquads && Object.hasOwn(countrySquads, pathSlug) ? countrySquads[pathSlug] : undefined;
+    if (countrySquads && squadId == null) return invalid;
+    const slug = squadId != null ? String(squadId) : pathSlug;
     if (!slug || slug.length > 200 || /[\/\\]/.test(slug)) return invalid;
-    const moroccoAlias = !moroccoRoute && Boolean(moroccoSquadOf(slug));
-    if (kind === 'legacy' && section != null && !moroccoAlias) return invalid;
+    const countrySquadAlias = !countrySquads && Boolean(countrySquadOf(slug));
+    if (kind === 'legacy' && section != null && !countrySquadAlias) return invalid;
     const tab = tabOfSegment('en', section);
     const translatedTab = tab ?? locales.map((loc) => tabOfSegment(loc, section)).find(Boolean);
     return {
@@ -164,9 +205,9 @@ export function parseTeamRequest(pathname: string): TeamRequest | null {
       slug,
       tab: translatedTab ?? null,
       alias:
-        moroccoAlias ||
+        countrySquadAlias ||
         kind === 'legacy' ||
-        (!moroccoRoute && segment !== HUB_SEGMENTS[kind]) ||
+        (!countrySquads && segment !== HUB_SEGMENTS[kind]) ||
         tab === null,
       pathname,
     };

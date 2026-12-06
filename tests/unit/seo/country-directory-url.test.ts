@@ -31,6 +31,20 @@ describe('country directory paths', () => {
     expect(countryDirectoryPath('en', 'FR')).toBe('/en/country/fr');
   });
 
+  it.each([
+    ['dz', 'algeria'],
+    ['tn', 'tunisia'],
+  ])('resolves %s country-code links directly to %s in all supported languages', (code, slug) => {
+    for (const locale of ['ar', 'en', 'fr'] as const) {
+      const canonical = `/${locale}/country/${slug}`;
+      const renderer = `/${locale}/country/${code}`;
+      expect(countryDirectoryPath(locale, code)).toBe(canonical);
+      expect(rewriteCountryDirectoryPath(renderer, locale)).toBe(canonical);
+      expect(parseCountryDirectoryPath(canonical)).toEqual({ locale, code: code.toUpperCase() });
+      expect(countryDirectoryRenderPath(locale, code)).toBe(renderer);
+    }
+  });
+
   it('normalizes the provider codes for nations including the home associations', () => {
     expect(normalizeCountryDirectoryCode('gb-sct')).toBe('GB-SCT');
     expect(countryDirectoryPath('fr', 'GB-ENG')).toBe('/fr/country/gb-eng');
@@ -40,25 +54,24 @@ describe('country directory paths', () => {
   });
 
   it.each([
-    ['الإمارات/UAE', 'ae'],
-    ['ألمانيا/GER', 'de'],
-    ['الجزائر/ALG', 'dz'],
-    ['مصر/EGY', 'eg'],
-    ['إسبانيا/ESP', 'es'],
-    ['فرنسا/FRA', 'fr'],
-    ['إنجلترا/ENG', 'gb-eng'],
-    ['إيطاليا/ITA', 'it'],
-    ['المغرب/MAR', 'ma'],
-    ['السعودية/KSA', 'sa'],
-    ['تونس/TUN', 'tn'],
-    ['تركيا/TUR', 'tr'],
-  ])('resolves the published Arabic country alias %s', (suffix, country) => {
+    ['الإمارات/UAE', 'ae', 'ae'],
+    ['ألمانيا/GER', 'de', 'de'],
+    ['الجزائر/ALG', 'dz', 'algeria'],
+    ['مصر/EGY', 'eg', 'eg'],
+    ['إسبانيا/ESP', 'es', 'es'],
+    ['فرنسا/FRA', 'fr', 'fr'],
+    ['إنجلترا/ENG', 'gb-eng', 'gb-eng'],
+    ['إيطاليا/ITA', 'it', 'it'],
+    ['المغرب/MAR', 'ma', 'morocco'],
+    ['السعودية/KSA', 'sa', 'sa'],
+    ['تونس/TUN', 'tn', 'tunisia'],
+    ['تركيا/TUR', 'tr', 'tr'],
+  ])('resolves the published Arabic country alias %s', (suffix, country, slug) => {
     const legacy = encodeURI(`/ar/كرة-القدم/دولة/${suffix}`);
     expect(parseCountryDirectoryPath(legacy)).toEqual({
       locale: 'ar',
       code: country.toUpperCase(),
     });
-    const slug = country === 'ma' ? 'morocco' : country;
     expect(rewriteCountryDirectoryPath(legacy, 'ar')).toBe(`/ar/country/${slug}`);
     expect(rewriteCountryDirectoryPath(legacy, 'fr')).toBe(`/fr/country/${slug}`);
   });
@@ -78,6 +91,8 @@ describe('country directory paths', () => {
         '/fr/edition/maroc',
         '/ar/country/fr/',
         '/en/country/gb-eng',
+        '/fr/country/algeria',
+        '/ar/country/tunisia',
       ].every(isCountryDirectoryPath),
     ).toBe(true);
     expect(

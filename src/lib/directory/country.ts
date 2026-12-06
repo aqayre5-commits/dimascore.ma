@@ -23,6 +23,7 @@ import { ALL_ENTRIES, findEntryByCompetitionId } from '@/lib/constants/competiti
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import {
   FIFA_RANKING_META,
   FIFA_RANKING_SNAPSHOT,
@@ -36,7 +37,7 @@ import type { SeasonSnapshot } from '@/lib/seo/competition-season-redirect';
 import type { Locale } from '@/lib/i18n/config';
 import { isLiveObservationStale, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 import { flagImageSrc } from '@/lib/logos/flag-src';
-import { hubPath } from '@/lib/team/hub-paths';
+import { hubPath, teamHubKind } from '@/lib/team/hub-paths';
 import { SITE_TZ, toSiteDateKey } from '@/lib/utils/date';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { countryHighlightCandidates } from './country-highlights';
@@ -240,7 +241,13 @@ export function countryDirectoryDay(day: string | undefined): string | undefined
 }
 
 const nationalTeamFilter = (code: string) =>
-  and(eq(teams.isNational, true), eq(teams.countryCode, code));
+  and(
+    eq(teams.countryCode, code),
+    or(
+      eq(teams.isNational, true),
+      code === 'TN' ? eq(teams.id, TEAM_IDS.TUNISIA_MEN_U18) : undefined,
+    ),
+  );
 
 export function countrySquadIds(
   countryCode: string,
@@ -249,7 +256,7 @@ export function countrySquadIds(
   return [
     ...new Set(
       participants.flatMap((team) =>
-        team?.countryCode === countryCode && team.isNational === true ? [team.id] : [],
+        team?.countryCode === countryCode && teamHubKind(team) === 'national' ? [team.id] : [],
       ),
     ),
   ];
@@ -541,7 +548,8 @@ function directoryTeams(
 ): CountryDirectoryTeam[] {
   const order = { senior: 0, olympic: 1, youth: 2, 'home-based': 3 } as const;
   return nationalTeams
-    .map((team): CountryDirectoryTeam => {
+    .map((row): CountryDirectoryTeam => {
+      const team = { ...row, isNational: true };
       const name = getTeamDisplayName(team, locale);
       return {
         id: team.id,

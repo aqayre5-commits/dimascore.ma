@@ -30,6 +30,7 @@ import { arabicCompetitionName, teamLabel } from '@/lib/i18n/localized-names';
 import { buildCompetitionHubHref } from '@/lib/competitions/paths';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeason } from '@/lib/utils/date';
+import { teamHubKind } from './hub-paths';
 import {
   buildTallies,
   hubName as nameOfRecord,
@@ -154,7 +155,7 @@ function teamTotals(f: TeamPageFixture, teamId: number) {
 export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<TeamHubData | null> {
   'use cache';
   cacheLife('minutes');
-  const [team, t] = await Promise.all([
+  const [teamRow, t] = await Promise.all([
     getTeamBySlug(db, teamSlug),
     getTranslations({ locale, namespace: 'teamHub' }),
   ]);
@@ -165,11 +166,12 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     winsFrom: (round: string, wins: number, played: number) =>
       t('winsFrom', { round, wins, played }),
   };
-  if (!team) return null;
+  if (!teamRow) return null;
+  const national = teamHubKind(teamRow) === 'national';
+  const team = { ...teamRow, isNational: national };
   const now = Date.now();
   const thisYear = new Date(now).getUTCFullYear();
   const window = await getTeamWindowFixtures(db, team.id, thisYear - 2);
-  const national = !!team.isNational;
   const { season, fixtures, tallyScope } = teamFixtureScope(window.fixtures, national, now);
   const latest = teamMatchView(fixtures, team.id, now).results[0];
   const sheetIds = [...new Set([...tallyScope.map((f) => f.id), ...(latest ? [latest.id] : [])])];

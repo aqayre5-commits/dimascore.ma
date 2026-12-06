@@ -34,6 +34,15 @@ describe('localeSwitchPath', () => {
     );
   });
 
+  it('switches the Algeria and Tunisia country hubs with view filters', () => {
+    expect(
+      localeSwitchPath(new URL('https://example.test/en/country/dz?view=competitions'), 'ar'),
+    ).toBe('/ar/country/algeria?view=competitions');
+    expect(
+      localeSwitchPath(new URL('https://example.test/ar/country/tunisia?view=teams'), 'fr'),
+    ).toBe('/fr/country/tunisia?view=teams');
+  });
+
   it('translates a player fragment and reads it as a deep link after refresh', () => {
     const source = new URL('https://example.test/fr/joueur/hakimi-2780#carriere');
     const target = new URL(localeSwitchPath(source, 'ar'), source.origin);

@@ -62,8 +62,13 @@ export function competitionAlternates(
 
 const LEGACY_COMPETITION = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
 const PUBLIC_COMPETITION =
-  /^\/(fr|en|ar)\/(?:leagues|competitions)\/(?:(morocco)\/)?([^/]+)(\/.*)?$/;
+  /^\/(fr|en|ar)\/(?:leagues|competitions)\/(?:(morocco|algeria|tunisia)\/)?([^/]+)(\/.*)?$/;
 const LEGACY_AR_BOTOLA = encodeURI(BOTOLA_LEGACY_AR_HUB);
+const COMPETITION_COUNTRY_CODES = new Map([
+  ['maroc', 'ma'],
+  ['algerie', 'dz'],
+  ['tunisie', 'tn'],
+]);
 
 export function parseCompetitionPath(pathname: string) {
   const path = new URL(pathname, BASE_URL).pathname;
@@ -97,7 +102,7 @@ export function rewriteCompetitionPath(pathname: string, locale: Locale): string
 
 export function isCompetitionCountryAlias(entry: MegaMenuEntry, requested: string): boolean {
   const value = requested.normalize('NFC').toLowerCase();
-  if (entry.countryKey === 'maroc' && value === 'ma') return true;
+  if (COMPETITION_COUNTRY_CODES.get(entry.countryKey) === value) return true;
   return locales.some((locale) => getCountrySlug(entry.countryKey, locale).toLowerCase() === value);
 }
 

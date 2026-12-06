@@ -3,6 +3,7 @@ import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
 import { competitionAlternates, rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
 import { competitionRoundSlugs } from '@/lib/seo/competition-rounds';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 
 const year = (value: number, isCurrent = false) => ({ year: value, fixtureCount: 42, isCurrent });
 const loadSeasons = async (id: number) => ({
@@ -15,8 +16,14 @@ const loadSeasons = async (id: number) => ({
     year(2026, id !== 922),
   ],
 });
+const leagueIds = new Set<number>([
+  LEAGUE_IDS.BOTOLA_PRO_1,
+  LEAGUE_IDS.BOTOLA_2,
+  LEAGUE_IDS.ALGERIA_LIGUE_1,
+  LEAGUE_IDS.TUNISIA_LIGUE_1,
+]);
 const loadRounds = async (id: number) => ({
-  type: id === 200 || id === 201 ? 'League' : 'Cup',
+  type: leagueIds.has(id) ? 'League' : 'Cup',
   groupLabels: ['Group Stage - Group A', 'Group B'],
   rounds: [
     { round: 'Quarter-finals', roundNumber: null },
@@ -33,6 +40,8 @@ describe('competition routing before streaming', () => {
   it.each([
     '/en/competition/dummy/botola-pro',
     '/en/leagues/morocco/premier-league',
+    '/en/leagues/tunisia/algeria-ligue-1',
+    '/en/leagues/algeria/tunisia-ligue-1',
     '/en/competition/morocco/not-a-league',
     '/en/competition/morocco/botola-pro/unpublished-section',
     '/en/competition/morocco/botola-pro/2024/round',
@@ -138,6 +147,72 @@ describe('competition routing before streaming', () => {
     });
     expect(await resolve(currentTable)).toBeNull();
   });
+
+  it.each(['ar', 'fr', 'en'] as const)(
+    'migrates the Algerian and Tunisian leagues and all their published section routes in %s',
+    async (locale) => {
+      for (const [country, slug] of [
+        ['algeria', 'algeria-ligue-1'],
+        ['tunisia', 'tunisia-ligue-1'],
+      ]) {
+        const oldHub = `/${locale}/leagues/${slug}`;
+        const newHub = `/${locale}/leagues/${country}/${slug}`;
+        for (const suffix of [
+          '',
+          '/fixtures',
+          '/standings',
+          '/stats',
+          '/tracker',
+          '/2024',
+          '/2024/stats',
+          '/2024/round/9',
+          '/2026/round/9',
+          '/round/9',
+          '/opengraph-image-i9zysm',
+        ]) {
+          expect(await resolve(`${oldHub}${suffix}`)).toEqual({
+            kind: 'redirect',
+            pathname: `${newHub}${suffix}`,
+            dropSeasonQuery: false,
+            status: suffix === '/tracker' ? 301 : 308,
+          });
+          expect(await resolve(`${newHub}${suffix}`)).toBeNull();
+        }
+        expect(await resolve(`${oldHub}/standings`, 'season=2025&scope=away')).toEqual({
+          kind: 'redirect',
+          pathname: `${newHub}/2025/standings`,
+          dropSeasonQuery: true,
+          status: 308,
+        });
+        expect(await resolve(`${newHub}/2025/standings`, 'scope=away')).toBeNull();
+        expect(await resolve(`${oldHub}/2026/fixtures`)).toMatchObject({
+          pathname: `${newHub}/fixtures`,
+          status: 307,
+        });
+      }
+    },
+  );
+
+  it.each([
+    ['en', 'dz/algeria-ligue-1', 'algeria/algeria-ligue-1'],
+    ['fr', 'algerie/ligue-1-algerie', 'algeria/algeria-ligue-1'],
+    ['ar', 'الجزائر/الدوري-الجزائري', 'algeria/algeria-ligue-1'],
+    ['en', 'tn/tunisia-ligue-1', 'tunisia/tunisia-ligue-1'],
+    ['fr', 'tunisie/ligue-1-tunisie', 'tunisia/tunisia-ligue-1'],
+    ['ar', 'تونس/الدوري-التونسي', 'tunisia/tunisia-ligue-1'],
+  ])(
+    'resolves old %s competition names to the final league and round',
+    async (locale, old, next) => {
+      const target = `/${locale}/leagues/${next}/2025/round/9`;
+      expect(await resolve(encodeURI(`/${locale}/competition/${old}/2025/round/09`))).toEqual({
+        kind: 'redirect',
+        pathname: target,
+        dropSeasonQuery: false,
+        status: 308,
+      });
+      expect(await resolve(target)).toBeNull();
+    },
+  );
 
   it('validates the archive and keeps the explicit current edition available across its rollover', async () => {
     expect(await resolve(`${BOTOLA}/2024/round/9`)).toBeNull();

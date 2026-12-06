@@ -1,6 +1,8 @@
 export const LEAGUE_IDS = {
+  ALGERIA_LIGUE_1: 186,
   BOTOLA_PRO_1: 200,
   BOTOLA_2: 201,
+  TUNISIA_LIGUE_1: 202,
   COUPE_DU_TRONE: 822,
   WORLD_CUP: 1,
 } as const;
@@ -9,6 +11,7 @@ export const TEAM_IDS = {
   MOROCCO_MEN: 31,
   MOROCCO_WOMEN: 14461,
   MOROCCO_MEN_U23: 10179,
+  TUNISIA_MEN_U18: 27791,
   WYDAD: 968,
   RAJA: 976,
 } as const;

@@ -30,6 +30,13 @@ describe('country directory data scope', () => {
     expect(countrySquadIds('GB', england, domesticClub)).toEqual([]);
   });
 
+  it('includes the published Tunisia U18 team in Tunisia national fixtures only', () => {
+    const tunisiaU18 = { id: 27791, countryCode: 'TN', isNational: false };
+    const domesticClub = { id: 42, countryCode: 'TN', isNational: false };
+    expect(countrySquadIds('TN', tunisiaU18, domesticClub)).toEqual([27791]);
+    expect(countrySquadIds('DZ', tunisiaU18)).toEqual([]);
+  });
+
   it('uses the Morocco civil-time rules and explicitly uses UTC for other countries', () => {
     expect(directoryTimeZone('MA')).toBe('Africa/Casablanca');
     expect(directoryTimeZone('FR')).toBe('UTC');

@@ -1,6 +1,14 @@
 import type { Locale } from '@/lib/i18n/config';
 
 const ARABIC_COUNTRY_PREFIX = '/ar/كرة-القدم/دولة/';
+const COUNTRY_PUBLIC_SLUGS = new Map([
+  ['MA', 'morocco'],
+  ['DZ', 'algeria'],
+  ['TN', 'tunisia'],
+]);
+const COUNTRY_CODE_BY_SLUG = new Map(
+  Array.from(COUNTRY_PUBLIC_SLUGS, ([code, slug]) => [slug, code]),
+);
 
 // Association identifiers from the previously published Arabic country routes.
 const COUNTRY_ASSOCIATIONS = new Map([
@@ -48,9 +56,11 @@ export function parseCountryDirectoryPath(
 ): { locale: Locale; code: string | null } | null {
   const legacy = /^\/(en|fr|ar)\/(?:country\/([^/]+)|edition\/maroc)\/?$/.exec(pathname);
   if (legacy) {
+    const segment = legacy[2] ?? 'ma';
     return {
       locale: legacy[1] as Locale,
-      code: normalizeCountryDirectoryCode(legacy[2] === 'morocco' ? 'MA' : (legacy[2] ?? 'MA')),
+      code:
+        COUNTRY_CODE_BY_SLUG.get(segment.toLowerCase()) ?? normalizeCountryDirectoryCode(segment),
     };
   }
   let path: string;
@@ -73,16 +83,16 @@ export function isCountryDirectoryPath(pathname: string): boolean {
   );
 }
 
-export function countryDirectoryRenderPath(locale: Locale, code: string): string {
-  return code.toUpperCase() === 'MA'
-    ? `/${locale}/edition/maroc`
-    : countryDirectoryPath(locale, code);
+export function countryDirectoryRenderPath(locale: Locale, countryCode: string): string {
+  const code = normalizeCountryDirectoryCode(countryCode);
+  if (!code) throw new RangeError('Invalid football country code');
+  return code === 'MA' ? `/${locale}/edition/maroc` : `/${locale}/country/${code.toLowerCase()}`;
 }
 
 export function countryDirectoryPath(locale: Locale, countryCode: string): string {
   const code = normalizeCountryDirectoryCode(countryCode);
   if (!code) throw new RangeError('Invalid football country code');
-  const slug = code === 'MA' ? 'morocco' : code.toLowerCase();
+  const slug = COUNTRY_PUBLIC_SLUGS.get(code) ?? code.toLowerCase();
   return `/${locale}/country/${slug}`;
 }
 
