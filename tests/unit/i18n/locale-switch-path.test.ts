@@ -18,10 +18,20 @@ describe('localeSwitchPath', () => {
     );
     expect(
       localeSwitchPath(new URL('https://example.test/en/edition/maroc?tab=results'), 'ar'),
-    ).toBe('/ar/edition/maroc?tab=results');
+    ).toBe(encodeURI('/ar/كرة-القدم/دولة/المغرب/MAR?tab=results'));
     expect(
       localeSwitchPath(new URL('https://example.test/en/match/a-b-42?source=home#lineups'), 'fr'),
     ).toBe('/fr/match/a-b-42?source=home#lineups');
+  });
+
+  it('switches the Morocco country hub and its legacy country-code alias across locales', () => {
+    const arabic = encodeURI('/ar/كرة-القدم/دولة/المغرب/MAR');
+    expect(localeSwitchPath(new URL('https://example.test/ar/country/ma?view=teams'), 'ar')).toBe(
+      `${arabic}?view=teams`,
+    );
+    expect(localeSwitchPath(new URL('https://example.test' + arabic + '?view=teams'), 'fr')).toBe(
+      '/fr/edition/maroc?view=teams',
+    );
   });
 
   it('translates a player fragment and reads it as a deep link after refresh', () => {

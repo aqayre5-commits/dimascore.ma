@@ -14,7 +14,7 @@ describe('country directory paths', () => {
   it('uses locale prefixes and one canonical path for Morocco', () => {
     expect(countriesDirectoryPath('fr')).toBe('/fr/countries');
     expect(countryRankingsPath('ar')).toBe('/ar/countries#fifa-rankings');
-    expect(countryDirectoryPath('ar', 'ma')).toBe('/ar/edition/maroc');
+    expect(countryDirectoryPath('ar', 'ma')).toBe(encodeURI('/ar/كرة-القدم/دولة/المغرب/MAR'));
     expect(countryDirectoryPath('en', 'FR')).toBe('/en/country/fr');
   });
 

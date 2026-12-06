@@ -11,7 +11,7 @@ describe('Morocco directory URLs', () => {
     expect(countryDirectoryView({})).toBe('overview');
     expect(countryDirectoryView({ view: 'teams', tab: 'results' })).toBe('teams');
     expect(countryDirectoryHref(countryDirectoryPath('ar', 'MA'), 'overview')).toBe(
-      '/ar/edition/maroc',
+      encodeURI('/ar/كرة-القدم/دولة/المغرب/MAR'),
     );
     const french = countryDirectoryPath('fr', 'MA');
     expect(countryDirectoryHref(french, 'overview')).toBe('/fr/edition/maroc');

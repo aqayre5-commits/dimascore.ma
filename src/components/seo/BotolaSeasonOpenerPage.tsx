@@ -1,3 +1,4 @@
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { cacheLife } from 'next/cache';
@@ -52,7 +53,7 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
   const hubHref = BOTOLA_COMPETITION_HUB[locale];
   const fixturesHref = botolaCompetitionFixturesHref(locale);
   const standingsHref = botolaCompetitionStandingsHref(locale);
-  const marocHref = `/${locale}/edition/maroc`;
+  const marocHref = countryDirectoryPath(locale, 'MA');
   const homeHref = `/${locale}`;
 
   const faqs = [

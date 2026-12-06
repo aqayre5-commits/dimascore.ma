@@ -5,6 +5,7 @@ import { rewriteBotolaSeasonOpenerPath } from '@/lib/seo/botola-calendar-urls';
 import { rewriteBotolaClassementPath } from '@/lib/seo/botola-classement';
 import { rewriteBotola2ClassementPath } from '@/lib/seo/botola-2-classement';
 import { rewriteBotolaMatchsPath } from '@/lib/seo/botola-matchs';
+import { rewriteMoroccoCountryPath } from '@/lib/seo/country-directory-url';
 import { rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
 import { hubPath, parseHubPath } from '@/lib/team/hub-paths';
 
@@ -43,6 +44,7 @@ export function localeSwitchPath(
     rewriteBotolaClassementPath(pathname, locale) ||
     rewriteBotola2ClassementPath(pathname, locale) ||
     rewriteBotolaMatchsPath(pathname, locale) ||
+    rewriteMoroccoCountryPath(pathname, locale) ||
     pathname.replace(/^\/(fr|en|ar)(?=\/|$)/, `/${locale}`);
   const localizedHash = /^\/(fr|en|ar)\/joueur\//.test(pathname) ? playerHash(hash, locale) : hash;
   return `${localizedPath}${search}${localizedHash}`;

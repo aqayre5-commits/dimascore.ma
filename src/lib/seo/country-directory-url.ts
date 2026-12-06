@@ -1,5 +1,14 @@
 import type { Locale } from '@/lib/i18n/config';
 
+export const MOROCCO_AR_RENDER_PATH = '/ar/edition/maroc';
+const MOROCCO_AR_PATH = '/ar/كرة-القدم/دولة/المغرب/MAR';
+const MOROCCO_AR_ENCODED = encodeURI(MOROCCO_AR_PATH);
+
+export function isArabicMoroccoCountryPath(pathname: string): boolean {
+  const path = pathname.replace(/\/$/, '').toLowerCase();
+  return path === MOROCCO_AR_PATH.toLowerCase() || path === MOROCCO_AR_ENCODED.toLowerCase();
+}
+
 export type CountryDirectoryView = 'overview' | 'matches' | 'teams' | 'competitions';
 export type CountryDirectoryStatus = 'upcoming' | 'results' | 'live';
 export interface CountryDirectorySelection {
@@ -26,6 +35,7 @@ export function countryRankingsPath(locale: Locale): string {
 }
 
 export function isCountryDirectoryPath(pathname: string): boolean {
+  if (isArabicMoroccoCountryPath(pathname)) return true;
   return /^\/(?:en|fr|ar)\/(?:countries|edition\/maroc|country\/(?:[a-z]{2}|gb-(?:eng|sct|wls|nir)))\/?$/.test(
     pathname,
   );
@@ -34,7 +44,13 @@ export function isCountryDirectoryPath(pathname: string): boolean {
 export function countryDirectoryPath(locale: Locale, countryCode: string): string {
   const code = normalizeCountryDirectoryCode(countryCode);
   if (!code) throw new RangeError('Invalid football country code');
-  return code === 'MA' ? `/${locale}/edition/maroc` : `/${locale}/country/${code.toLowerCase()}`;
+  if (code === 'MA') return locale === 'ar' ? MOROCCO_AR_ENCODED : `/${locale}/edition/maroc`;
+  return `/${locale}/country/${code.toLowerCase()}`;
+}
+
+export function rewriteMoroccoCountryPath(pathname: string, locale: Locale): string | null {
+  const legacy = /^\/(ar|en|fr)\/(?:edition\/maroc|country\/ma)\/?$/i.test(pathname);
+  return legacy || isArabicMoroccoCountryPath(pathname) ? countryDirectoryPath(locale, 'MA') : null;
 }
 
 function matchStatus(tab: CountryDirectoryQuery['tab']): CountryDirectoryStatus | undefined {

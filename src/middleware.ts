@@ -31,6 +31,8 @@ import { resolveTeamRequest } from '@/lib/team/team-request';
 import { directoryCountryExists } from '@/lib/directory/country';
 import {
   countryDirectoryPath,
+  isArabicMoroccoCountryPath,
+  MOROCCO_AR_RENDER_PATH,
   normalizeCountryDirectoryCode,
 } from '@/lib/seo/country-directory-url';
 
@@ -67,7 +69,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
-  const countryRoute = /^\/(en|fr|ar)\/(?:country\/([^/]+)|edition\/maroc)$/.exec(pathname);
+  const arabicMorocco = isArabicMoroccoCountryPath(pathname);
+  const countryRoute = /^\/(en|fr|ar)\/(?:country\/([^/]+)|edition\/maroc)$/.exec(
+    arabicMorocco ? MOROCCO_AR_RENDER_PATH : pathname,
+  );
   if (countryRoute) {
     const locale = countryRoute[1] as Locale;
     const code = normalizeCountryDirectoryCode(countryRoute[2] ?? 'MA');
@@ -82,6 +87,7 @@ export async function middleware(request: NextRequest) {
       (await directoryCountryExists(code)) ? 'found' : 'missing',
     );
     if (existence !== 'found') return routeError(locale, existence);
+    if (arabicMorocco) return rewriteArabicPage(request, MOROCCO_AR_RENDER_PATH);
   }
 
   const team = parseTeamRequest(pathname);

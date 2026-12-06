@@ -1,3 +1,4 @@
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { competitionAlternates, competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
@@ -235,7 +236,7 @@ export async function renderLeaguePage(
     ...(countryName
       ? [
           competition.countryCode === 'MA'
-            ? { label: countryName, href: `/${rawLocale}/edition/maroc` }
+            ? { label: countryName, href: countryDirectoryPath(locale, 'MA') }
             : { label: countryName },
         ]
       : []),

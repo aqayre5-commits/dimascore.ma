@@ -1,6 +1,7 @@
 import { teamHref } from '@/lib/team/hub-paths';
 import type { Metadata } from 'next';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
@@ -153,7 +154,10 @@ export default async function LionsAbroadPage({ params }: PageProps) {
       </section>
 
       <nav className="mt-8 flex flex-wrap gap-3 text-sm">
-        <Link href={`/${locale}/edition/maroc`} className="text-accent-azure hover:underline">
+        <Link
+          href={countryDirectoryPath(typedLocale, 'MA')}
+          className="text-accent-azure hover:underline"
+        >
           {t('linkMaroc')}
         </Link>
         <Link href={botolaHref} className="text-accent-azure hover:underline">

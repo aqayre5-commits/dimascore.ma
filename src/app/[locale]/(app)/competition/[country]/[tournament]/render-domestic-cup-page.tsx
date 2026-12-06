@@ -1,3 +1,4 @@
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
@@ -247,7 +248,7 @@ export async function renderDomesticCupPage(
     ...(countryName
       ? [
           competition.countryCode === 'MA'
-            ? { label: countryName, href: `/${rawLocale}/edition/maroc` }
+            ? { label: countryName, href: countryDirectoryPath(locale, 'MA') }
             : { label: countryName },
         ]
       : []),
