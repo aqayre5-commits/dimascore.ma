@@ -10,7 +10,6 @@ import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
-import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
@@ -144,9 +143,7 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
             />
             <StandingsTracker
               key={`${id}:${year}`}
-              locale={locale}
               edition={edition}
-              showMatchweekSelector={id !== LEAGUE_IDS.BOTOLA_2}
               regularPhaseOnly={id === 233 && (year === 2024 || year === 2025)}
               tableHref={`${leagueHref}#${hashes.standings}`}
             />
