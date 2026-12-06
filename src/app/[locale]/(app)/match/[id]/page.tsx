@@ -32,7 +32,18 @@ import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildGraph, buildWebPage, buildSportsEventMatch } from '@/lib/seo/jsonld';
+import {
+  buildGraph,
+  buildWebPage,
+  buildSportsEventMatch,
+  buildBreadcrumbList,
+} from '@/lib/seo/jsonld';
+import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import { BOTOLA_COMPETITION_HUB } from '@/lib/seo/botola-calendar-urls';
+import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
+import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from '@/lib/seo/botola-season-opener';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { buildMatchSlug, matchHref, matchPathFromSlug } from '@/lib/seo/match-slug';
@@ -286,6 +297,31 @@ export default async function MatchDetailPage({ params }: PageProps) {
         ? localizeRound(match.groupLabel ?? match.round, typedLocale)
         : null;
 
+  const roundHref =
+    match.competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID &&
+    match.seasonYear === BOTOLA_URL_SEASON &&
+    mw != null &&
+    mw > 0
+      ? botolaRoundPath(typedLocale, mw)
+      : undefined;
+  const breadcrumbs: BreadcrumbSegment[] = [];
+  if (roundHref && roundLabel) {
+    const tBreadcrumb = await getTranslations({ locale: typedLocale, namespace: 'breadcrumb' });
+    breadcrumbs.push({
+      label: tBreadcrumb('football'),
+      href: `/${typedLocale}`,
+    });
+    const country = getLeagueCountryName('MA', typedLocale);
+    if (country)
+      breadcrumbs.push({ label: country, href: countryDirectoryPath(typedLocale, 'MA') });
+    breadcrumbs.push(
+      { label: compName, href: BOTOLA_COMPETITION_HUB[typedLocale] },
+      { label: roundLabel, href: roundHref },
+      { label: `${home} – ${away}` },
+    );
+  }
+  const pageUrl = `${BASE_URL}${matchPath}`;
+
   const matchH1 = buildMatchH1({
     home,
     away,
@@ -343,6 +379,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
       ),
     },
     roundLabel,
+    roundHref,
     home: team(match.homeTeam, homeTeamId, home),
     away: team(match.awayTeam, awayTeamId, away),
   };
@@ -352,11 +389,11 @@ export default async function MatchDetailPage({ params }: PageProps) {
       <JsonLd
         graph={buildGraph(
           buildWebPage({
-            url: `${BASE_URL}${matchPath}`,
+            url: pageUrl,
             name: `${home} - ${away} — ${compName}`,
             locale: typedLocale,
             baseUrl: BASE_URL,
-            hasBreadcrumb: false,
+            hasBreadcrumb: breadcrumbs.length > 0,
           }),
           buildSportsEventMatch({
             url: `${BASE_URL}${matchPath}`,
@@ -379,8 +416,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
             awaySameAs: sameAsForTeam(match.awayTeam?.id),
             competitionSameAs: sameAsForCompetition(match.competition.id),
           }),
-          // No BreadcrumbList (no visible breadcrumb), no NewsArticle (no visible publish date)
-          // and no VideoObject (no video on the page): structured data only for what is shown.
+          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />
       {/* Edge cache TTL input (cf/edge-cache-policy.ts): status and kick-off already loaded above. */}
@@ -390,6 +426,9 @@ export default async function MatchDetailPage({ params }: PageProps) {
         data-edge-ko={Math.floor(match.kickoffAt.getTime() / 1000)}
       >
         <div className="mc-mainarea">
+          {breadcrumbs.length > 0 && (
+            <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} wrap />
+          )}
           <div className="mc-page">
             <MatchBoard match={view} />
           </div>

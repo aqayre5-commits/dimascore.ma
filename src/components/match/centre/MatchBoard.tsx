@@ -81,6 +81,7 @@ export function MatchScoreCard({
     | 'bcp'
     | 'competition'
     | 'roundLabel'
+    | 'roundHref'
     | 'kickoffIso'
     | 'venue'
     | 'venueAddress'
@@ -200,7 +201,11 @@ export function MatchScoreCard({
             <span>{m.competition.name}</span>
           </span>
         )}
-        {m.roundLabel && <span className="mc-round">{m.roundLabel}</span>}
+        {m.roundLabel && (
+          <span className="mc-round">
+            {m.roundHref ? <a href={m.roundHref}>{m.roundLabel}</a> : m.roundLabel}
+          </span>
+        )}
         {!preview && (
           <button
             type="button"

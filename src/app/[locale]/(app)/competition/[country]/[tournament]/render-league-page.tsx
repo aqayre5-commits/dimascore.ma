@@ -1,3 +1,4 @@
+import { BOTOLA_COMPETITION_HUB } from '@/lib/seo/botola-calendar-urls';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { competitionAlternates, competitionEditionPath } from '@/lib/seo/competition-canonical';
@@ -46,7 +47,7 @@ import { competitionHubDisplayName, competitionHeading } from '@/lib/competition
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { mcFont } from '@/components/match/centre/font';
-import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
@@ -229,8 +230,8 @@ export async function renderLeaguePage(
   );
   const seasonLabel = formatSeasonLabel(seasonYear);
 
-  // Kept in JSON-LD only (the visible old-page breadcrumb is gone). Morocco still
-  // has a linked country crumb in the graph so the landing URL is not dropped from structured data.
+  const isBotola = competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID;
+  const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName
@@ -240,7 +241,12 @@ export async function renderLeaguePage(
             : { label: countryName },
         ]
       : []),
-    { label: competitionName },
+    ...(isBotolaPilot && requestedRound != null
+      ? [
+          { label: competitionName, href: BOTOLA_COMPETITION_HUB[locale] },
+          { label: tL('roundNumber', { n: requestedRound }) },
+        ]
+      : [{ label: competitionName }]),
   ];
 
   const hashes = LEAGUE_TAB_HASHES[locale];
@@ -255,7 +261,6 @@ export async function renderLeaguePage(
   clubs.sort(
     (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
   );
-  const isBotola = competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID;
   const seasonLinks = isBotola
     ? Object.fromEntries(
         availableSeasons.map(({ year }) => [
@@ -282,7 +287,6 @@ export async function renderLeaguePage(
     snapshotTime,
   );
 
-  const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
   const navigationRound = requestedRound ?? currentRound ?? 1;
   const linkedRounds = isBotolaPilot
     ? rounds.filter(({ roundNumber }) => Math.abs(roundNumber - navigationRound) <= 1)
@@ -295,6 +299,7 @@ export async function renderLeaguePage(
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
+          {isBotolaPilot && <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} wrap />}
           {isBotolaPilot && (
             <nav aria-label={calendarLabel} className="flex flex-wrap gap-4 px-4 py-2 text-sm">
               <Link href={botolaSeasonOpenerPath(locale)} className="underline">

@@ -67,6 +67,10 @@
 .mc .mc-round {
   font-size: 14px;
 }
+.mc .mc-round a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .mc .mc-round:before {
   content: '·';
   padding-inline-end: 12px;

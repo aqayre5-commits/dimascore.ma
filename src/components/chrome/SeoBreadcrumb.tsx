@@ -16,6 +16,8 @@ interface SeoBreadcrumbProps {
    * search engines consume and is unaffected by this flag.
    */
   compact?: boolean;
+  /** Keep the entire trail visible by allowing it to wrap on narrow screens. */
+  wrap?: boolean;
   /**
    * Emit the BreadcrumbList JSON-LD from this component. Default true. Set false on pages that
    * fold the breadcrumb into a single page-level `@graph` (via `buildBreadcrumbList`) so the trail
@@ -31,6 +33,7 @@ interface SeoBreadcrumbProps {
 export function SeoBreadcrumb({
   segments,
   compact = false,
+  wrap = false,
   emitJsonLd = true,
 }: SeoBreadcrumbProps) {
   const tShared = useTranslations('shared');
@@ -57,6 +60,7 @@ export function SeoBreadcrumb({
       <ol
         className={cn(
           'flex items-center',
+          wrap && 'flex-wrap',
           compact
             ? 'gap-0.5 text-[10px] leading-none text-text-tertiary'
             : 'gap-1.5 text-[13px] text-text-secondary',
@@ -67,7 +71,7 @@ export function SeoBreadcrumb({
             key={i}
             className={cn(
               'flex items-center gap-1',
-              !compact && i > 0 && i < segments.length - 1 && 'hidden md:flex',
+              !compact && !wrap && i > 0 && i < segments.length - 1 && 'hidden md:flex',
             )}
           >
             {i > 0 && (

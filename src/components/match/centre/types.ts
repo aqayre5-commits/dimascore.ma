@@ -41,6 +41,7 @@ export interface McMatch {
   venueAddress?: string | null;
   competition: { id: number; name: string; href: string | null; logo: string | null };
   roundLabel: string | null;
+  roundHref?: string;
   home: McTeam;
   away: McTeam;
 }
