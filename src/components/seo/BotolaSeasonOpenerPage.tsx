@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
@@ -44,10 +45,10 @@ async function getCachedBotola2026Embed() {
 }
 
 export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
-  const [t, tLeague, embed] = await Promise.all([
+  const embed = getCachedBotola2026Embed().catch(() => null);
+  const [t, tLeague] = await Promise.all([
     getTranslations({ locale, namespace: 'botolaSeasonOpener' }),
     getTranslations({ locale, namespace: 'leaguePage' }),
-    getCachedBotola2026Embed(),
   ]);
 
   const hubHref = BOTOLA_COMPETITION_HUB[locale];
@@ -125,34 +126,40 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
           </Link>
         </div>
         <p className="mb-3 text-xs text-text-tertiary">{t('widgetNote')}</p>
-        {embed.rounds.length > 0 && (
-          <nav
-            aria-label={t('fixturesTitle')}
-            className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-sm"
-          >
-            {embed.rounds.map(({ roundNumber }) => (
-              <Link
-                key={roundNumber}
-                href={botolaRoundPath(locale, roundNumber)}
-                className="underline"
-              >
-                {tLeague('roundNumber', { n: roundNumber })}
-              </Link>
-            ))}
-          </nav>
-        )}
-        {embed.rounds.length === 0 && embed.fixtures.length === 0 ? (
-          <p className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-6 text-center text-sm text-text-tertiary">
-            {t('fixturesEmpty')}
-          </p>
-        ) : (
-          <LeagueFixturesTab
-            fixtures={embed.fixtures}
-            rounds={embed.rounds}
-            defaultRound={embed.defaultRound}
-            locale={locale}
-          />
-        )}
+        <Suspense>
+          {embed.then((data) => (
+            <>
+              {data && data.rounds.length > 0 && (
+                <nav
+                  aria-label={t('fixturesTitle')}
+                  className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-sm"
+                >
+                  {data.rounds.map(({ roundNumber }) => (
+                    <Link
+                      key={roundNumber}
+                      href={botolaRoundPath(locale, roundNumber)}
+                      className="underline"
+                    >
+                      {tLeague('roundNumber', { n: roundNumber })}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+              {data && (data.rounds.length > 0 || data.fixtures.length > 0) ? (
+                <LeagueFixturesTab
+                  fixtures={data.fixtures}
+                  rounds={data.rounds}
+                  defaultRound={data.defaultRound}
+                  locale={locale}
+                />
+              ) : (
+                <p className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-6 text-center text-sm text-text-tertiary">
+                  {t('fixturesEmpty')}
+                </p>
+              )}
+            </>
+          ))}
+        </Suspense>
       </section>
 
       <section className="mt-8">
@@ -165,13 +172,17 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
             {t('ctaStandings')}
           </Link>
         </div>
-        {embed.standings.length === 0 ? (
-          <p className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-6 text-center text-sm text-text-tertiary">
-            {t('standingsEmpty')}
-          </p>
-        ) : (
-          <LeagueStandingsTab standings={embed.standings} locale={locale} compact />
-        )}
+        <Suspense>
+          {embed.then((data) =>
+            data?.standings.length ? (
+              <LeagueStandingsTab standings={data.standings} locale={locale} compact />
+            ) : (
+              <p className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-6 text-center text-sm text-text-tertiary">
+                {t('standingsEmpty')}
+              </p>
+            ),
+          )}
+        </Suspense>
       </section>
 
       <section className="mt-8">
