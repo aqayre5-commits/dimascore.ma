@@ -106,6 +106,8 @@ export function MatchScoreCard({
 }) {
   const { followedMatches, toggleMatch } = useFollows();
   const saved = followedMatches.has(m.id);
+  const isBotolaLeague =
+    m.competition.id === LEAGUE_IDS.BOTOLA_PRO_1 || m.competition.id === LEAGUE_IDS.BOTOLA_2;
   const minute = formatLiveMinute(live.minute, live.extra, m.bcp);
   const { h, a, homePenalties, awayPenalties } = live;
   const presented = presentMatchStatus(live.code, { home: h, away: a });
@@ -203,13 +205,7 @@ export function MatchScoreCard({
           </span>
         )}
         {m.roundLabel && (
-          <span
-            className={
-              m.competition.id === LEAGUE_IDS.BOTOLA_PRO_1
-                ? 'mc-round mc-round--botola'
-                : 'mc-round'
-            }
-          >
+          <span className={isBotolaLeague ? 'mc-round mc-round--botola' : 'mc-round'}>
             {m.roundHref ? <a href={m.roundHref}>{m.roundLabel}</a> : m.roundLabel}
           </span>
         )}

@@ -168,8 +168,8 @@ export function CompetitionPage({
   teamOfWeek,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
-  const isBotola = competitionId === LEAGUE_IDS.BOTOLA_PRO_1;
-  const detailedStandings = isBotola || competitionId === LEAGUE_IDS.BOTOLA_2;
+  const isBotolaLeague =
+    competitionId === LEAGUE_IDS.BOTOLA_PRO_1 || competitionId === LEAGUE_IDS.BOTOLA_2;
   const tTracker = useTranslations('standingsTracker');
   const teamsLabel = useTranslations('chrome')('teams');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -204,14 +204,14 @@ export function CompetitionPage({
   const matchweeks = useMemo(
     () =>
       buildMatchweekOptions(patched, rounds, locale, (n, label) => {
-        if (isBotola) {
+        if (isBotolaLeague) {
           return locale === 'en'
             ? tTracker('shortMatchweek', { number: n })
             : t('roundNumber', { n });
         }
         return localizeRound(label, locale) || t('roundNumber', { n });
       }),
-    [patched, rounds, locale, t, tTracker, isBotola],
+    [patched, rounds, locale, t, tTracker, isBotolaLeague],
   );
   const currentWeek = matchweeks.find((w) => w.roundNumber === round) ?? matchweeks[0];
 
@@ -401,7 +401,7 @@ export function CompetitionPage({
               <div className="pl-main">
                 <div
                   className={
-                    isBotola
+                    isBotolaLeague
                       ? 'ds-fixture-toolbar ds-fixture-toolbar--round-label'
                       : 'ds-fixture-toolbar'
                   }
@@ -412,7 +412,7 @@ export function CompetitionPage({
                       value={String(currentWeek.roundNumber)}
                       onChange={(v) => setRound(Number(v))}
                       display={
-                        isBotola
+                        isBotolaLeague
                           ? currentWeek.openLabel
                           : currentWeek.rangeLabel || currentWeek.openLabel
                       }
@@ -470,10 +470,10 @@ export function CompetitionPage({
                 </div>
                 {standings.length > 0 ? (
                   <div
-                    className={detailedStandings ? 'pl-standings-scroll' : undefined}
-                    role={detailedStandings ? 'region' : undefined}
-                    aria-label={detailedStandings ? tableCaption : undefined}
-                    tabIndex={detailedStandings ? 0 : undefined}
+                    className={isBotolaLeague ? 'pl-standings-scroll' : undefined}
+                    role={isBotolaLeague ? 'region' : undefined}
+                    aria-label={isBotolaLeague ? tableCaption : undefined}
+                    tabIndex={isBotolaLeague ? 0 : undefined}
                   >
                     <StandingsTable
                       standings={standings}
@@ -481,7 +481,7 @@ export function CompetitionPage({
                       locale={locale}
                       split={split}
                       caption={tableCaption}
-                      detailed={detailedStandings}
+                      detailed={isBotolaLeague}
                       showProvisionalNote={showProvisionalNote}
                     />
                   </div>
