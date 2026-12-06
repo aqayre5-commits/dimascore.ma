@@ -48,5 +48,5 @@ export async function resolveMatchDocument(
   } catch {
     return { error: 'unavailable' };
   }
-  return slug ? { canonical: matchPathFromSlug(ref.locale, key.id, slug) } : { error: 'missing' };
+  return slug ? { canonical: matchPathFromSlug(ref.locale, slug) } : { error: 'missing' };
 }

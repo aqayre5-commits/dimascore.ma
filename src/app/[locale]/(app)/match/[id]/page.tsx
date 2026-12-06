@@ -198,7 +198,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
   // Slug+ID canonical (Latin, identical across locales); the bare-id request 308s to this.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
-  const canonical = `${BASE_URL}${matchPathFromSlug(locale, fixtureId, matchSlug)}`;
+  const canonical = `${BASE_URL}${matchPathFromSlug(locale, matchSlug)}`;
   // Index policy (src/lib/seo/indexable.ts): same SQL as the sitemap. A finished match older
   // than FINISHED_MATCH_MAX_AGE_MONTHS is noindex, follow unless it is allow-listed and has data.
   const indexable = await isMatchIndexable(db, fixtureId, match.competition.id);
@@ -211,9 +211,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       canonical,
       languages: {
         ...Object.fromEntries(
-          locales.map((l) => [l, `${BASE_URL}${matchPathFromSlug(l, fixtureId, matchSlug)}`]),
+          locales.map((l) => [l, `${BASE_URL}${matchPathFromSlug(l, matchSlug)}`]),
         ),
-        'x-default': `${BASE_URL}${matchPathFromSlug(defaultLocale, fixtureId, matchSlug)}`,
+        'x-default': `${BASE_URL}${matchPathFromSlug(defaultLocale, matchSlug)}`,
       },
     },
     openGraph: {
@@ -254,10 +254,10 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const { match } = data;
   const typedLocale = locale as Locale;
 
-  // Canonical slug+ID URL; 301 the legacy bare-id (or any stale name-part) to it. Resolution was
+  // Canonical slug+ID URL; 308 the legacy bare-id (or any stale name-part) to it. Resolution was
   // by the trailing ID, so the page still renders the right match regardless of the name-part.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
-  const matchPath = matchPathFromSlug(locale, fixtureId, matchSlug);
+  const matchPath = matchPathFromSlug(locale, matchSlug);
   if (decodeURIComponent(rawId) !== decodeURIComponent(matchPath.split('/').at(-1)!)) {
     permanentRedirect(matchPath);
   }

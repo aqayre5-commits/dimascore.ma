@@ -1,4 +1,4 @@
-import { switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
+import { switchBotolaFixtureLocale } from '@/lib/seo/match-slug';
 import { botolaRoundPath, parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
 import type { Locale } from '@/lib/i18n/config';
 import {

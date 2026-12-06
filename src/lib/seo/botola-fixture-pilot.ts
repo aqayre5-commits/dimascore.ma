@@ -1,4 +1,3 @@
-import type { Locale } from '../i18n/config';
 import data from './botola-fixture-url-data.json';
 
 export const BOTOLA_AR_MATCH_PREFIX = encodeURI('/ar/مباراة/');
@@ -24,7 +23,8 @@ const fixtures: Partial<Record<number, readonly [string, string]>> = {
 const fixtureTeams = data.fixtures as Partial<Record<number, readonly number[]>>;
 const teamSlugs = data.teams as Partial<Record<number, readonly string[]>>;
 
-function snapshotSlugs(id: number): [string, string] | undefined {
+export function botolaFixtureTeamSlugs(id: number): readonly [string, string] | undefined {
+  if (fixtures[id]) return fixtures[id];
   const pair = fixtureTeams[id];
   if (!pair) return;
   const [homeId, awayId] = pair;
@@ -34,24 +34,10 @@ function snapshotSlugs(id: number): [string, string] | undefined {
   return [home[0], away[0]];
 }
 
-export function botolaFixturePath(id: number, locale: Locale): string | undefined {
-  const fixture = fixtures[id] ?? snapshotSlugs(id);
-  if (!fixture) return;
-  const [home, away] = fixture;
-  return `/${locale}/match/${home}-v-${away}-${id}`;
-}
-
 /** Convert the published Arabic family to the existing ID parser's match family. */
 export function botolaFixtureRenderPath(pathname: string): string {
   const prefix = pathname.slice(0, BOTOLA_AR_MATCH_PREFIX.length);
   return prefix.toUpperCase() === BOTOLA_AR_MATCH_PREFIX.toUpperCase()
     ? '/ar/match/' + pathname.slice(BOTOLA_AR_MATCH_PREFIX.length)
     : pathname;
-}
-
-export function switchBotolaFixtureLocale(pathname: string, locale: Locale): string | null {
-  const path = new URL(pathname, 'https://dimascore.invalid').pathname;
-  const legacyPath = botolaFixtureRenderPath(path);
-  const match = /^\/(ar|en|fr)\/match\/(?:[^/]+-)?(\d+)\/?$/.exec(legacyPath);
-  return match ? (botolaFixturePath(Number(match[2]), locale) ?? null) : null;
 }

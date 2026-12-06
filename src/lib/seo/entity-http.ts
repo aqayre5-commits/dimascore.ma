@@ -8,6 +8,7 @@
  */
 
 import { isRtl, locales, type Locale } from '@/lib/i18n/config';
+import { botolaFixtureRenderPath } from '@/lib/seo/botola-fixture-pilot';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { parseHubPath } from '@/lib/team/hub-paths';
 import { MATCH_OG_SEGMENT } from '@/lib/og/og-urls';
@@ -108,6 +109,12 @@ export function parseEntityPath(pathname: string): EntityRef | null {
   if (!slug || slug.length > 200 || /[/\\]/.test(slug)) return null;
   const kind = SEGMENT_TO_KIND[m[2] as keyof typeof SEGMENT_TO_KIND];
   return { locale, kind, slug };
+}
+
+export function matchDocumentPathWithoutTrailingSlash(pathname: string): string | null {
+  if (!pathname.endsWith('/')) return null;
+  const path = pathname.slice(0, -1);
+  return parseEntityPath(botolaFixtureRenderPath(path))?.kind === 'match' ? path : null;
 }
 
 /** Reject malformed entity documents before a catch-all page can stream a 200. */

@@ -32,8 +32,11 @@ describe('localeSwitchPath', () => {
       localeSwitchPath(new URL('https://example.test/en/edition/maroc?tab=results'), 'ar'),
     ).toBe('/ar/country/morocco?tab=results');
     expect(
-      localeSwitchPath(new URL('https://example.test/en/match/a-b-42?source=home#lineups'), 'fr'),
-    ).toBe('/fr/match/a-b-42?source=home#lineups');
+      localeSwitchPath(
+        new URL('https://example.test/en/match/a-vs-b-42?source=home#lineups'),
+        'fr',
+      ),
+    ).toBe('/fr/match/a-vs-b-42?source=home#lineups');
   });
 
   it('switches the Morocco country hub and its legacy country-code alias across locales', () => {

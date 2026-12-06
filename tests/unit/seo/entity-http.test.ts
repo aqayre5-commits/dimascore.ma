@@ -6,6 +6,7 @@ import {
   entityHttpResponse,
   entityLookupKey,
   malformedEntityLocale,
+  matchDocumentPathWithoutTrailingSlash,
   parseEntityPath,
   type EntityRef,
 } from '@/lib/seo/entity-http';
@@ -64,6 +65,18 @@ describe('parseEntityPath', () => {
       expect(parseEntityPath(path)).toBeNull();
     }
   });
+});
+
+it('normalizes trailing slashes on match documents and legacy aliases only', () => {
+  const arabicAlias = encodeURI('/ar/مباراة/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759');
+  for (const path of ['/fr/match/morocco-spain-42', '/match/42', arabicAlias]) {
+    expect(matchDocumentPathWithoutTrailingSlash(`${path}/`)).toBe(path);
+    expect(matchDocumentPathWithoutTrailingSlash(path)).toBeNull();
+  }
+  expect(matchDocumentPathWithoutTrailingSlash('/en/player/hakimi-2780/')).toBeNull();
+  expect(
+    matchDocumentPathWithoutTrailingSlash('/en/match/morocco-spain-42/opengraph-image-2z6s0d/'),
+  ).toBeNull();
 });
 
 describe('malformedEntityLocale', () => {

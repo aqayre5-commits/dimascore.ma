@@ -2,9 +2,9 @@
  * Backfill team rows that fixtures reference but that are missing from the `teams` table.
  *
  * These orphans are why a handful of match pages canonicalize to a bare-number URL
- * (`/match/{id}` instead of `/match/{home}-{away}-{id}`): `buildMatchSlug` falls back to the id
+ * (`/match/{id}` instead of `/match/{home}-vs-{away}-{id}`): `buildMatchSlug` falls back to the id
  * when a team slug is null. Inserting the missing team (name + logo + slug) lets those URLs
- * self-heal — the match route resolves by trailing id and 301s to the named slug.
+ * redirect to the named slug — the match route resolves by trailing id.
  *
  * Run:
  *   pnpm tsx scripts/backfill-orphan-teams.ts           # dry-run (default) — prints what it'd insert

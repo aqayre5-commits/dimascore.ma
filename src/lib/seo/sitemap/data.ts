@@ -534,7 +534,7 @@ async function matchEntries(window: SQL, page: number): Promise<Entry[]> {
     LIMIT ${CHUNK_SIZE} OFFSET ${page * CHUNK_SIZE}`);
   return list.flatMap((m) => {
     const slug = buildMatchSlug(m.home_slug, m.away_slug, Number(m.id));
-    return entry((l) => matchPathFromSlug(l, Number(m.id), slug), {
+    return entry((l) => matchPathFromSlug(l, slug), {
       priority: 0.5,
       changeFrequency: 'weekly',
       lastModified: toDate(m.lm),

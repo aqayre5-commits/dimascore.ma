@@ -1,34 +1,33 @@
 import data from '@/lib/seo/botola-fixture-url-data.json';
-import {
-  botolaFixturePath,
-  botolaFixtureRenderPath,
-  switchBotolaFixtureLocale,
-} from '@/lib/seo/botola-fixture-pilot';
+import { botolaFixtureRenderPath } from '@/lib/seo/botola-fixture-pilot';
+import { buildMatchSlug, matchHref, switchBotolaFixtureLocale } from '@/lib/seo/match-slug';
 import { describe, expect, it, vi } from 'vitest';
 import { parseEntityPath } from '@/lib/seo/entity-http';
 import { createCachedSlugLookup, resolveMatchDocument } from '@/lib/seo/match-redirect';
 
 describe('resolveMatchDocument', () => {
   it('consolidates bare and stale-slug links to the match in the same locale', async () => {
-    const lookup = vi.fn(async () => 'senegal-tunisia-42');
+    const lookup = vi.fn(async (id: number) => buildMatchSlug('senegal-13', 'tunisia-28', id));
     for (const [request, locale] of [
       ['/match/42', 'en'],
       ['/ar/match/42', 'ar'],
       ['/fr/match/old-name-42', 'fr'],
+      ['/en/match/senegal-tunisia-42', 'en'],
     ]) {
       expect(await resolveMatchDocument(parseEntityPath(request)!, lookup)).toEqual({
-        canonical: `/${locale}/match/senegal-tunisia-42`,
+        canonical: `/${locale}/match/senegal-vs-tunisia-42`,
       });
     }
   });
 
   it('consolidates Arabic pilot aliases on the same stable fixture ID', async () => {
-    const canonical = '/ar/match/wydad-ac-v-maghreb-fes-1651759';
-    const lookup = async () => 'wydad-ac-maghreb-fes-1651759';
+    const canonical = '/ar/match/wydad-ac-vs-maghreb-fes-1651759';
+    const lookup = async (id: number) => buildMatchSlug('wydad-ac-968', 'maghreb-fes', id);
     const publishedArabic = '/ar/مباراة/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759';
     for (const path of [
       '/ar/match/1651759',
       '/ar/match/wydad-ac-maghreb-fes-1651759',
+      '/ar/match/wydad-ac-v-maghreb-fes-1651759',
       '/ar/match/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759',
       encodeURI(publishedArabic),
       encodeURI(publishedArabic).toLowerCase(),
@@ -44,7 +43,7 @@ describe('resolveMatchDocument', () => {
       '/fr/match/wydad-ac-v-maghreb-fes-1651759',
     ]) {
       expect(await resolveMatchDocument(parseEntityPath(path)!, lookup)).toEqual({
-        canonical: '/fr/match/wydad-ac-v-maghreb-fes-1651759',
+        canonical: '/fr/match/wydad-ac-vs-maghreb-fes-1651759',
       });
     }
   });
@@ -75,20 +74,26 @@ describe('resolveMatchDocument', () => {
 
 it('redirects every migrated snapshot fixture directly to its own language and stable ID', async () => {
   const locales = ['en', 'fr', 'ar'] as const;
-  const tests = Object.keys(data.fixtures).flatMap((id) =>
-    locales.map(async (locale) => {
-      const lookup = async () => `former-home-former-away-${id}`;
-      const canonical = botolaFixturePath(Number(id), locale);
-      expect(canonical).toMatch(new RegExp(`^/${locale}/match/[a-z0-9-]+-v-[a-z0-9-]+-${id}$`));
-      expect(canonical?.slice(3)).toBe(botolaFixturePath(Number(id), 'en')?.slice(3));
-      expect(
-        await resolveMatchDocument(parseEntityPath(`/${locale}/match/${id}`)!, lookup),
-      ).toEqual({ canonical });
-      expect(
-        await resolveMatchDocument(parseEntityPath(`/${locale}/match/former-name-${id}`)!, lookup),
-      ).toEqual({ canonical });
-    }),
-  );
+  const tests = Object.keys(data.fixtures)
+    .map(Number)
+    .flatMap((id) =>
+      locales.map(async (locale) => {
+        const lookup = async (fixtureId: number) =>
+          buildMatchSlug('former-home', 'former-away', fixtureId);
+        const canonical = matchHref(locale, { id });
+        expect(canonical).toMatch(new RegExp(`^/${locale}/match/[a-z0-9-]+-vs-[a-z0-9-]+-${id}$`));
+        expect(canonical.slice(3)).toBe(matchHref('en', { id }).slice(3));
+        expect(
+          await resolveMatchDocument(parseEntityPath(`/${locale}/match/${id}`)!, lookup),
+        ).toEqual({ canonical });
+        expect(
+          await resolveMatchDocument(
+            parseEntityPath(`/${locale}/match/former-name-${id}`)!,
+            lookup,
+          ),
+        ).toEqual({ canonical });
+      }),
+    );
   await Promise.all(tests);
 });
 
@@ -112,16 +117,16 @@ describe('createCachedSlugLookup', () => {
 it('switches the round-nine fixture to the correct same-ID URL in each language', () => {
   const match = '/ar/مباراة/المغرب-التطواني-ضد-اتحاد-تواركة-1651751';
   expect(switchBotolaFixtureLocale(match, 'en')).toBe(
-    '/en/match/moghreb-tetouan-v-uts-rabat-1651751',
+    '/en/match/moghreb-tetouan-vs-uts-rabat-1651751',
   );
   expect(switchBotolaFixtureLocale(match, 'fr')).toBe(
-    '/fr/match/moghreb-tetouan-v-uts-rabat-1651751',
+    '/fr/match/moghreb-tetouan-vs-uts-rabat-1651751',
   );
   expect(switchBotolaFixtureLocale('/en/match/1651751', 'ar')).toBe(
-    '/ar/match/moghreb-tetouan-v-uts-rabat-1651751',
+    '/ar/match/moghreb-tetouan-vs-uts-rabat-1651751',
   );
   expect(switchBotolaFixtureLocale('/ar/match/1651748', 'ar')).toBe(
-    '/ar/match/ittihad-tanger-v-hassania-agadir-1651748',
+    '/ar/match/ittihad-tanger-vs-hassania-agadir-1651748',
   );
   expect(switchBotolaFixtureLocale('/ar/match/42', 'ar')).toBeNull();
 });

@@ -23,7 +23,8 @@ import { getAdminSession } from '@/lib/auth/admin';
 import { resolvePersonDocument } from '@/lib/seo/slug-redirect-lookup';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
-import { botolaFixtureRenderPath, switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
+import { botolaFixtureRenderPath } from '@/lib/seo/botola-fixture-pilot';
+import { switchBotolaFixtureLocale } from '@/lib/seo/match-slug';
 import { resolveMatchDocument } from '@/lib/seo/match-redirect';
 import { lookupMatchSlug } from '@/lib/seo/match-slug-lookup';
 import {

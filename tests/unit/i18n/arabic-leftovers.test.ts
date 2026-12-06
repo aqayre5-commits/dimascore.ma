@@ -137,7 +137,7 @@ describe('rendered on /ar', () => {
     );
     expect(html).toContain('>ركلات</div>');
     expect(html).toMatch(/>المغرب<.*>\(3\)<.*>إسبانيا<.*>\(0\)</);
-    expect(html).toContain('href="/ar/match/morocco-spain-1"');
+    expect(html).toContain('href="/ar/match/morocco-vs-spain-1"');
     expect(html).toContain('src="/flags/ma.svg"');
     expect(html).toContain('src="/flags/es.svg"');
     expect(html).toContain('aria-label="المغرب ضد إسبانيا"');
