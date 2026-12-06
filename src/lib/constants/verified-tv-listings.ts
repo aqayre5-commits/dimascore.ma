@@ -36,7 +36,7 @@ const fixtureListings = new Map<number, { date: string; listings: TvListing[] }>
           name: { ar: 'بي إن سبورتس 3', fr: 'beIN SPORTS 3', en: 'beIN SPORTS 3' },
           market: mena,
           source:
-            'https://www.beinsports.com/ar-mena/كرة-القدم/تصفيات-كأس-أمم-أفريقيا-0000/الأخبار-الفيديو/المنتخب-المغربي-يفتتح-مشواره-في-التصفيات-بمواجهة-الغابون-2026-09-25',
+            'https://sport.le360.ma/football/lions-atlas/maroc-gabon-a-quelle-heure-et-sur-quelles-chaines_J67QLEWVJFD2DJJ3SHFJZBFGHE/',
         },
       ],
     },
@@ -53,8 +53,7 @@ const fixtureListings = new Map<number, { date: string; listings: TvListing[] }>
             en: 'Al Aoula and Arryadia (terrestrial)',
           },
           market: morocco,
-          source:
-            'https://snrtnews.com/fr/article/maroc-haiti-les-lions-de-latlas-visent-la-premiere-place-du-groupe-c-154266',
+          source: 'https://www.medi1news.com/fr/article/399504.html',
         },
       ],
     },
