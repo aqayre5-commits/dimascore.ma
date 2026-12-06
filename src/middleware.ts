@@ -1,4 +1,5 @@
-import { isBotolaCalendarPath } from '@/lib/seo/botola-calendar-urls';
+import { parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { BOTOLA_CALENDAR_PATHS, isBotolaCalendarPath } from '@/lib/seo/botola-calendar-urls';
 import { type NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { routing } from '@/lib/i18n/routing';
@@ -115,7 +116,9 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (isBotolaCalendarPath(pathname)) return intlMiddleware(request);
+  if (pathname.startsWith('/ar/botola-2026-render/')) return routeError('ar', 'missing');
+  const arabicCalendar = pathname === encodeURI(BOTOLA_CALENDAR_PATHS.ar);
+  if (isBotolaCalendarPath(pathname) && !arabicCalendar) return intlMiddleware(request);
 
   const competition = await resolveCompetitionRequest(pathname, request.nextUrl.searchParams);
   if (competition?.kind === 'missing' || competition?.kind === 'unavailable') {
@@ -126,6 +129,19 @@ export async function middleware(request: NextRequest) {
     url.pathname = competition.pathname;
     if (competition.dropSeasonQuery) url.searchParams.delete('season');
     return NextResponse.redirect(url, competition.status);
+  }
+
+  const pilotRound = parseBotolaRoundPath(pathname);
+  if (arabicCalendar || pilotRound?.locale === 'ar') {
+    // Next's build cannot prerender a route with a literal Arabic folder. Keep the
+    // renderer private and expose the Arabic URL through the request router.
+    const url = request.nextUrl.clone();
+    url.pathname = arabicCalendar
+      ? '/ar/botola-2026-render/calendar'
+      : `/ar/botola-2026-render/round/${pilotRound?.round}`;
+    const headers = new Headers(request.headers);
+    headers.set('X-NEXT-INTL-LOCALE', 'ar');
+    return NextResponse.rewrite(url, { request: { headers } });
   }
 
   // Public JSON API: per-IP rate limit on enumeration-prone routes (429 + Retry-After, fail-open).
