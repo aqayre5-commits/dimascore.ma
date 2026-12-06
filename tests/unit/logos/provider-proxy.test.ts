@@ -69,7 +69,7 @@ describe('proxying API-Sports images', () => {
     [200, 'text/html', '<html>upstream error</html>', 502],
     [200, 'image/png', '', 502],
     [200, 'image/png', 'x'.repeat(1024 * 1024 + 1), 502],
-    [500, 'image/png', 'upstream error', 502],
+    [500, 'image/png', 'upstream error', 307],
   ])('does not cache unavailable or invalid upstream images', async (status, type, body, code) => {
     vi.stubGlobal(
       'fetch',
@@ -80,10 +80,11 @@ describe('proxying API-Sports images', () => {
     expect(result.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('degrades to a noncacheable failure if the provider cannot be reached', async () => {
+  it('redirects to the exact provider asset when the origin cannot be reached from the edge', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('upstream unavailable')));
     const result = await request('football/teams/968.png');
-    expect(result.status).toBe(502);
+    expect(result.status).toBe(307);
+    expect(result.headers.get('location')).toBe(`${provider}/football/teams/968.png`);
     expect(result.headers.get('cache-control')).toBe('no-store');
   });
 });
