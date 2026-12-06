@@ -2,7 +2,7 @@ import type { Locale } from '../i18n/config';
 import {
   BOTOLA_COMPETITION_HUB,
   BOTOLA_LEGACY_AR_HUB,
-  BOTOLA_PREVIOUS_PUBLIC_HUB,
+  BOTOLA_LEGACY_PUBLIC_HUBS,
 } from './botola-calendar-urls';
 
 export const BOTOLA_URL_SEASON = 2026;
@@ -28,7 +28,7 @@ export function parseBotolaRoundPath(pathname: string) {
   for (const [locale, root] of Object.entries(legacyRoots) as [Locale, string][]) {
     const prefixes = [
       `${encodeURI(root)}/`,
-      `/${locale}${BOTOLA_PREVIOUS_PUBLIC_HUB}/${BOTOLA_URL_SEASON}/round/`,
+      ...BOTOLA_LEGACY_PUBLIC_HUBS.map((hub) => `/${locale}${hub}/${BOTOLA_URL_SEASON}/round/`),
       botolaRoundPath(locale, ''),
     ];
     for (const prefix of prefixes) {

@@ -628,25 +628,18 @@ export function isDomesticCup(entry: MegaMenuEntry) {
   return getCompetitionFormat(entry.competitionId)?.kind === 'domestic-cup';
 }
 
-function domesticCompetitionPath(
-  section: 'leagues' | 'competitions',
-  countryKey: string,
-  slug: string,
-): string {
-  return `/${section}/${getCountrySlug(countryKey, 'en')}/${slug}`;
+function domesticCompetitionPath(countryKey: string, slug: string): string {
+  return `/competitions/${getCountrySlug(countryKey, 'en')}/${slug}`;
 }
 
 export const COUNTRY_COMPETITION_PATHS = {
-  [LEAGUE_IDS.BOTOLA_PRO_1]: domesticCompetitionPath('leagues', 'maroc', 'botola-pro'),
-  [LEAGUE_IDS.BOTOLA_2]: domesticCompetitionPath('leagues', 'maroc', 'botola-2'),
+  [LEAGUE_IDS.BOTOLA_PRO_1]: domesticCompetitionPath('maroc', 'botola-pro'),
+  [LEAGUE_IDS.BOTOLA_2]: domesticCompetitionPath('maroc', 'botola-2'),
 } as const;
 
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {
-  if (isDomesticLeague(entry)) {
-    return `/${locale}${domesticCompetitionPath('leagues', entry.countryKey, entry.slugs.en)}`;
-  }
-  if (isDomesticCup(entry)) {
-    return `/${locale}${domesticCompetitionPath('competitions', entry.countryKey, entry.slugs.en)}`;
+  if (isDomesticLeague(entry) || isDomesticCup(entry)) {
+    return `/${locale}${domesticCompetitionPath(entry.countryKey, entry.slugs.en)}`;
   }
   return `/${locale}/competitions/${entry.slugs.en}`;
 }

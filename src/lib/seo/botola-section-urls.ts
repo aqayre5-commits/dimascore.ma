@@ -39,7 +39,8 @@ export function parseBotolaSectionPath(pathname: string): BotolaSection | null {
   ][]) {
     if (
       pathname === section.path ||
-      pathname === section.path.replace('/morocco/', '/') ||
+      pathname === section.path.replace('/competitions/', '/leagues/') ||
+      pathname === section.path.replace('/competitions/morocco/', '/leagues/') ||
       section.aliases.some((alias) => pathname === `/${alias}`)
     ) {
       return key;

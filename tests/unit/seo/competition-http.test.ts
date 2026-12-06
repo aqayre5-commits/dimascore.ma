@@ -33,18 +33,18 @@ const loadRounds = async (id: number) => ({
 const resolve = (path: string, query = '') =>
   resolveCompetitionRequest(path, new URLSearchParams(query), loadSeasons, loadRounds);
 
-const BOTOLA = '/en/leagues/morocco/botola-pro';
+const BOTOLA = '/en/competitions/morocco/botola-pro';
 const UCL = '/en/competitions/champions-league';
 
 describe('competition routing before streaming', () => {
   it.each([
     '/en/competition/dummy/botola-pro',
     '/en/leagues/morocco/premier-league',
-    '/en/leagues/england/la-liga/fixtures',
+    '/en/competitions/england/la-liga/fixtures',
     '/en/competitions/spain/fa-cup',
     '/en/competitions/england/fa-cup/bracket',
-    '/en/leagues/tunisia/algeria-ligue-1',
-    '/en/leagues/algeria/tunisia-ligue-1',
+    '/en/competitions/tunisia/algeria-ligue-1',
+    '/en/competitions/algeria/tunisia-ligue-1',
     '/en/competition/morocco/not-a-league',
     '/en/competition/morocco/botola-pro/unpublished-section',
     '/en/competition/morocco/botola-pro/2024/round',
@@ -59,7 +59,7 @@ describe('competition routing before streaming', () => {
 
   it('sends the previous Botola hub to the localized URL and preserves historic seasons', async () => {
     const legacy = '/ar/competition/maroc/botola-pro';
-    const localized = '/ar/leagues/morocco/botola-pro';
+    const localized = '/ar/competitions/morocco/botola-pro';
     expect(await resolve(legacy)).toEqual({
       kind: 'redirect',
       pathname: localized,
@@ -80,7 +80,7 @@ describe('competition routing before streaming', () => {
       const bases = [
         [
           'leagues/botola-pro',
-          'leagues/morocco/botola-pro',
+          'competitions/morocco/botola-pro',
           [
             '',
             '/fixtures',
@@ -94,7 +94,7 @@ describe('competition routing before streaming', () => {
         ],
         [
           'leagues/botola-2',
-          'leagues/morocco/botola-2',
+          'competitions/morocco/botola-2',
           [
             '',
             '/fixtures',
@@ -130,10 +130,10 @@ describe('competition routing before streaming', () => {
 
   it('handles a recorded ISO-code alias and season queries without following another alias', async () => {
     expect(await resolve('/ar/competition/ma/botola-2')).toMatchObject({
-      pathname: '/ar/leagues/morocco/botola-2',
+      pathname: '/ar/competitions/morocco/botola-2',
       status: 308,
     });
-    const archive = '/fr/leagues/morocco/botola-2/2025/standings';
+    const archive = '/fr/competitions/morocco/botola-2/2025/standings';
     expect(await resolve('/fr/leagues/botola-2/standings', 'season=2025&utm=archive')).toEqual({
       kind: 'redirect',
       pathname: archive,
@@ -141,7 +141,7 @@ describe('competition routing before streaming', () => {
       status: 308,
     });
     expect(await resolve(archive, 'utm=archive')).toBeNull();
-    const currentTable = '/ar/leagues/morocco/botola-pro/standings';
+    const currentTable = '/ar/competitions/morocco/botola-pro/standings';
     expect(await resolve('/ar/leagues/botola-pro/2026/standings')).toEqual({
       kind: 'redirect',
       pathname: currentTable,
@@ -159,7 +159,7 @@ describe('competition routing before streaming', () => {
         ['tunisia', 'tunisia-ligue-1'],
       ]) {
         const oldHub = `/${locale}/leagues/${slug}`;
-        const newHub = `/${locale}/leagues/${country}/${slug}`;
+        const newHub = `/${locale}/competitions/${country}/${slug}`;
         for (const suffix of [
           '',
           '/fixtures',
@@ -173,12 +173,14 @@ describe('competition routing before streaming', () => {
           '/round/9',
           '/opengraph-image-i9zysm',
         ]) {
-          expect(await resolve(`${oldHub}${suffix}`)).toEqual({
-            kind: 'redirect',
-            pathname: `${newHub}${suffix}`,
-            dropSeasonQuery: false,
-            status: suffix === '/tracker' ? 301 : 308,
-          });
+          for (const previous of [oldHub, `/${locale}/leagues/${country}/${slug}`]) {
+            expect(await resolve(`${previous}${suffix}`)).toEqual({
+              kind: 'redirect',
+              pathname: `${newHub}${suffix}`,
+              dropSeasonQuery: false,
+              status: suffix === '/tracker' ? 301 : 308,
+            });
+          }
           expect(await resolve(`${newHub}${suffix}`)).toBeNull();
         }
         expect(await resolve(`${oldHub}/standings`, 'season=2025&scope=away')).toEqual({
@@ -206,7 +208,7 @@ describe('competition routing before streaming', () => {
   ])(
     'resolves old %s competition names to the final league and round',
     async (locale, old, next) => {
-      const target = `/${locale}/leagues/${next}/2025/round/9`;
+      const target = `/${locale}/competitions/${next}/2025/round/9`;
       expect(await resolve(encodeURI(`/${locale}/competition/${old}/2025/round/09`))).toEqual({
         kind: 'redirect',
         pathname: target,
@@ -249,7 +251,7 @@ describe('competition routing before streaming', () => {
   });
 
   it('moves fixed Botola 2026 rounds permanently and keeps the seasonless route flexible', async () => {
-    const target = '/ar/leagues/morocco/botola-pro/2026/round/9';
+    const target = '/ar/competitions/morocco/botola-pro/2026/round/9';
     expect(await resolve('/ar/competition/maroc/botola-pro/2026/round/09')).toEqual({
       kind: 'redirect',
       pathname: target,
@@ -264,7 +266,7 @@ describe('competition routing before streaming', () => {
     });
     expect(await resolve(encodeURI(target))).toBeNull();
     expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/9')).toMatchObject({
-      pathname: '/fr/leagues/morocco/botola-pro/2026/round/9',
+      pathname: '/fr/competitions/morocco/botola-pro/2026/round/9',
       status: 308,
     });
     expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/30')).toEqual({
@@ -273,17 +275,19 @@ describe('competition routing before streaming', () => {
   });
 
   it('routes published leagues to the tracker and keeps the season on aliases', async () => {
-    expect(await resolve('/en/leagues/england/premier-league/tracker', 'season=2024')).toBeNull();
+    expect(
+      await resolve('/en/competitions/england/premier-league/tracker', 'season=2024'),
+    ).toBeNull();
     expect(
       await resolve('/en/competition/angleterre/premier-league/tracker', 'season=2024'),
     ).toEqual({
       kind: 'redirect',
-      pathname: '/en/leagues/england/premier-league/tracker',
+      pathname: '/en/competitions/england/premier-league/tracker',
       dropSeasonQuery: false,
       status: 301,
     });
-    expect(await resolve('/en/leagues/france/ligue-1/tracker')).toBeNull();
-    expect(await resolve('/en/leagues/saudi-arabia/saudi-pro-league/tracker')).toBeNull();
+    expect(await resolve('/en/competitions/france/ligue-1/tracker')).toBeNull();
+    expect(await resolve('/en/competitions/saudi-arabia/saudi-pro-league/tracker')).toBeNull();
     expect(await resolve(`${BOTOLA}/tracker`)).toBeNull();
     expect(await resolve('/en/competition/morocco/coupe-du-trone/tracker')).toEqual({
       kind: 'missing',
@@ -292,10 +296,18 @@ describe('competition routing before streaming', () => {
   });
 
   it('sends a country-code URL with an archive query straight to the final tab', async () => {
-    const target = '/en/leagues/england/premier-league/2025/fixtures';
-    expect(
-      await resolve('/en/competition/gb-eng/premier-league/fixtures', 'season=2025&utm=archive'),
-    ).toEqual({ kind: 'redirect', pathname: target, dropSeasonQuery: true, status: 308 });
+    const target = '/en/competitions/england/premier-league/2025/fixtures';
+    for (const alias of [
+      '/en/competition/gb-eng/premier-league/fixtures',
+      '/en/leagues/england/premier-league/fixtures',
+    ]) {
+      expect(await resolve(alias, 'season=2025&utm=archive')).toEqual({
+        kind: 'redirect',
+        pathname: target,
+        dropSeasonQuery: true,
+        status: 308,
+      });
+    }
     expect(await resolve(target, 'utm=archive')).toBeNull();
   });
 
@@ -304,13 +316,13 @@ describe('competition routing before streaming', () => {
       await resolve('/ar/competition/المغرب/البطولة-الاحترافية/2024/round/matchday-09'),
     ).toEqual({
       kind: 'redirect',
-      pathname: '/ar/leagues/morocco/botola-pro/2024/round/9',
+      pathname: '/ar/competitions/morocco/botola-pro/2024/round/9',
       dropSeasonQuery: false,
       status: 308,
     });
     expect(await resolve('/fr/competition/morocco/botola-pro/fixtures')).toEqual({
       kind: 'redirect',
-      pathname: '/fr/leagues/morocco/botola-pro/fixtures',
+      pathname: '/fr/competitions/morocco/botola-pro/fixtures',
       dropSeasonQuery: false,
       status: 308,
     });
@@ -346,7 +358,7 @@ describe('competition routing before streaming', () => {
 
   it('lets Next serve a generated Open Graph image, preserving the suffix on canonical redirects', async () => {
     const suffix = '/opengraph-image-i9zysm';
-    const league = '/en/leagues/england/premier-league';
+    const league = '/en/competitions/england/premier-league';
     const lookup = vi.fn(loadSeasons);
     expect(
       await resolveCompetitionRequest(league + suffix, new URLSearchParams('asset-v'), lookup),
@@ -392,7 +404,7 @@ describe('edition-aware language paths', () => {
   it('uses the Arabic canonical Botola slug for the same archive and round', () => {
     const entry = resolveCompetitionEntry('botola-pro')!;
     const { canonical, languages } = competitionAlternates(entry, 'ar', 2024, 2026, '/round/9');
-    expect(new URL(canonical).pathname).toBe('/ar/leagues/morocco/botola-pro/2024/round/9');
+    expect(new URL(canonical).pathname).toBe('/ar/competitions/morocco/botola-pro/2024/round/9');
     expect(languages['x-default']).toBe(languages.ar);
     expect(rewriteCompetitionPath(`${BOTOLA}/2024/round/9`, 'ar')).toBe(
       new URL(canonical).pathname,

@@ -3,7 +3,10 @@ import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { COUNTRY_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
 
 const botolaPath = COUNTRY_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
-export const BOTOLA_PREVIOUS_PUBLIC_HUB = '/leagues/botola-pro';
+export const BOTOLA_LEGACY_PUBLIC_HUBS = [
+  '/leagues/morocco/botola-pro',
+  '/leagues/botola-pro',
+] as const;
 
 export const BOTOLA_COMPETITION_HUB = {
   ar: `/ar${botolaPath}`,
@@ -39,7 +42,7 @@ export function resolveBotolaCalendarPath(pathname: string) {
   const aliases = [
     canonical,
     calendarRenderers[locale],
-    `/${locale}${BOTOLA_PREVIOUS_PUBLIC_HUB}/2026/calendar`,
+    ...BOTOLA_LEGACY_PUBLIC_HUBS.map((hub) => `/${locale}${hub}/2026/calendar`),
     ...legacyCalendarSlugs.map((slug) => `/${locale}/${slug}`),
     ...(locale === 'ar'
       ? [
