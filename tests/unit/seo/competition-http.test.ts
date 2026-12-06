@@ -36,6 +36,51 @@ const resolve = (path: string, query = '') =>
 const BOTOLA = '/en/competition/morocco/botola-pro';
 const UCL = '/en/competition/europe/uefa-champions-league';
 
+describe('2027 AFCON U23 qualifying links', () => {
+  const loadQualifierSeasons = async () => ({
+    currentSeasonYear: 2027,
+    availableSeasons: [{ ...year(2027, true), startDate: '2026-09-20', endDate: '2027-03-30' }],
+  });
+  const loadQualifierRounds = async () => ({
+    type: 'Cup',
+    groupLabels: [],
+    rounds: ['Quarter-finals', 'Semi-finals', 'Final'].map((round) => ({
+      round,
+      roundNumber: null,
+    })),
+  });
+
+  it.each(['ar', 'fr', 'en'])(
+    'retains round links as direct localized redirects in %s',
+    async (locale) => {
+      const base = `/${locale}/competition/africa/afcon-u23`;
+      const resolveRound = (path: string) =>
+        resolveCompetitionRequest(
+          path,
+          new URLSearchParams(),
+          loadQualifierSeasons,
+          loadQualifierRounds,
+        );
+      for (const [legacy, ordinal] of [
+        ['quarter-finals', '1st'],
+        ['semi-finals', '2nd'],
+        ['final', '3rd'],
+      ]) {
+        const target = `${base}/round/${ordinal}-qualifying-round`;
+        expect(await resolveRound(`${base}/round/${legacy}`)).toEqual({
+          kind: 'redirect',
+          pathname: target,
+          dropSeasonQuery: false,
+          status: 308,
+        });
+        expect(await resolveRound(target)).toBeNull();
+      }
+      expect(await resolveRound(`${base}/round/group-a`)).toEqual({ kind: 'missing' });
+      expect(await resolveRound(`${base}/bracket`)).toBeNull();
+    },
+  );
+});
+
 describe('competition routing before streaming', () => {
   it.each([
     '/en/competition/dummy/botola-pro',

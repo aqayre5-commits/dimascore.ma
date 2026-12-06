@@ -147,6 +147,8 @@ export async function resolveCompetitionRequest(
     const dedicated = season == null ? undefined : getCupContentForSeason(competitionId, season);
     if (season == null && section) return MISSING;
     if (section && season != null && !years.includes(season) && !dedicated) return MISSING;
+    if (bracket && season != null && !supportsCompetitionBracket(competitionId, season))
+      return MISSING;
 
     let canonicalSection = bracket ? '/bracket' : '';
     if (round && season != null) {
@@ -154,7 +156,7 @@ export async function resolveCompetitionRequest(
       if (
         round === KNOCKOUT_OPEN_SLUG &&
         !roundAlias &&
-        supportsCompetitionBracket(competitionId)
+        supportsCompetitionBracket(competitionId, season)
       ) {
         canonicalSection = '/bracket';
       } else {

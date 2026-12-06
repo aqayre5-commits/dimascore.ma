@@ -1,3 +1,4 @@
+import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import type { Metadata } from 'next';
 import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { notFound } from 'next/navigation';
@@ -35,10 +36,17 @@ export async function competitionBracketMetadata(
     competitionId,
     explicitYear ?? namedYear ?? null,
   );
-  if (seasonYear == null || requestedOutOfWindow) notFound();
-  const [tCup, tMenu, snapshot, editionIndexable] = await Promise.all([
+  if (
+    seasonYear == null ||
+    requestedOutOfWindow ||
+    !supportsCompetitionBracket(competitionId, seasonYear)
+  )
+    notFound();
+  const qualifying = isAfconU23QualifyingEdition(competitionId, seasonYear);
+  const [tCup, tMenu, tDomestic, snapshot, editionIndexable] = await Promise.all([
     getTranslations({ locale, namespace: 'tournament' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
+    qualifying ? getTranslations({ locale, namespace: 'domesticCup' }) : null,
     getCompetitionRouteRounds(competitionId, seasonYear),
     isCompetitionEditionIndexable(competitionId, seasonYear),
   ]);
@@ -46,7 +54,8 @@ export async function competitionBracketMetadata(
     ? editionYearLabel(competitionId, seasonYear)
     : formatSeasonLabel(seasonYear);
   const { indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
-  const title = `${tMenu(entry.labelKey)} ${edition} · ${tCup('bracketPageTitle')}`;
+  const section = tDomestic?.('qualifyingRounds') ?? tCup('bracketPageTitle');
+  const title = `${tMenu(entry.labelKey)} ${edition} · ${section}`;
   const alternates = competitionAlternates(
     entry,
     locale as Locale,

@@ -1,3 +1,7 @@
+import {
+  AFCON_U23_QUALIFYING_COMPETITION_ID,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { BRACKET_ROUND_SLUGS } from '@/lib/competitions/bracket';
 import { buildCupRounds, LEAGUE_PHASE_SLUG } from '@/lib/competitions/domestic-ties';
@@ -19,7 +23,10 @@ export interface CompetitionRoundSnapshot {
 
 const UEFA_CUPS = new Set([2, 3, 848]);
 
-export function supportsCompetitionBracket(competitionId: number): boolean {
+export function supportsCompetitionBracket(competitionId: number, seasonYear?: number): boolean {
+  if (competitionId === AFCON_U23_QUALIFYING_COMPETITION_ID) {
+    return seasonYear == null || isAfconU23QualifyingEdition(competitionId, seasonYear);
+  }
   return (
     UEFA_CUPS.has(competitionId) ||
     (GROUP_STAGE_TEMPLATE_IDS.has(competitionId) &&
@@ -71,7 +78,7 @@ export function competitionRoundSlugs(
     available.add(LEAGUE_PHASE_SLUG);
     for (const slug of BRACKET_ROUND_SLUGS) available.add(slug);
   }
-  if (groupMode) {
+  if (groupMode && !isAfconU23QualifyingEdition(competitionId, seasonYear)) {
     const groups = new Set(
       snapshot.groupLabels.map(groupTableSlug).filter((slug): slug is string => !!slug),
     );

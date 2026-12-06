@@ -12,6 +12,7 @@ import {
   getMatchLineups,
   getMatchStatistics,
   getHeadToHead,
+  type MatchDetail,
 } from '@/lib/db/queries/match-detail';
 import {
   getCompetitionResults,
@@ -44,6 +45,10 @@ import {
 } from '@/lib/seo/jsonld';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import {
+  afconU23QualifyingRoundLabel,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { getCompetitionRouteRounds } from '@/lib/seo/competition-round-metadata';
@@ -74,6 +79,14 @@ const LIVE_CODES = new Set<string>(LIVE_CODES_ARRAY);
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
+}
+
+async function getMatchCompetitionName(match: MatchDetail, locale: string) {
+  if (isAfconU23QualifyingEdition(match.competition.id, match.seasonYear)) {
+    const t = await getTranslations({ locale, namespace: 'megaMenu' });
+    return t('afconU23Qualifiers');
+  }
+  return getLocalizedCompetitionName(match.competition, locale);
 }
 
 function parseFixtureId(raw: string): number | null {
@@ -170,10 +183,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const home = getTeamDisplayName(match.homeTeam, locale);
   const away = getTeamDisplayName(match.awayTeam, locale);
-  const compName = getLocalizedCompetitionName(
-    { id: match.competition.id, name: match.competition.name, slug: match.competition.slug },
-    locale,
-  );
+  const compName = await getMatchCompetitionName(match, locale);
 
   const { title, description } = buildMatchMeta({
     home,
@@ -258,10 +268,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const nowMs = data.asOf;
   const bcp = typedLocale === 'ar' ? 'ar-MA' : typedLocale === 'en' ? 'en-GB' : 'fr-MA';
 
-  const compName = getLocalizedCompetitionName(
-    { id: match.competition.id, name: match.competition.name, slug: match.competition.slug },
-    typedLocale,
-  );
   const home = getTeamDisplayName(match.homeTeam, typedLocale);
   const away = getTeamDisplayName(match.awayTeam, typedLocale);
   const competitionEntry = findEntryByCompetitionId(match.competition.id);
@@ -276,7 +282,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
     away: match.awayScore,
   });
 
-  const [{ coverage, events, lineups }, t] = await Promise.all([
+  const [{ coverage, events, lineups }, t, compName] = await Promise.all([
     getCachedMatchBook(
       fixtureId,
       match.competition.id,
@@ -285,6 +291,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
       phase !== 'upcoming',
     ),
     getTranslations({ locale: typedLocale, namespace: 'matchCentre' }),
+    getMatchCompetitionName(match, typedLocale),
   ]);
 
   const matchId = String(fixtureId);
@@ -298,11 +305,16 @@ export default async function MatchDetailPage({ params }: PageProps) {
   queryClient.setQueryData(qk.matchLineups(matchId), lineups);
 
   const mw = matchweekNumber(match.round);
+  const qualifyingRound =
+    match.round && isAfconU23QualifyingEdition(match.competition.id, match.seasonYear)
+      ? afconU23QualifyingRoundLabel(match.round)
+      : null;
+  const feedRound = qualifyingRound ?? match.groupLabel ?? match.round;
   const roundLabel =
     mw != null
       ? t('board.matchweek', { n: mw.toLocaleString(bcp) })
-      : match.groupLabel || match.round
-        ? localizeRound(match.groupLabel ?? match.round, typedLocale)
+      : feedRound
+        ? localizeRound(feedRound, typedLocale)
         : null;
 
   let roundHref: string | undefined;

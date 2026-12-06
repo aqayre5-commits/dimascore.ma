@@ -1,3 +1,7 @@
+import {
+  AFCON_U23_QUALIFYING_META,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import type { Metadata } from 'next';
 import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { notFound } from 'next/navigation';
@@ -128,7 +132,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           : formatSeasonLabel(seasonYear)
         : '';
       displayName = season ? `${displayName} ${season}` : displayName;
-      if (competition.id === BOTOLA_2_COMPETITION_ID) {
+      if (isAfconU23QualifyingEdition(competition.id, seasonYear)) {
+        const meta = AFCON_U23_QUALIFYING_META[typedLocale];
+        title = meta.title;
+        description = meta.description;
+      } else if (competition.id === BOTOLA_2_COMPETITION_ID) {
         title = botola2CompetitionPageTitle(typedLocale, season);
         description = botola2CompetitionMetaDescription(typedLocale, displayName);
       } else if (competition.id === BOTOLA_PRO_COMPETITION_ID) {

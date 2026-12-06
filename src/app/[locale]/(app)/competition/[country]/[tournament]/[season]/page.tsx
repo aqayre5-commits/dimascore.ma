@@ -1,3 +1,7 @@
+import {
+  AFCON_U23_QUALIFYING_META,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -75,13 +79,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     seasonLabel && competition?.type === 'League'
       ? buildLeagueMeta({ competition: displayName, seasonLabel, locale })
       : null;
-  const title = botola2Title ?? botolaProTitle ?? leagueMeta?.title ?? fullName;
+  const qualifyingMeta = isAfconU23QualifyingEdition(entry.competitionId, seasonYear)
+    ? AFCON_U23_QUALIFYING_META[typedLocale]
+    : null;
+  const title =
+    qualifyingMeta?.title ?? botola2Title ?? botolaProTitle ?? leagueMeta?.title ?? fullName;
   const description =
-    entry.competitionId === BOTOLA_2_COMPETITION_ID
+    qualifyingMeta?.description ??
+    (entry.competitionId === BOTOLA_2_COMPETITION_ID
       ? botola2CompetitionMetaDescription(typedLocale, fullName)
       : entry.competitionId === BOTOLA_PRO_COMPETITION_ID
         ? botolaProCompetitionMetaDescription(typedLocale, fullName)
-        : (leagueMeta?.description ?? fullName);
+        : (leagueMeta?.description ?? fullName));
 
   const alternates = competitionAlternates(entry, typedLocale, seasonYear, currentSeasonYear);
 

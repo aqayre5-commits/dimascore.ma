@@ -11,7 +11,11 @@ import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld'
 import { BASE_URL } from '@/lib/constants/site';
 import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
-import { isDomesticCup, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import {
+  buildCompetitionHrefById,
+  isDomesticCup,
+  type MegaMenuEntry,
+} from '@/lib/constants/competitions-mega-menu';
 import { getDirectoryCountry } from '@/lib/directory/country';
 import { db } from '@/lib/db/client';
 import {
@@ -27,6 +31,7 @@ import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean
 import { getCupXIOverview } from '@/lib/db/queries/premier-league-matchweek';
 import { getStandings } from '@/lib/db/queries';
 import { supportsCompetitionXI } from '@/lib/competitions/competition-xi-rounds';
+import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { verifiedFifaU20GroupStandings } from '@/lib/competitions/fifa-u20-group-standings';
 import {
@@ -60,11 +65,13 @@ async function getCachedCupData(
   'use cache';
   cacheCompetitionData(finishedSeason);
   const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
-  const xiRead = supportsCompetitionXI(competitionId, seasonYear)
-    ? fixturesRead.then((fixtures) =>
-        getCupXIOverview(db, competitionId, seasonYear, fixtures, locale),
-      )
-    : undefined;
+  const xiRead =
+    !isAfconU23QualifyingEdition(competitionId, seasonYear) &&
+    supportsCompetitionXI(competitionId, seasonYear)
+      ? fixturesRead.then((fixtures) =>
+          getCupXIOverview(db, competitionId, seasonYear, fixtures, locale),
+        )
+      : undefined;
   const [
     rounds,
     fixtures,
@@ -150,10 +157,11 @@ export async function renderDomesticCupPage(
   // Independent reads run together (was ten awaits in series across this renderer); only the cup
   // data below needs the resolved season year.
   const countryCode = competition.countryCode;
-  const [tBc, tL, tMenu, season, snapshotTime, homeCardLabels, country] = await Promise.all([
+  const [tBc, tL, tMenu, tCup, season, snapshotTime, homeCardLabels, country] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
+    getTranslations({ locale: rawLocale, namespace: 'domesticCup' }),
     resolveCompetitionSeason(
       competition.id,
       requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
@@ -165,14 +173,17 @@ export async function renderDomesticCupPage(
   ]);
   const todayKey = toSiteDateKey(new Date(snapshotTime));
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
+  const qualifyingOnly = isAfconU23QualifyingEdition(competition.id, seasonYear);
 
-  const competitionName = competitionHubDisplayName(
-    competition.id,
-    competition.name,
-    locale,
-    tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
-    competition.slug,
-  );
+  const competitionName = qualifyingOnly
+    ? tCup('afconU23QualifyingTitle')
+    : competitionHubDisplayName(
+        competition.id,
+        competition.name,
+        locale,
+        tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
+        competition.slug,
+      );
   const logoSrc = resolveCompetitionHeaderLogo(
     competition.id,
     competition.logoUrl,
@@ -206,10 +217,11 @@ export async function renderDomesticCupPage(
   const editionFormat = getCompetitionFormat(competition.id, seasonYear);
   // Group-stage tournaments (World Cup, AFCON, …) show group tables, best thirds and the draw.
   const groupMode =
-    GROUP_STAGE_TEMPLATE_IDS.has(competition.id) ||
-    (competition.id === 2 && editionFormat?.groups != null) ||
-    (!!options.legacyGroupStage && editionFormat?.leaguePhase == null);
-  const phaseFormat = groupMode ? null : (editionFormat?.leaguePhase ?? null);
+    !qualifyingOnly &&
+    (GROUP_STAGE_TEMPLATE_IDS.has(competition.id) ||
+      (competition.id === 2 && editionFormat?.groups != null) ||
+      (!!options.legacyGroupStage && editionFormat?.leaguePhase == null));
+  const phaseFormat = groupMode || qualifyingOnly ? null : (editionFormat?.leaguePhase ?? null);
   const cupData = await getCachedCupData(
     competition.id,
     seasonYear,
@@ -277,7 +289,8 @@ export async function renderDomesticCupPage(
     }))
     .sort((first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id);
   const editionPath = competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
-  const bracketHref = supportsCompetitionBracket(competition.id) ? `${editionPath}/bracket` : null;
+  const bracketHref =
+    qualifyingOnly || supportsCompetitionBracket(competition.id) ? `${editionPath}/bracket` : null;
   const suffix = bracket ? '/bracket' : initialRoundSlug ? `/round/${initialRoundSlug}` : '';
   const pageUrl = `${BASE_URL}${editionPath}${suffix}`;
   const seasonLinks = Object.fromEntries(
@@ -344,7 +357,11 @@ export async function renderDomesticCupPage(
             initialRoundSlug={initialRoundSlug ?? null}
             leaguePhase={phaseFormat ? { standings, zones: phaseFormat.zones } : null}
             groupStage={groupMode ? { standings: groupStandings, format: editionFormat } : null}
-            legacyStageTabs={options.legacyGroupStage}
+            legacyStageTabs={!qualifyingOnly && options.legacyGroupStage}
+            qualifyingOnly={qualifyingOnly}
+            currentQualificationHref={
+              competition.id === 953 ? buildCompetitionHrefById(1015, locale) : null
+            }
           />
         </div>
       </div>
