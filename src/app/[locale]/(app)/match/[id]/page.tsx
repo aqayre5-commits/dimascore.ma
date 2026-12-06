@@ -39,7 +39,10 @@ import {
   buildBreadcrumbList,
 } from '@/lib/seo/jsonld';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
-import { BOTOLA_COMPETITION_HUB } from '@/lib/seo/botola-calendar-urls';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { getCompetitionRouteRounds } from '@/lib/seo/competition-round-metadata';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
 import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from '@/lib/seo/botola-season-opener';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
@@ -297,15 +300,37 @@ export default async function MatchDetailPage({ params }: PageProps) {
         ? localizeRound(match.groupLabel ?? match.round, typedLocale)
         : null;
 
-  const roundHref =
-    match.competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID &&
-    match.seasonYear === BOTOLA_URL_SEASON &&
-    mw != null &&
-    mw > 0
-      ? botolaRoundPath(typedLocale, mw)
-      : undefined;
+  let roundHref: string | undefined;
+  let roundParentHref = competitionHref;
+  if (competitionEntry && mw != null && mw > 0) {
+    if (
+      match.competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID &&
+      match.seasonYear === BOTOLA_URL_SEASON
+    ) {
+      roundHref = botolaRoundPath(typedLocale, mw);
+    } else if (match.competition.id === LEAGUE_IDS.BOTOLA_2) {
+      const [season, snapshot] = await Promise.all([
+        resolveCompetitionSeason(match.competition.id, match.seasonYear),
+        getCompetitionRouteRounds(match.competition.id, match.seasonYear),
+      ]);
+      if (
+        !season.requestedOutOfWindow &&
+        season.seasonYear === match.seasonYear &&
+        snapshot.type === 'League' &&
+        snapshot.rounds.some(({ roundNumber }) => roundNumber === mw)
+      ) {
+        roundParentHref = competitionEditionPath(
+          competitionEntry,
+          typedLocale,
+          match.seasonYear,
+          season.currentSeasonYear,
+        );
+        roundHref = `${roundParentHref}/round/${mw}`;
+      }
+    }
+  }
   const breadcrumbs: BreadcrumbSegment[] = [];
-  if (roundHref && roundLabel) {
+  if (roundParentHref && roundHref && roundLabel) {
     const tBreadcrumb = await getTranslations({ locale: typedLocale, namespace: 'breadcrumb' });
     breadcrumbs.push({
       label: tBreadcrumb('football'),
@@ -315,7 +340,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
     if (country)
       breadcrumbs.push({ label: country, href: countryDirectoryPath(typedLocale, 'MA') });
     breadcrumbs.push(
-      { label: compName, href: BOTOLA_COMPETITION_HUB[typedLocale] },
+      { label: compName, href: roundParentHref },
       { label: roundLabel, href: roundHref },
       { label: `${home} – ${away}` },
     );

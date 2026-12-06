@@ -45,6 +45,7 @@ import {
 } from '@/lib/competitions/match-card-labels';
 import { competitionHubDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { mcFont } from '@/components/match/centre/font';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
@@ -232,6 +233,11 @@ export async function renderLeaguePage(
 
   const isBotola = competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID;
   const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
+  const isBotola2 = competition.id === LEAGUE_IDS.BOTOLA_2;
+  const showRoundNavigation = isBotolaPilot || isBotola2;
+  const editionPath = isBotolaPilot
+    ? BOTOLA_COMPETITION_HUB[locale]
+    : competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName
@@ -241,9 +247,9 @@ export async function renderLeaguePage(
             : { label: countryName },
         ]
       : []),
-    ...(isBotolaPilot && requestedRound != null
+    ...(showRoundNavigation && requestedRound != null
       ? [
-          { label: competitionName, href: BOTOLA_COMPETITION_HUB[locale] },
+          { label: competitionName, href: editionPath },
           { label: tL('roundNumber', { n: requestedRound }) },
         ]
       : [{ label: competitionName }]),
@@ -269,15 +275,16 @@ export async function renderLeaguePage(
         ]),
       )
     : undefined;
-  const pageUrl = isBotola
-    ? competitionAlternates(
-        entry,
-        locale,
-        seasonYear,
-        currentSeasonYear,
-        requestedRound == null ? '' : `/round/${requestedRound}`,
-      ).canonical
-    : `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
+  const pageUrl =
+    isBotola || isBotola2
+      ? competitionAlternates(
+          entry,
+          locale,
+          seasonYear,
+          currentSeasonYear,
+          requestedRound == null ? '' : `/round/${requestedRound}`,
+        ).canonical
+      : `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -288,7 +295,7 @@ export async function renderLeaguePage(
   );
 
   const navigationRound = requestedRound ?? currentRound ?? 1;
-  const linkedRounds = isBotolaPilot
+  const linkedRounds = showRoundNavigation
     ? rounds.filter(({ roundNumber }) => Math.abs(roundNumber - navigationRound) <= 1)
     : [];
   const calendarLabel = isBotolaPilot
@@ -299,7 +306,7 @@ export async function renderLeaguePage(
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          {isBotolaPilot && (
+          {showRoundNavigation && (
             <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           )}
           <CompetitionPage
@@ -340,17 +347,26 @@ export async function renderLeaguePage(
               </Suspense>
             }
           />
-          {isBotolaPilot && (
+          {showRoundNavigation && (linkedRounds.length > 0 || isBotolaPilot) && (
             <details className="px-4 py-2 text-sm">
               <summary className="cursor-pointer">{tL('fixturesHeading')}</summary>
-              <nav aria-label={calendarLabel} className="grid justify-items-start gap-2 pt-2">
-                <Link href={botolaSeasonOpenerPath(locale)} className="underline">
-                  {calendarLabel}
-                </Link>
+              <nav
+                aria-label={tL('fixturesHeading')}
+                className="grid justify-items-start gap-2 pt-2"
+              >
+                {isBotolaPilot && (
+                  <Link href={botolaSeasonOpenerPath(locale)} className="underline">
+                    {calendarLabel}
+                  </Link>
+                )}
                 {linkedRounds.map(({ roundNumber }) => (
                   <Link
                     key={roundNumber}
-                    href={botolaRoundPath(locale, roundNumber)}
+                    href={
+                      isBotolaPilot
+                        ? botolaRoundPath(locale, roundNumber)
+                        : `${editionPath}/round/${roundNumber}`
+                    }
                     aria-current={requestedRound === roundNumber ? 'page' : undefined}
                     className="underline"
                   >
