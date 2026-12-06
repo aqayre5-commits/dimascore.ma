@@ -16,6 +16,7 @@ import { isLive, isScoredResult, presentMatchStatus } from '@/lib/match-status';
 import { matchHref } from '@/lib/seo/match-slug';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { ScorePair } from '@/components/shared/ScorePair';
+import { FormPills } from '@/components/shared/FormPills';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { LocalTime } from '@/components/shared/LocalTime';
@@ -1030,6 +1031,7 @@ export function StandingsTable({
   split,
   caption,
   plain = false,
+  detailed = false,
   showProvisionalNote = true,
   rowLimit,
 }: {
@@ -1040,10 +1042,13 @@ export function StandingsTable({
   caption?: string;
   /** Omit qualification-zone marks, legend and explanatory caption on Home. */
   plain?: boolean;
+  detailed?: boolean;
   showProvisionalNote?: boolean;
   rowLimit?: number;
 }) {
   const t = useTranslations('leaguePage');
+  const showForm = detailed && split === 'overall';
+  const formLabels = { W: t('formWin'), D: t('formDraw'), L: t('formLoss') };
   const groups = uniqueGroups(standings);
   const [group, setGroup] = useState(groups[0] ?? '');
   const source = useMemo(() => {
@@ -1084,7 +1089,11 @@ export function StandingsTable({
           </PeriodSelect>
         </div>
       )}
-      <table className="stand-table" aria-label={caption || undefined}>
+      <table
+        className="stand-table"
+        data-detailed={detailed || undefined}
+        aria-label={caption || undefined}
+      >
         {!plain && showProvisionalNote && rows.some((row) => row.provisional) && (
           <caption>{t('provisionalStandings')}</caption>
         )}
@@ -1092,7 +1101,16 @@ export function StandingsTable({
           <col className="stand-pos" />
           <col className="stand-team" />
           <col className="stand-num" />
+          {detailed && (
+            <>
+              <col className="stand-num" />
+              <col className="stand-num" />
+              <col className="stand-num" />
+            </>
+          )}
           <col className="stand-num" />
+          {detailed && <col className="stand-goals" />}
+          {showForm && <col className="stand-form" />}
           <col className="stand-num" />
         </colgroup>
         <thead>
@@ -1104,9 +1122,32 @@ export function StandingsTable({
             <th scope="col" className="stand-num">
               <abbr title={t('colPlayedFull')}>{t('colPlayed')}</abbr>
             </th>
+            {detailed && (
+              <>
+                <th scope="col" className="stand-num">
+                  <abbr title={t('colWonFull')}>{t('colWon')}</abbr>
+                </th>
+                <th scope="col" className="stand-num">
+                  <abbr title={t('colDrawnFull')}>{t('colDrawn')}</abbr>
+                </th>
+                <th scope="col" className="stand-num">
+                  <abbr title={t('colLostFull')}>{t('colLost')}</abbr>
+                </th>
+              </>
+            )}
             <th scope="col" className="stand-num">
               <abbr title={t('colGoalDiffFull')}>{t('colGoalDiff')}</abbr>
             </th>
+            {detailed && (
+              <th scope="col" className="stand-num">
+                <abbr title={t('colGoalsFull')}>{t('colGoals')}</abbr>
+              </th>
+            )}
+            {showForm && (
+              <th scope="col" className="stand-num">
+                {t('colForm')}
+              </th>
+            )}
             <th scope="col" className="stand-num">
               <abbr title={t('colPointsFull')}>{t('colPoints')}</abbr>
             </th>
@@ -1160,7 +1201,24 @@ export function StandingsTable({
                   )}
                 </td>
                 <td className="stand-num">{row.played}</td>
+                {detailed && (
+                  <>
+                    <td className="stand-num">{row.won ?? 0}</td>
+                    <td className="stand-num">{row.drawn ?? 0}</td>
+                    <td className="stand-num">{row.lost ?? 0}</td>
+                  </>
+                )}
                 <td className="stand-num">{formatSigned(row.goalDiff ?? 0)}</td>
+                {detailed && (
+                  <td className="stand-num">
+                    {row.goalsFor ?? 0}:{row.goalsAgainst ?? 0}
+                  </td>
+                )}
+                {showForm && (
+                  <td className="stand-num">
+                    <FormPills form={row.form} formLabels={formLabels} />
+                  </td>
+                )}
                 <td className="stand-num">{row.points}</td>
               </tr>
             );

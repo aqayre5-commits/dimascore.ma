@@ -942,6 +942,22 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
   width: 44px;
 }
 
+.pl .pl-standings-scroll {
+  overflow-x: auto;
+}
+
+.pl .stand-table[data-detailed] {
+  min-width: 35rem;
+}
+
+.pl .stand-table col.stand-goals {
+  width: 3.5rem;
+}
+
+.pl .stand-table col.stand-form {
+  width: 5rem;
+}
+
 .pl .stand-table :is(td, th),
 .pl .pl-ranking :is(td, th) {
   border: 0;

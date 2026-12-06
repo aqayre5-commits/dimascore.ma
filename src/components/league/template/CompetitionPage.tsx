@@ -167,6 +167,7 @@ export function CompetitionPage({
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
   const isBotola = competitionId === LEAGUE_IDS.BOTOLA_PRO_1;
+  const detailedStandings = isBotola || competitionId === LEAGUE_IDS.BOTOLA_2;
   const tTracker = useTranslations('standingsTracker');
   const teamsLabel = useTranslations('chrome')('teams');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -468,14 +469,22 @@ export function CompetitionPage({
                   ))}
                 </div>
                 {standings.length > 0 ? (
-                  <StandingsTable
-                    standings={standings}
-                    fixtures={patched}
-                    locale={locale}
-                    split={split}
-                    caption={tableCaption}
-                    showProvisionalNote={showProvisionalNote}
-                  />
+                  <div
+                    className={detailedStandings ? 'pl-standings-scroll' : undefined}
+                    role={detailedStandings ? 'region' : undefined}
+                    aria-label={detailedStandings ? tableCaption : undefined}
+                    tabIndex={detailedStandings ? 0 : undefined}
+                  >
+                    <StandingsTable
+                      standings={standings}
+                      fixtures={patched}
+                      locale={locale}
+                      split={split}
+                      caption={tableCaption}
+                      detailed={detailedStandings}
+                      showProvisionalNote={showProvisionalNote}
+                    />
+                  </div>
                 ) : (
                   <p className="pl-empty">{t('comingSoon')}</p>
                 )}
