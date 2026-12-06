@@ -50,7 +50,11 @@ export function LionsAbroadSeasonTable({ rows, locale, labels }: Props) {
               <td className="px-3 py-2 text-text-secondary">
                 {row.clubSlug ? (
                   <Link
-                    href={teamHref(locale, { slug: row.clubSlug, isNational: false })}
+                    href={teamHref(locale, {
+                      slug: row.clubSlug,
+                      isNational: false,
+                      countryCode: row.clubCountryCode,
+                    })}
                     className="hover:underline"
                   >
                     {row.clubName}

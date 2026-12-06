@@ -116,7 +116,11 @@ export function LionsAbroadFixtures({ fixtures, observedAt, locale, labels }: Pr
                       </Link>
                       {p.clubSlug ? (
                         <Link
-                          href={teamHref(locale, { slug: p.clubSlug, isNational: false })}
+                          href={teamHref(locale, {
+                            slug: p.clubSlug,
+                            isNational: false,
+                            countryCode: p.clubCountryCode,
+                          })}
                           className="hover:underline"
                         >
                           {p.clubName}

@@ -12,14 +12,16 @@ import {
   TAB_SEGMENTS,
 } from '@/lib/team/hub-paths';
 import { parseEntityPath } from '@/lib/seo/entity-http';
+import { clubCountrySlug } from '@/lib/team/club-countries';
+import clubCountryCodes from '@/lib/team/club-country-codes.json';
 import nationalSquadRoutes from '@/lib/team/national-squad-routes.json';
 
 describe('team hub paths', () => {
   it('builds shared Latin club and national-team paths', () => {
-    expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/teams/arsenal-42/squad');
+    expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/teams/england/arsenal-42/squad');
     expect(hubPath('fr', 'national', 'france-2', 'stats')).toBe('/fr/team/france/men/player-stats');
-    expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/teams/arsenal-42');
-    expect(hubPath('ar', 'club', 'arsenal-42', 'squad')).toBe('/ar/teams/arsenal-42/squad');
+    expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/teams/england/arsenal-42');
+    expect(hubPath('ar', 'club', 'arsenal-42', 'squad')).toBe('/ar/teams/england/arsenal-42/squad');
   });
 
   it.each([
@@ -120,14 +122,69 @@ describe('team hub paths', () => {
   });
 
   it('keeps the requested Wydad URL tied to the correct club ID', () => {
-    expect(hubPath('ar', 'club', 'wydad-ac-968')).toBe('/ar/teams/wydad-ac');
-    expect(hubPath('fr', 'club', 'another-wydad-795')).toBe('/fr/teams/another-wydad-795');
+    expect(hubPath('ar', 'club', 'wydad-ac-968')).toBe('/ar/teams/morocco/wydad-ac');
+    expect(hubPath('fr', 'club', 'wydad-ac')).toBe('/fr/teams/morocco/wydad-ac');
+    expect(hubPath('fr', 'club', 'another-wydad-1900000795')).toBe(
+      '/fr/teams/another-wydad-1900000795',
+    );
     expect(requestedTeamSlug('wydad-ac')).toBe('968');
     expect(teamHubRenderPath('ar', 'club', 'wydad-ac-968', 'squad')).toBe(
       '/ar/club/wydad-ac-968/squad',
     );
   });
 
+  it('distinguishes country-based club pages from old flat pages with tabs', () => {
+    expect(parseTeamRequest('/ar/teams/morocco/wydad-ac/squad')).toMatchObject({
+      kind: 'club',
+      slug: 'wydad-ac',
+      clubCountry: 'morocco',
+      tab: 'squad',
+      alias: false,
+    });
+    expect(parseTeamRequest('/fr/teams/wydad-ac/effectif')).toMatchObject({
+      kind: 'club',
+      slug: 'wydad-ac',
+      tab: 'squad',
+      alias: true,
+    });
+    expect(parseTeamRequest('/en/teams/arsenal-42/transfers')).toMatchObject({
+      kind: 'club',
+      slug: 'arsenal-42',
+      tab: 'transfers',
+    });
+    expect(parseTeamRequest('/en/teams/england/arsenal-42/nope')?.tab).toBeNull();
+  });
+
+  it('uses the recorded country for clubs added after the published inventory', () => {
+    const path = hubPath('ar', 'club', 'new-club-1900000000', 'squad', 'GB-WLS');
+    expect(path).toBe('/ar/teams/wales/new-club-1900000000/squad');
+    expect(parseHubPath(path)).toEqual({
+      locale: 'ar',
+      kind: 'club',
+      slug: 'new-club-1900000000',
+      clubCountry: 'wales',
+      tab: 'squad',
+    });
+    expect(hubPath('fr', 'club', 'arsenal-42', 'matches', 'MA')).toBe(
+      '/fr/teams/england/arsenal-42/matches',
+    );
+  });
+
+  it('has one valid country assignment per published club and leaves representative sides outside it', () => {
+    const knownIds = new Set(clubCountryCodes.unscopedTeamIds);
+    const nationalIds = new Set(Object.values(nationalSquadRoutes).flatMap(Object.values));
+    for (const [code, clubs] of Object.entries(clubCountryCodes.countries)) {
+      expect(clubCountrySlug(code)).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
+      for (const id of clubs) {
+        expect(knownIds.has(id)).toBe(false);
+        expect(nationalIds.has(id)).toBe(false);
+        knownIds.add(id);
+      }
+    }
+    expect(hubPath('en', 'club', 'basque-country-23263', 'overview', 'ES')).toBe(
+      '/en/teams/basque-country-23263',
+    );
+  });
   it('parses every path it builds, in every locale', () => {
     for (const locale of ['en', 'fr', 'ar'] as const)
       for (const kind of ['club', 'national'] as const)

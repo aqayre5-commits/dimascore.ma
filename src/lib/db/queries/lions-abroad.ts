@@ -36,6 +36,7 @@ export interface LionsAbroadFixture {
     photoUrl: string | null;
     clubName: string;
     clubSlug: string | null;
+    clubCountryCode?: string | null;
     minutes: number | null;
     goals: number | null;
     assists: number | null;
@@ -55,6 +56,7 @@ export interface LionsAbroadSeasonLeader {
   playerSlug: string;
   clubName: string;
   clubSlug: string | null;
+  clubCountryCode?: string | null;
   appearances: number;
   minutes: number | null;
   goals: number | null;
@@ -83,7 +85,8 @@ async function loadLionsAbroadFixtures(
         p.photo_status,
         p.current_team_id AS club_id,
         COALESCE(club.name->>${locale}, club.name->>'en', 'Unknown') AS club_name,
-        club.slug AS club_slug
+        club.slug AS club_slug,
+        club.country_code AS club_country_code
       FROM players p
       JOIN teams club ON club.id = p.current_team_id
       WHERE ${FOREIGN_MOROCCAN_CLUB_PLAYER}
@@ -112,6 +115,7 @@ async function loadLionsAbroadFixtures(
       l.photo_status,
       l.club_name,
       l.club_slug,
+      l.club_country_code,
       ps.minutes_played,
       ps.stats->'goals'->>'total' AS goals,
       ps.stats->'goals'->>'assists' AS assists,
@@ -170,6 +174,7 @@ async function loadLionsAbroadFixtures(
       ),
       clubName: String(row.club_name),
       clubSlug: row.club_slug as string | null,
+      clubCountryCode: row.club_country_code as string | null,
       minutes: numberOrNull(row.minutes_played),
       goals: numberOrNull(row.goals),
       assists: numberOrNull(row.assists),
@@ -226,7 +231,8 @@ export async function getLionsAbroadSeasonLeaders(
       COALESCE(p.name->>${locale}, p.name->>'en', p.name->>'fr') AS player_name,
       p.slug AS player_slug,
       COALESCE(club.name->>${locale}, club.name->>'en', club.name->>'fr') AS club_name,
-      club.slug AS club_slug
+      club.slug AS club_slug,
+      club.country_code AS club_country_code
     FROM totals
     JOIN players p ON p.id = totals.player_id
     JOIN teams club ON club.id = p.current_team_id
@@ -241,6 +247,7 @@ export async function getLionsAbroadSeasonLeaders(
     playerSlug: String(row.player_slug),
     clubName: String(row.club_name),
     clubSlug: row.club_slug as string | null,
+    clubCountryCode: row.club_country_code as string | null,
     appearances: Number(row.appearances),
     minutes: numberOrNull(row.minutes),
     goals: numberOrNull(row.goals),

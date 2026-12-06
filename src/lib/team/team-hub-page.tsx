@@ -19,6 +19,7 @@ import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { BASE_URL } from '@/lib/constants/site';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { loadTeamHub, type TeamHubData } from '@/lib/team/load-team-hub';
+import { clubCountryCode } from '@/lib/team/club-countries';
 import { hubPath, teamHubKind, type HubKind, type HubTab } from '@/lib/team/hub-paths';
 import { TeamHub } from '@/components/team-hub/TeamHub';
 import { mcFont } from '@/components/match/centre/font';
@@ -48,7 +49,8 @@ export function tabPathsOf(
 ): Partial<Record<HubTab, string>> {
   const out: Partial<Record<HubTab, string>> = {};
   for (const tab of ['overview', 'matches', 'squad', 'stats', 'transfers'] as const)
-    if (tabHasContent(data, tab)) out[tab] = hubPath(locale, kind, data.team.slug, tab);
+    if (tabHasContent(data, tab))
+      out[tab] = hubPath(locale, kind, data.team.slug, tab, data.team.countryCode);
   return out;
 }
 
@@ -78,7 +80,8 @@ export async function teamHubMetadata(
   const { description } = meta;
   const tTab = await getTranslations({ locale, namespace: 'teamHub' });
   const title = tab === 'overview' ? meta.title : `${tTab(tab)} · ${meta.title}`;
-  const urlFor = (loc: Locale) => `${baseUrl}${hubPath(loc, kind, team.slug, tab)}`;
+  const urlFor = (loc: Locale) =>
+    `${baseUrl}${hubPath(loc, kind, team.slug, tab, team.countryCode)}`;
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
   const pageUrl = urlFor(typedLocale);
@@ -130,11 +133,13 @@ export async function TeamHubPage({
   // The request gate handles aliases before streaming. Keep the canonical check as a fallback.
   const kind: HubKind = team.isNational ? 'national' : 'club';
   const tabNow = route.tab;
+  const canonicalPath = hubPath(typedLocale, kind, team.slug, tabNow, team.countryCode);
   if (!tabHasContent(data, tabNow)) notFound();
-  if (team.slug !== teamSlug || route.kind !== kind)
-    permanentRedirect(hubPath(typedLocale, kind, team.slug, tabNow));
+  if (team.slug !== teamSlug || route.kind !== kind) permanentRedirect(canonicalPath);
   const tabPaths = tabPathsOf(typedLocale, kind, data);
-  const countryCode = team.isNational ? nationalFlagCountry(team.id, true, team.countryCode) : null;
+  const countryCode = team.isNational
+    ? nationalFlagCountry(team.id, true, team.countryCode)
+    : clubCountryCode(team.id, team.countryCode);
   const country = countryCode ? await getDirectoryCountry(countryCode, typedLocale) : null;
   const countryLink = country
     ? { label: country.name, href: countryDirectoryPath(typedLocale, country.code) }
@@ -147,7 +152,7 @@ export async function TeamHubPage({
   else if (crumbComp)
     breadcrumbs.push({ label: crumbComp.name, href: crumbComp.href ?? undefined });
   breadcrumbs.push({ label: team.name });
-  const pageUrl = `${baseUrl}${hubPath(typedLocale, kind, team.slug, tabNow)}`;
+  const pageUrl = `${baseUrl}${canonicalPath}`;
 
   return (
     <>
@@ -162,7 +167,7 @@ export async function TeamHubPage({
             primaryImage: team.logoUrl,
           }),
           buildSportsTeam({
-            url: `${baseUrl}${hubPath(typedLocale, kind, team.slug)}`,
+            url: `${baseUrl}${hubPath(typedLocale, kind, team.slug, 'overview', team.countryCode)}`,
             name: team.name,
             logo: team.logoUrl,
             competitionName: crumbComp?.name ?? null,

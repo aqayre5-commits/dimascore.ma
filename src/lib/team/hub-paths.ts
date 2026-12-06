@@ -1,5 +1,5 @@
 /**
- * Team-page paths: /{locale}/{teams|national-team}/{slug}[/{tab}], plus country-scoped squads.
+ * Team-page paths: /{locale}/teams/{country}/{club} and /{locale}/team/{country}/{squad}.
  * Pure helpers (no DB) shared by the pages, the middleware existence check and the client.
  * The Overview tab has no tab segment; `#hash` links of the earlier page map onto these paths.
  */
@@ -7,6 +7,7 @@ import { locales, type Locale } from '@/lib/i18n/config';
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { slugify } from '@/lib/ingestion/slug';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
+import { clubCountryCode, clubCountrySlug } from './club-countries';
 import nationalSquadRoutes from './national-squad-routes.json';
 
 export type HubTab = 'overview' | 'matches' | 'squad' | 'stats' | 'transfers';
@@ -91,10 +92,21 @@ export function hubPath(
   kind: HubKind,
   slug: string,
   tab: HubTab = 'overview',
+  countryCode?: string | null,
 ): string {
   const squad = countrySquadOf(slug);
   if (squad) return teamPath(locale, squad.segment, squad.squad, tab);
+  if (kind === 'club') {
+    const country = clubCountrySlug(
+      clubCountryCode(parseTrailingId(requestedTeamSlug(slug)), countryCode),
+    );
+    if (country) return scopedClubPath(locale, country, slug, tab);
+  }
   return teamPath(locale, HUB_SEGMENTS[kind], publicTeamSlug(kind, slug), tab);
+}
+
+function scopedClubPath(locale: Locale, country: string, slug: string, tab: HubTab): string {
+  return teamPath(locale, `${HUB_SEGMENTS.club}/${country}`, publicTeamSlug('club', slug), tab);
 }
 
 export function publicTeamSlug(kind: HubKind, storedSlug: string): string {
@@ -116,8 +128,17 @@ export function requestedTeamSlug(slug: string): string {
   return slug === WYDAD_SLUG ? String(TEAM_IDS.WYDAD) : slug;
 }
 
-export function teamHref(locale: Locale, team: { slug: string; isNational?: boolean | null }) {
-  return hubPath(locale, team.isNational ? 'national' : 'club', team.slug);
+export function teamHref(
+  locale: Locale,
+  team: { slug: string; isNational?: boolean | null; countryCode?: string | null },
+) {
+  return hubPath(
+    locale,
+    team.isNational ? 'national' : 'club',
+    team.slug,
+    'overview',
+    team.countryCode,
+  );
 }
 
 export function kindOfSegment(segment: string): HubKind | null {
@@ -141,8 +162,17 @@ export interface TeamRequest {
   slug: string;
   tab: HubTab | null;
   alias: boolean;
+  clubCountry?: string;
   /** Parsed document path, absent for server-side section availability checks. */
   pathname?: string;
+}
+
+function localizedTabOfSegment(segment: string | undefined): HubTab | null {
+  return (
+    tabOfSegment('en', segment) ??
+    locales.map((locale) => tabOfSegment(locale, segment)).find(Boolean) ??
+    null
+  );
 }
 
 /** Recognize a team route family even when its subpath is invalid, before streaming begins. */
@@ -159,9 +189,20 @@ export function parseTeamRequest(pathname: string): TeamRequest | null {
   const kind = countrySquads ? 'national' : (kindOfSegment(segment) ?? 'legacy');
   const invalid: TeamRequest = { locale, kind, slug: '', tab: null, alias: false };
   const parts = match[3].replace(/^\//, '').replace(/\/$/, '').split('/');
-  if (parts.length > 2) return invalid;
+  if (parts.length > 3) return invalid;
   try {
-    const [pathSlug, section] = parts.map(decodeURIComponent);
+    const [first, second, third] = parts.map(decodeURIComponent);
+    // The flat club family may still have a tab after its slug. Existing club slugs with IDs
+    // and the id-less Wydad path are both kept as aliases.
+    const clubCountry =
+      segment === HUB_SEGMENTS.club &&
+      second &&
+      /^[a-z]+(?:-[a-z]+)*$/.test(first) &&
+      (third != null || localizedTabOfSegment(second) === null)
+        ? first
+        : undefined;
+    if (parts.length > 2 && !clubCountry) return invalid;
+    const [pathSlug, section] = clubCountry ? [second, third] : [first, second];
     const squadId =
       countrySquads && Object.hasOwn(countrySquads, pathSlug) ? countrySquads[pathSlug] : undefined;
     if (countrySquads && squadId == null) return invalid;
@@ -170,17 +211,17 @@ export function parseTeamRequest(pathname: string): TeamRequest | null {
     const countrySquadAlias = !countrySquads && Boolean(countrySquadOf(slug));
     if (kind === 'legacy' && section != null && !countrySquadAlias) return invalid;
     const tab = tabOfSegment('en', section);
-    const translatedTab = tab ?? locales.map((loc) => tabOfSegment(loc, section)).find(Boolean);
     return {
       locale,
       kind,
       slug,
-      tab: translatedTab ?? null,
+      tab: tab ?? localizedTabOfSegment(section),
       alias:
         countrySquadAlias ||
         kind === 'legacy' ||
         (!countrySquads && segment !== HUB_SEGMENTS[kind]) ||
         tab === null,
+      ...(clubCountry && { clubCountry }),
       pathname,
     };
   } catch {
@@ -189,10 +230,17 @@ export function parseTeamRequest(pathname: string): TeamRequest | null {
 }
 
 /** Team link interpretation for locale switching, including localized legacy tabs. */
-export function parseHubPath(
-  pathname: string,
-): { locale: Locale; kind: HubKind; slug: string; tab: HubTab | null } | null {
+type ParsedHub = Omit<TeamRequest, 'alias' | 'pathname' | 'kind'> & { kind: HubKind };
+
+export function parseHubPath(pathname: string): ParsedHub | null {
   const ref = parseTeamRequest(pathname);
   if (!ref?.slug || ref.kind === 'legacy') return null;
-  return { locale: ref.locale, kind: ref.kind, slug: ref.slug, tab: ref.tab };
+  const { locale, kind, slug, tab, clubCountry } = ref;
+  return { locale, kind, slug, tab, ...(clubCountry && { clubCountry }) };
+}
+
+export function parsedHubPath(locale: Locale, hub: ParsedHub, tab: HubTab): string {
+  return hub.clubCountry
+    ? scopedClubPath(locale, hub.clubCountry, hub.slug, tab)
+    : hubPath(locale, hub.kind, hub.slug, tab);
 }

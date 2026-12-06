@@ -82,6 +82,7 @@ function CareerTable({
                       href={teamHref(locale, {
                         slug: record.teamSlug,
                         isNational: record.teamIsNational,
+                        countryCode: record.teamCountryCode,
                       })}
                     >
                       <bdi>{team || '—'}</bdi>

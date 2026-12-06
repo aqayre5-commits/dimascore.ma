@@ -437,8 +437,13 @@ async function staticEntries(): Promise<Entry[]> {
 
 async function teamEntries(page: number): Promise<Entry[]> {
   const [list, lastmod] = await Promise.all([
-    rows<{ id: number | string; slug: string; is_national: boolean | null }>(sql`
-      SELECT teams.id AS id, teams.slug AS slug, teams.is_national
+    rows<{
+      id: number | string;
+      slug: string;
+      is_national: boolean | null;
+      country_code: string | null;
+    }>(sql`
+      SELECT teams.id AS id, teams.slug AS slug, teams.is_national, teams.country_code
       FROM teams
       WHERE ${teamIndexableSitemapCondition}
       ORDER BY teams.id
@@ -446,11 +451,14 @@ async function teamEntries(page: number): Promise<Entry[]> {
     getTeamLastmodMap(),
   ]);
   const out = list.flatMap((t) =>
-    entry((l) => teamHref(l, { slug: t.slug, isNational: t.is_national }), {
-      priority: Number(t.id) === FEATURED_TEAM_ID ? 0.95 : 0.7,
-      changeFrequency: 'weekly',
-      lastModified: lastmod.get(Number(t.id)),
-    }),
+    entry(
+      (l) => teamHref(l, { slug: t.slug, isNational: t.is_national, countryCode: t.country_code }),
+      {
+        priority: Number(t.id) === FEATURED_TEAM_ID ? 0.95 : 0.7,
+        changeFrequency: 'weekly',
+        lastModified: lastmod.get(Number(t.id)),
+      },
+    ),
   );
   const locale = MOROCCO_MATCHES_INDEX_LOCALE;
   const matches = list.find((team) =>

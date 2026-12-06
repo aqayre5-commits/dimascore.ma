@@ -10,6 +10,7 @@ import {
 } from '@/lib/db/queries/team-page';
 import { getTeamSquad, getTeamTournamentSquad } from '@/lib/db/queries/team';
 import { createExistenceCache, entityLookupKey, type Existence } from '@/lib/seo/entity-http';
+import { clubCountryCode, clubCountrySlug } from './club-countries';
 import {
   hubPath,
   requestedTeamSlug,
@@ -20,7 +21,12 @@ import {
 } from './hub-paths';
 import { buildTallies, hubName, teamFixtureScope } from './page-model';
 
-type RoutedTeam = { id: number; slug: string; isNational: boolean | null };
+type RoutedTeam = {
+  id: number;
+  slug: string;
+  isNational: boolean | null;
+  countryCode: string | null;
+};
 
 const teamsByUrl = new Map<string, { team: RoutedTeam | null; expires: number }>();
 const sectionExists = createExistenceCache();
@@ -32,7 +38,12 @@ async function findTeam(key: ReturnType<typeof entityLookupKey>, slug: string) {
   if (hit && hit.expires > Date.now()) return hit.team;
   try {
     const [row] = await db
-      .select({ id: teams.id, slug: teams.slug, isNational: teams.isNational })
+      .select({
+        id: teams.id,
+        slug: teams.slug,
+        isNational: teams.isNational,
+        countryCode: teams.countryCode,
+      })
       .from(teams)
       .where(key.by === 'id' ? eq(teams.id, key.id) : eq(teams.slug, slug))
       .limit(1);
@@ -102,14 +113,18 @@ export async function resolveTeamRequest(
       lookupSlug,
     );
     if (!team) return { status: 'missing' };
+    const kind = teamHubKind(team);
+    const countryCode = kind === 'club' ? clubCountryCode(team.id, team.countryCode) : null;
+    if (ref.clubCountry && ref.clubCountry !== clubCountrySlug(countryCode)) {
+      return { status: 'missing' };
+    }
     if (tab !== 'overview') {
       const status = await sectionExists(`team:${team.id}:${tab}`, async () =>
         (await hasSection(team, tab)) ? 'found' : 'missing',
       );
       if (status !== 'found') return { status };
     }
-    const kind = teamHubKind(team);
-    const canonical = hubPath(ref.locale, kind, team.slug, tab);
+    const canonical = hubPath(ref.locale, kind, team.slug, tab, countryCode);
     if (ref.alias || ref.kind !== kind || (ref.pathname != null && ref.pathname !== canonical))
       return { status: 'found', destination: canonical };
     const renderer = teamHubRenderPath(ref.locale, kind, team.slug, tab);

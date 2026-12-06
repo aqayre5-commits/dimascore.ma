@@ -198,6 +198,7 @@ const COUNTRY_NAMES: Record<string, { en: string; fr: string; ar: string }> = {
   SN: { en: 'Senegal', fr: 'Sénégal', ar: 'السنغال' },
   SO: { en: 'Somalia', fr: 'Somalie', ar: 'الصومال' },
   SR: { en: 'Suriname', fr: 'Suriname', ar: 'سورينام' },
+  SS: { en: 'South Sudan', fr: 'Soudan du Sud', ar: 'جنوب السودان' },
   SV: { en: 'El Salvador', fr: 'Salvador', ar: 'السلفادور' },
   SY: { en: 'Syria', fr: 'Syrie', ar: 'سوريا' },
   SZ: { en: 'Eswatini', fr: 'Eswatini', ar: 'إسواتيني' },

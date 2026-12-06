@@ -4,9 +4,15 @@ import { matchTabByHash } from '@/lib/ui/tab-hash';
 
 describe('localeSwitchPath', () => {
   it('maps club and national sections to the correct French route', () => {
-    expect(localeSwitchPath(new URL('https://example.test/en/club/wydad-ac-795/squad'), 'fr')).toBe(
-      '/fr/teams/wydad-ac-795/squad',
+    expect(localeSwitchPath(new URL('https://example.test/en/club/wydad-ac-968/squad'), 'fr')).toBe(
+      '/fr/teams/morocco/wydad-ac/squad',
     );
+    expect(
+      localeSwitchPath(
+        new URL('https://example.test/en/teams/wales/new-club-1900000000/squad'),
+        'ar',
+      ),
+    ).toBe('/ar/teams/wales/new-club-1900000000/squad');
     expect(
       localeSwitchPath(new URL('https://example.test/en/national-team/morocco-31/matches'), 'fr'),
     ).toBe('/fr/team/morocco/men/matches');

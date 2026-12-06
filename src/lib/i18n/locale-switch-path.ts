@@ -11,7 +11,7 @@ import { rewriteBotolaMatchsPath } from '@/lib/seo/botola-matchs';
 import { rewriteCountryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { canonicalCompetitionPath, rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
-import { hubPath, parseHubPath, parseTeamRequest } from '@/lib/team/hub-paths';
+import { parsedHubPath, parseHubPath } from '@/lib/team/hub-paths';
 
 export const PLAYER_TAB_HASHES = {
   fr: { season: 'saison', career: 'carriere', trophies: 'palmares' },
@@ -52,9 +52,8 @@ export function localeSwitchPath(
   { pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>,
   locale: Locale,
 ): string {
-  const hub = parseHubPath(pathname) ?? parseTeamRequest(pathname);
-  const localizedHub =
-    hub?.tab && hub.kind !== 'legacy' && hubPath(locale, hub.kind, hub.slug, hub.tab);
+  const hub = parseHubPath(pathname);
+  const localizedHub = hub?.tab && parsedHubPath(locale, hub, hub.tab);
   const botolaRound = parseBotolaRoundPath(pathname);
   const localizedPath =
     localizedRendererPath(pathname, locale) ||
