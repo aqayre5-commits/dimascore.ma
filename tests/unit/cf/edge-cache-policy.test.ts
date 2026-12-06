@@ -30,15 +30,16 @@ describe('edgeHtmlKind', () => {
 
 it('caches only canonical Botola hub HTML without a query', () => {
   for (const path of [
-    '/en/leagues/botola-pro',
-    '/fr/leagues/botola-pro',
-    '/ar/leagues/botola-pro',
+    '/en/leagues/morocco/botola-pro',
+    '/fr/leagues/morocco/botola-pro',
+    '/ar/leagues/morocco/botola-pro',
   ]) {
     expect(edgeHtmlKind(path)).toBe('botola-hub');
     expect(edgeHtmlKind(path, '?season=2025')).toBeNull();
     expect(edgeHtmlKind(path, '?_rsc=abc')).toBeNull();
     expect(edgeHtmlKind(path + '/round/10')).toBeNull();
   }
+  expect(edgeHtmlKind('/ar/leagues/botola-pro')).toBeNull();
   expect(edgeHtmlKind('/ar/competition/morocco/botola-pro')).toBeNull();
   expect(edgeHtmlKind('/ar/competition/maroc/botola-pro')).toBeNull();
   expect(edgeHtmlKind('/ar/match/moghreb-tetouan-v-uts-rabat-1651751')).toBe('match');

@@ -24,23 +24,28 @@ describe('sitemap locales', () => {
         fr: `${BASE_URL}/fr${slug}`,
         en: `${BASE_URL}/en${slug}`,
         ar: `${BASE_URL}/ar${slug}`,
-        'x-default': `${BASE_URL}/en${slug}`,
+        'x-default': `${BASE_URL}/ar${slug}`,
       });
     }
   });
 
   it('keeps each locale on its own path and does not invent lastmod', () => {
     const rows = entry(
-      (locale) => (locale === 'en' ? '/en/leagues/botola-pro' : `/${locale}/leagues/botola-pro`),
+      (locale) =>
+        locale === 'en'
+          ? '/en/leagues/morocco/botola-pro'
+          : `/${locale}/leagues/morocco/botola-pro`,
       { priority: 0.9, changeFrequency: 'daily' },
     );
     expect(rows.map((row) => row.url)).toEqual([
-      `${BASE_URL}/fr/leagues/botola-pro`,
-      `${BASE_URL}/en/leagues/botola-pro`,
-      `${BASE_URL}/ar/leagues/botola-pro`,
+      `${BASE_URL}/fr/leagues/morocco/botola-pro`,
+      `${BASE_URL}/en/leagues/morocco/botola-pro`,
+      `${BASE_URL}/ar/leagues/morocco/botola-pro`,
     ]);
     expect(rows.every((row) => row.lastModified == null)).toBe(true);
-    expect(rows[2].alternates?.languages?.['x-default']).toBe(`${BASE_URL}/en/leagues/botola-pro`);
+    expect(rows[2].alternates?.languages?.['x-default']).toBe(
+      `${BASE_URL}/ar/leagues/morocco/botola-pro`,
+    );
   });
 
   it('stays under Google’s 50,000 loc cap once each page is listed per language', () => {

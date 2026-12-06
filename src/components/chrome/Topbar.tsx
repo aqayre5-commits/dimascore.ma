@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { ChevronDown, Star } from 'lucide-react';
 import { IntentLink } from '@/components/shared/IntentLink';
-import { isCountryDirectoryPath } from '@/lib/seo/country-directory-url';
+import type { Locale } from '@/lib/i18n/config';
+import { isCountryDirectoryPath, lionsAbroadPath } from '@/lib/seo/country-directory-url';
 import { BrandLink } from './BrandLink';
 import { DesktopLangSwitcher } from './DesktopLangSwitcher';
 import { SettingsSheet } from './SettingsSheet';
@@ -21,7 +22,7 @@ export function Topbar() {
   const intent = isCountryDirectoryPath(pathname);
   const DestinationLink = intent ? IntentLink : Link;
   const home = pathname === `/${locale}` || pathname === `/${locale}/`;
-  const lionsHref = `/${locale}/lions-abroad`;
+  const lionsHref = lionsAbroadPath(locale as Locale);
   const tournamentsHref = `/${locale}/tournaments`;
   const currentSection = navigationSection(pathname);
 

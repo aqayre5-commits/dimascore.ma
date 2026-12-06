@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
 const botola = {
   id: 200,
   label: 'Botola Pro',
-  href: '/en/leagues/botola-pro',
+  href: '/en/leagues/morocco/botola-pro',
   logo: null,
   searchTerms: [],
 };

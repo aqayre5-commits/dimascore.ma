@@ -1,6 +1,7 @@
 import { botolaSectionPath, parseBotolaSectionPath } from './botola-section-urls';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { MOROCCO_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { getLeagueAbout } from '@/lib/constants/league-about-content';
 import { BOTOLA_COMPETITION_TAB_HASH } from '@/lib/seo/botola-season-opener';
@@ -25,14 +26,12 @@ export const BOTOLA_2_CLASSEMENT_SLUGS = {
 
 const SLUG_SET = new Set<string>(Object.values(BOTOLA_2_CLASSEMENT_SLUGS));
 
-/**
- * Competition SoT paths from the brief (AR Latin slugs, same pattern as IMP-008).
- * `buildCompetitionHref` would emit the mega-menu AR Unicode slug — landings keep Latin.
- */
+const botola2Path = MOROCCO_COMPETITION_PATHS[BOTOLA_2_COMPETITION_ID];
+
 export const BOTOLA_2_COMPETITION_HUB: Record<Locale, string> = {
-  fr: '/fr/leagues/botola-2',
-  en: '/en/leagues/botola-2',
-  ar: '/ar/leagues/botola-2',
+  fr: `/fr${botola2Path}`,
+  en: `/en${botola2Path}`,
+  ar: `/ar${botola2Path}`,
 };
 
 export function botola2ClassementSlug(locale: Locale): string {

@@ -1,22 +1,27 @@
 import type { Locale } from '@/lib/i18n/config';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { MOROCCO_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
+
+const botolaProPath = MOROCCO_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
+const botola2Path = MOROCCO_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_2];
 
 type BotolaSection = 'fixtures' | 'standings' | 'second-division-standings';
 
 const sections = {
   fixtures: {
-    path: '/leagues/botola-pro/fixtures',
+    path: `${botolaProPath}/fixtures`,
     en: 'botola-pro-matches',
     fr: 'matchs-botola-pro',
     aliases: ['botola-pro-matches', 'matchs-botola-pro', 'matchs-de-botola', 'botola-pro-fixtures'],
   },
   standings: {
-    path: '/leagues/botola-pro/standings',
+    path: `${botolaProPath}/standings`,
     en: 'botola-pro-standings',
     fr: 'classement-botola-pro',
     aliases: ['botola-pro-standings', 'classement-botola-pro'],
   },
   'second-division-standings': {
-    path: '/leagues/botola-2/standings',
+    path: `${botola2Path}/standings`,
     en: 'botola-2-standings',
     fr: 'classement-botola-2',
     aliases: ['botola-2-standings', 'classement-botola-2'],
@@ -32,7 +37,11 @@ export function parseBotolaSectionPath(pathname: string): BotolaSection | null {
     BotolaSection,
     (typeof sections)[BotolaSection],
   ][]) {
-    if (pathname === section.path || section.aliases.some((alias) => pathname === `/${alias}`)) {
+    if (
+      pathname === section.path ||
+      pathname === section.path.replace('/morocco/', '/') ||
+      section.aliases.some((alias) => pathname === `/${alias}`)
+    ) {
       return key;
     }
   }

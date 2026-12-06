@@ -29,9 +29,9 @@ const INVENTED_RULES_RE = /barrage|se qualifient pour|automatic promotion|يصع
 
 describe('botola 2 classement routes', () => {
   it('uses the canonical FR/EN/AR slugs', () => {
-    expect(botola2ClassementPath('fr')).toBe('/fr/leagues/botola-2/standings');
-    expect(botola2ClassementPath('en')).toBe('/en/leagues/botola-2/standings');
-    expect(botola2ClassementPath('ar')).toBe('/ar/leagues/botola-2/standings');
+    expect(botola2ClassementPath('fr')).toBe('/fr/leagues/morocco/botola-2/standings');
+    expect(botola2ClassementPath('en')).toBe('/en/leagues/morocco/botola-2/standings');
+    expect(botola2ClassementPath('ar')).toBe('/ar/leagues/morocco/botola-2/standings');
   });
 
   it('keeps the AR path on a Latin slug', () => {
@@ -48,23 +48,23 @@ describe('botola 2 classement routes', () => {
     expect(BOTOLA_2_COMPETITION_ID).toBe(201);
   });
 
-  it('maps hreflang with x-default to EN', () => {
+  it('maps hreflang with x-default to Arabic', () => {
     const languages = botola2ClassementHreflang('https://dimascore.ma');
-    expect(languages.fr).toBe('https://dimascore.ma/fr/leagues/botola-2/standings');
-    expect(languages.en).toBe('https://dimascore.ma/en/leagues/botola-2/standings');
-    expect(languages.ar).toBe('https://dimascore.ma/ar/leagues/botola-2/standings');
-    expect(languages['x-default']).toBe(languages.en);
+    expect(languages.fr).toBe('https://dimascore.ma/fr/leagues/morocco/botola-2/standings');
+    expect(languages.en).toBe('https://dimascore.ma/en/leagues/morocco/botola-2/standings');
+    expect(languages.ar).toBe('https://dimascore.ma/ar/leagues/morocco/botola-2/standings');
+    expect(languages['x-default']).toBe(languages.ar);
   });
 
   it('rewrites language-switcher paths to the locale canonical', () => {
     expect(rewriteBotola2ClassementPath('/fr/classement-botola-2', 'en')).toBe(
-      '/en/leagues/botola-2/standings',
+      '/en/leagues/morocco/botola-2/standings',
     );
     expect(rewriteBotola2ClassementPath('/en/botola-2-standings', 'ar')).toBe(
-      '/ar/leagues/botola-2/standings',
+      '/ar/leagues/morocco/botola-2/standings',
     );
     expect(rewriteBotola2ClassementPath('/ar/classement-botola-2', 'fr')).toBe(
-      '/fr/leagues/botola-2/standings',
+      '/fr/leagues/morocco/botola-2/standings',
     );
     expect(isBotola2ClassementSlug('classement-botola-2')).toBe(true);
     expect(rewriteBotola2ClassementPath('/fr/classement-botola-pro', 'en')).toBeNull();
@@ -85,14 +85,14 @@ describe('botola 2 classement deep-link hashes', () => {
 
 describe('botola 2 classement hubs', () => {
   it('points Matchs/Classement at Botola 2 SoT and see-also at Pro only', () => {
-    expect(BOTOLA_2_COMPETITION_HUB.fr).toBe('/fr/leagues/botola-2');
-    expect(BOTOLA_2_COMPETITION_HUB.en).toBe('/en/leagues/botola-2');
-    expect(BOTOLA_2_COMPETITION_HUB.ar).toBe('/ar/leagues/botola-2');
-    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/leagues/botola-2#matchs');
-    expect(botola2CompetitionStandingsHref('en')).toBe('/en/leagues/botola-2#standings');
-    expect(botola2CompetitionFixturesHref('ar')).toBe('/ar/leagues/botola-2#المباريات');
-    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/leagues/botola-pro');
-    expect(botolaClassementPath('fr')).toBe('/fr/leagues/botola-pro/standings');
+    expect(BOTOLA_2_COMPETITION_HUB.fr).toBe('/fr/leagues/morocco/botola-2');
+    expect(BOTOLA_2_COMPETITION_HUB.en).toBe('/en/leagues/morocco/botola-2');
+    expect(BOTOLA_2_COMPETITION_HUB.ar).toBe('/ar/leagues/morocco/botola-2');
+    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/leagues/morocco/botola-2#matchs');
+    expect(botola2CompetitionStandingsHref('en')).toBe('/en/leagues/morocco/botola-2#standings');
+    expect(botola2CompetitionFixturesHref('ar')).toBe('/ar/leagues/morocco/botola-2#المباريات');
+    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/leagues/morocco/botola-pro');
+    expect(botolaClassementPath('fr')).toBe('/fr/leagues/morocco/botola-pro/standings');
   });
 });
 

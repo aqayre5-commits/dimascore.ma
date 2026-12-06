@@ -14,13 +14,15 @@ describe('Morocco hub cross-links', () => {
     expect(links.map((l) => l.key)).not.toContain('lionsAbroad');
     expect(links.map((l) => l.href)).toEqual(
       expect.arrayContaining([
-        '/fr/national-team/morocco-31',
-        '/fr/country/ma',
-        '/fr/leagues/botola-pro/standings',
-        '/fr/leagues/botola-pro',
+        '/fr/team/morocco/men',
+        '/fr/country/morocco',
+        '/fr/leagues/morocco/botola-pro/standings',
+        '/fr/leagues/morocco/botola-pro',
       ]),
     );
-    expect(moroccoHubHref('botolaStandings', 'en')).toBe('/en/leagues/botola-pro/standings');
+    expect(moroccoHubHref('botolaStandings', 'en')).toBe(
+      '/en/leagues/morocco/botola-pro/standings',
+    );
     for (const l of moroccoHubLinks('ar')) expect(l.href.startsWith('/ar/')).toBe(true);
     expect(moroccoHubLinks('en')).toHaveLength(8);
   });
@@ -28,9 +30,9 @@ describe('Morocco hub cross-links', () => {
   it('uses the real localized competition URLs the site links to', () => {
     const href = (locale: 'en' | 'fr' | 'ar', key: string) =>
       moroccoHubLinks(locale).find((l) => l.key === key)?.href;
-    expect(href('en', 'botola')).toBe('/en/leagues/botola-pro');
-    expect(href('fr', 'botola')).toBe('/fr/leagues/botola-pro');
-    expect(href('ar', 'botola')).toBe('/ar/leagues/botola-pro');
+    expect(href('en', 'botola')).toBe('/en/leagues/morocco/botola-pro');
+    expect(href('fr', 'botola')).toBe('/fr/leagues/morocco/botola-pro');
+    expect(href('ar', 'botola')).toBe('/ar/leagues/morocco/botola-pro');
     expect(href('en', 'afcon')).toBe('/en/competitions/afcon-2025');
     expect(href('fr', 'afcon')).toBe('/fr/competitions/afcon-2025');
     expect(href('ar', 'afcon')).toBe('/ar/competitions/afcon-2025');

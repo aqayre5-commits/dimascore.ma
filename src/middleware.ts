@@ -8,6 +8,7 @@ import {
   parseBotolaSectionPath,
 } from '@/lib/seo/botola-section-urls';
 import {
+  canonicalCompetitionPath,
   competitionRendererPath,
   isCompetitionCountryAlias,
   parseCompetitionPath,
@@ -184,20 +185,12 @@ export async function middleware(request: NextRequest) {
       ? competitionRoute.entry
       : undefined;
   const localePart = /^\/(ar|en|fr)(?=\/|$)/.exec(pathname)?.[1] as Locale | undefined;
-  const legacyCompetitionSection =
-    validCompetition?.competitionId === 200 &&
-    competitionRoute &&
-    ['/fixtures', '/standings'].includes(competitionRoute.suffix)
-      ? `/leagues/botola-pro${competitionRoute.suffix}`
-      : validCompetition?.competitionId === 201 &&
-          competitionRoute &&
-          competitionRoute.suffix === '/standings'
-        ? '/leagues/botola-2/standings'
-        : null;
-  const section =
-    localePart &&
-    parseBotolaSectionPath(legacyCompetitionSection ?? pathname.slice(localePart.length + 1));
-  if (localePart && section && (!competitionRoute || !request.nextUrl.searchParams.has('season'))) {
+  const sectionPath =
+    validCompetition && competitionRoute
+      ? `${canonicalCompetitionPath(validCompetition, competitionRoute.locale)}${competitionRoute.suffix}`
+      : pathname;
+  const section = localePart && parseBotolaSectionPath(sectionPath.slice(localePart.length + 1));
+  if (localePart && section && !request.nextUrl.searchParams.has('season')) {
     const canonical = botolaSectionPath(localePart, section);
     if (canonical !== pathname) {
       const url = request.nextUrl.clone();
@@ -207,7 +200,10 @@ export async function middleware(request: NextRequest) {
     return rewriteLocalizedPage(request, botolaSectionRenderer(localePart, section), localePart);
   }
 
-  const competition = await resolveCompetitionRequest(pathname, request.nextUrl.searchParams);
+  const competition = await resolveCompetitionRequest(
+    localePart && section && !competitionRoute ? botolaSectionPath(localePart, section) : pathname,
+    request.nextUrl.searchParams,
+  );
   if (competition?.kind === 'missing' || competition?.kind === 'unavailable') {
     return routeError(pathname.split('/')[1] as Locale, competition.kind);
   }

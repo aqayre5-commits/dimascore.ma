@@ -1,17 +1,22 @@
 import { locales, type Locale } from '../i18n/config';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { MOROCCO_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
+
+const botolaPath = MOROCCO_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
+export const BOTOLA_PREVIOUS_PUBLIC_HUB = '/leagues/botola-pro';
 
 export const BOTOLA_COMPETITION_HUB = {
-  ar: '/ar/leagues/botola-pro',
-  fr: '/fr/leagues/botola-pro',
-  en: '/en/leagues/botola-pro',
+  ar: `/ar${botolaPath}`,
+  fr: `/fr${botolaPath}`,
+  en: `/en${botolaPath}`,
 } satisfies Record<Locale, string>;
 
 export const BOTOLA_LEGACY_AR_HUB = '/ar/بطولة/المغرب/البطولة-الاحترافية';
 
 export const BOTOLA_CALENDAR_PATHS = {
-  ar: '/ar/leagues/botola-pro/2026/calendar',
-  fr: '/fr/leagues/botola-pro/2026/calendar',
-  en: '/en/leagues/botola-pro/2026/calendar',
+  ar: `${BOTOLA_COMPETITION_HUB.ar}/2026/calendar`,
+  fr: `${BOTOLA_COMPETITION_HUB.fr}/2026/calendar`,
+  en: `${BOTOLA_COMPETITION_HUB.en}/2026/calendar`,
 } satisfies Record<Locale, string>;
 
 const calendarRenderers = {
@@ -34,6 +39,7 @@ export function resolveBotolaCalendarPath(pathname: string) {
   const aliases = [
     canonical,
     calendarRenderers[locale],
+    `/${locale}${BOTOLA_PREVIOUS_PUBLIC_HUB}/2026/calendar`,
     ...legacyCalendarSlugs.map((slug) => `/${locale}/${slug}`),
     ...(locale === 'ar'
       ? [

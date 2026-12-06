@@ -77,10 +77,15 @@ const nextConfig: NextConfig = {
         destination: '/:locale/countries#fifa-rankings',
         permanent: true,
       },
-      // FR SEO alias → canonical Lions Abroad hub
+      {
+        source: '/:locale(en|fr|ar)/lions-abroad',
+        destination: '/:locale/country/morocco/lions-abroad',
+        permanent: true,
+      },
+      // Older French SEO alias → the same country-scoped hub.
       {
         source: '/fr/joueurs-marocains-a-letranger',
-        destination: '/fr/lions-abroad',
+        destination: '/fr/country/morocco/lions-abroad',
         permanent: true,
       },
       // dimascore.ma is the primary domain — served directly (no redirect).

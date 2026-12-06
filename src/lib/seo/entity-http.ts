@@ -7,7 +7,7 @@
  * 503, never a 404, so a blip cannot drop real pages out of the index.
  */
 
-import { defaultLocale, isRtl, locales, type Locale } from '@/lib/i18n/config';
+import { isRtl, locales, type Locale } from '@/lib/i18n/config';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { parseHubPath } from '@/lib/team/hub-paths';
 import { MATCH_OG_SEGMENT } from '@/lib/og/og-urls';
@@ -37,7 +37,10 @@ const SEGMENT_TO_KIND = {
   entraineur: 'coach',
 } as const;
 
-/** Entity URLs, including coaches and a locale-less `/match/…` (default locale). */
+// The legacy unprefixed match links were published with English destinations.
+const LEGACY_UNPREFIXED_LOCALE: Locale = 'en';
+
+/** Entity URLs, including coaches and a locale-less `/match/…`. */
 const ENTITY_PATH_RE =
   /^\/(?:(fr|en|ar)\/)?(match|equipe|player|joueur|coach|entraineur)\/([^/]+)\/?$/;
 const DOCUMENT_FAMILY_RE = /^\/(?:(fr|en|ar)\/)?(match|player|joueur|coach|entraineur)(?=\/|$)/;
@@ -94,7 +97,7 @@ export function parseEntityPath(pathname: string): EntityRef | null {
   }
   const m = ENTITY_PATH_RE.exec(pathname);
   if (!m) return null;
-  const locale = (m[1] ?? defaultLocale) as Locale;
+  const locale = (m[1] ?? LEGACY_UNPREFIXED_LOCALE) as Locale;
   if (!(locales as readonly string[]).includes(locale)) return null;
   let slug: string;
   try {
@@ -119,7 +122,7 @@ export function malformedEntityLocale(pathname: string): Locale | null {
     pathname.endsWith(`/${MATCH_OG_SEGMENT}`)
   )
     return null;
-  return (match[1] ?? defaultLocale) as Locale;
+  return (match[1] ?? LEGACY_UNPREFIXED_LOCALE) as Locale;
 }
 
 /**

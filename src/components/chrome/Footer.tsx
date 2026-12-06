@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { lionsAbroadPath } from '@/lib/seo/country-directory-url';
 import type { Locale } from '@/lib/i18n/config';
 import {
   buildCompetitionHref,
@@ -167,7 +168,7 @@ export function Footer() {
                 </li>
                 <li>
                   <Link
-                    href={`/${locale}/lions-abroad`}
+                    href={lionsAbroadPath(locale)}
                     className="text-base text-text-secondary transition-colors hover:text-text-primary"
                   >
                     {t('lionsAbroad')}

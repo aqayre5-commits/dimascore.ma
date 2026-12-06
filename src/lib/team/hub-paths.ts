@@ -1,5 +1,5 @@
 /**
- * Team-page paths: /{locale}/{teams|national-team}/{slug}[/{tab}].
+ * Team-page paths: /{locale}/{teams|national-team}/{slug}[/{tab}], plus the Morocco squad routes.
  * Pure helpers (no DB) shared by the pages, the middleware existence check and the client.
  * The Overview tab has no tab segment; `#hash` links of the earlier page map onto these paths.
  */
@@ -14,6 +14,17 @@ export type HubKind = 'club' | 'national';
 
 const HUB_SEGMENTS: Record<HubKind, string> = { club: 'teams', national: 'national-team' };
 const WYDAD_SLUG = 'wydad-ac';
+const MOROCCO_SQUAD_PREFIX = 'team/morocco';
+const MOROCCO_SQUADS = [
+  ['men', TEAM_IDS.MOROCCO_MEN],
+  ['women', TEAM_IDS.MOROCCO_WOMEN],
+  ['men-u23', TEAM_IDS.MOROCCO_MEN_U23],
+] as const;
+
+function moroccoSquadOf(slug: string) {
+  const id = parseTrailingId(slug);
+  return MOROCCO_SQUADS.find(([, teamId]) => teamId === id)?.[0];
+}
 
 export const TAB_SEGMENTS: Record<Locale, Record<PathTab, string>> = {
   en: { matches: 'matches', squad: 'squad', stats: 'player-stats', transfers: 'transfers' },
@@ -70,6 +81,8 @@ export function hubPath(
   slug: string,
   tab: HubTab = 'overview',
 ): string {
+  const squad = kind === 'national' && moroccoSquadOf(slug);
+  if (squad) return teamPath(locale, MOROCCO_SQUAD_PREFIX, squad, tab);
   return teamPath(locale, HUB_SEGMENTS[kind], publicTeamSlug(kind, slug), tab);
 }
 
@@ -117,23 +130,32 @@ export interface TeamRequest {
   slug: string;
   tab: HubTab | null;
   alias: boolean;
+  /** Parsed document path, absent for server-side section availability checks. */
+  pathname?: string;
 }
 
 /** Recognize a team route family even when its subpath is invalid, before streaming begins. */
 export function parseTeamRequest(pathname: string): TeamRequest | null {
-  const match = /^\/(fr|en|ar)\/(teams|club|national-team|selection|equipe)(?=\/|$)(.*)$/.exec(
-    pathname,
-  );
+  const match =
+    /^\/(fr|en|ar)\/(team\/morocco|teams|club|national-team|selection|equipe)(?=\/|$)(.*)$/.exec(
+      pathname,
+    );
   if (!match) return null;
   const locale = match[1] as Locale;
   const segment = match[2];
-  const kind = kindOfSegment(segment) ?? 'legacy';
+  const moroccoRoute = segment === MOROCCO_SQUAD_PREFIX;
+  const kind = moroccoRoute ? 'national' : (kindOfSegment(segment) ?? 'legacy');
   const invalid: TeamRequest = { locale, kind, slug: '', tab: null, alias: false };
   const parts = match[3].replace(/^\//, '').replace(/\/$/, '').split('/');
-  if (parts.length > (kind === 'legacy' ? 1 : 2)) return invalid;
+  if (parts.length > 2) return invalid;
   try {
-    const [slug, section] = parts.map(decodeURIComponent);
+    const [pathSlug, section] = parts.map(decodeURIComponent);
+    const squad = moroccoRoute ? MOROCCO_SQUADS.find(([key]) => key === pathSlug) : undefined;
+    if (moroccoRoute && !squad) return invalid;
+    const slug = squad ? String(squad[1]) : pathSlug;
     if (!slug || slug.length > 200 || /[\/\\]/.test(slug)) return invalid;
+    const moroccoAlias = !moroccoRoute && Boolean(moroccoSquadOf(slug));
+    if (kind === 'legacy' && section != null && !moroccoAlias) return invalid;
     const tab = tabOfSegment('en', section);
     const translatedTab = tab ?? locales.map((loc) => tabOfSegment(loc, section)).find(Boolean);
     return {
@@ -141,7 +163,12 @@ export function parseTeamRequest(pathname: string): TeamRequest | null {
       kind,
       slug,
       tab: translatedTab ?? null,
-      alias: kind === 'legacy' || segment !== HUB_SEGMENTS[kind] || tab === null,
+      alias:
+        moroccoAlias ||
+        kind === 'legacy' ||
+        (!moroccoRoute && segment !== HUB_SEGMENTS[kind]) ||
+        tab === null,
+      pathname,
     };
   } catch {
     return invalid;

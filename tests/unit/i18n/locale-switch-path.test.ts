@@ -9,7 +9,7 @@ describe('localeSwitchPath', () => {
     );
     expect(
       localeSwitchPath(new URL('https://example.test/en/national-team/morocco-31/matches'), 'fr'),
-    ).toBe('/fr/national-team/morocco-31/matches');
+    ).toBe('/fr/team/morocco/men/matches');
   });
 
   it('keeps relative query and hash state across languages', () => {
@@ -18,7 +18,7 @@ describe('localeSwitchPath', () => {
     );
     expect(
       localeSwitchPath(new URL('https://example.test/en/edition/maroc?tab=results'), 'ar'),
-    ).toBe('/ar/country/ma?tab=results');
+    ).toBe('/ar/country/morocco?tab=results');
     expect(
       localeSwitchPath(new URL('https://example.test/en/match/a-b-42?source=home#lineups'), 'fr'),
     ).toBe('/fr/match/a-b-42?source=home#lineups');
@@ -27,10 +27,10 @@ describe('localeSwitchPath', () => {
   it('switches the Morocco country hub and its legacy country-code alias across locales', () => {
     const arabic = encodeURI('/ar/كرة-القدم/دولة/المغرب/MAR');
     expect(localeSwitchPath(new URL('https://example.test/ar/country/ma?view=teams'), 'ar')).toBe(
-      '/ar/country/ma?view=teams',
+      '/ar/country/morocco?view=teams',
     );
     expect(localeSwitchPath(new URL('https://example.test' + arabic + '?view=teams'), 'fr')).toBe(
-      '/fr/country/ma?view=teams',
+      '/fr/country/morocco?view=teams',
     );
   });
 

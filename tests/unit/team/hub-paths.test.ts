@@ -14,14 +14,36 @@ import { parseEntityPath } from '@/lib/seo/entity-http';
 describe('team hub paths', () => {
   it('builds shared Latin club and national-team paths', () => {
     expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/teams/arsenal-42/squad');
-    expect(hubPath('en', 'national', 'morocco-31', 'matches')).toBe(
-      '/en/national-team/morocco-31/matches',
-    );
-    expect(hubPath('fr', 'national', 'maroc-31', 'stats')).toBe(
-      '/fr/national-team/maroc-31/player-stats',
+    expect(hubPath('fr', 'national', 'france-2', 'stats')).toBe(
+      '/fr/national-team/france-2/player-stats',
     );
     expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/teams/arsenal-42');
     expect(hubPath('ar', 'club', 'arsenal-42', 'squad')).toBe('/ar/teams/arsenal-42/squad');
+  });
+
+  it.each([
+    ['men', 'morocco-31', '31'],
+    ['women', 'morocco-w-14461', '14461'],
+    ['men-u23', 'morocco-u23-10179', '10179'],
+  ])('publishes the Morocco %s team and its tabs using its stable team ID', (squad, slug, id) => {
+    for (const locale of ['ar', 'fr', 'en'] as const)
+      for (const tab of ['overview', 'matches', 'squad', 'stats'] as const) {
+        const tabPath = tab === 'overview' ? '' : `/${TAB_SEGMENTS.en[tab]}`;
+        const path = `/${locale}/team/morocco/${squad}${tabPath}`;
+        expect(hubPath(locale, 'national', slug, tab)).toBe(path);
+        expect(hubPath(locale, 'national', id, tab)).toBe(path);
+        expect(parseTeamRequest(path)).toMatchObject({
+          locale,
+          kind: 'national',
+          slug: id,
+          tab,
+          alias: false,
+          pathname: path,
+        });
+        expect(teamHubRenderPath(locale, 'national', slug, tab)).toBe(
+          `/${locale}/national-team/${slug}${tabPath}`,
+        );
+      }
   });
 
   it('keeps the requested Wydad URL tied to the correct club ID', () => {
@@ -67,7 +89,7 @@ describe('team hub paths', () => {
       kind: 'national',
       slug: 'morocco-31',
       tab: 'matches',
-      alias: false,
+      alias: true,
     });
     expect(parseTeamRequest('/ar/national-team/morocco-31/المباريات')).toMatchObject({
       locale: 'ar',
@@ -76,13 +98,30 @@ describe('team hub paths', () => {
       tab: 'matches',
       alias: true,
     });
-    expect(parseTeamRequest(hubPath('ar', 'national', 'morocco-31', 'squad'))).toMatchObject({
+    expect(parseTeamRequest('/fr/selection/morocco-w-14461/effectif')).toMatchObject({
+      locale: 'fr',
+      kind: 'national',
+      slug: 'morocco-w-14461',
+      tab: 'squad',
+      alias: true,
+    });
+    expect(parseTeamRequest('/ar/equipe/morocco-u23-10179')).toMatchObject({
+      locale: 'ar',
+      kind: 'legacy',
+      slug: 'morocco-u23-10179',
+      tab: 'overview',
+      alias: true,
+    });
+    expect(parseTeamRequest('/ar/team/morocco/men/التشكيلة')).toMatchObject({
       locale: 'ar',
       kind: 'national',
-      slug: 'morocco-31',
+      slug: '31',
       tab: 'squad',
-      alias: false,
+      alias: true,
     });
+    expect(parseTeamRequest('/en/team/morocco/men-u20')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/team/morocco/men/matches/extra')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/team/france/men')).toBeNull();
     expect(parseTeamRequest('/en/club/arsenal-42/nope')?.tab).toBeNull();
     expect(parseTeamRequest('/en/club/arsenal-42/squad/nope')?.tab).toBeNull();
     expect(parseTeamRequest('/en/equipe/old-directory/arsenal-42')?.tab).toBeNull();

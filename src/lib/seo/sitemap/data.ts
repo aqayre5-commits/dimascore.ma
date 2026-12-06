@@ -11,7 +11,7 @@ import {
   isMoroccoMatchesIndexingTarget,
   MOROCCO_MATCHES_INDEX_LOCALE,
 } from '@/lib/seo/indexable';
-import { locales, type Locale } from '@/lib/i18n/config';
+import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
 import { ALL_ENTRIES, isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
 import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
@@ -21,7 +21,7 @@ import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/com
 import { pathSlot } from '@/lib/competitions/group-stage';
 import { BASE_URL } from '@/lib/constants/site';
 import { getDirectoryCountries } from '@/lib/directory/country';
-import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { countryDirectoryPath, lionsAbroadPath } from '@/lib/seo/country-directory-url';
 import { hubPath, teamHref } from '@/lib/team/hub-paths';
 import { resolveTeamRequest } from '@/lib/team/team-request';
 import {
@@ -68,7 +68,6 @@ const COMPETITION_TIERS: { priority: number; ids: number[] }[] = [
 const FEATURED_TEAM_ID = 31;
 
 const STATIC_ROUTES: { path: string; priority: number; changeFrequency: ChangeFreq }[] = [
-  { path: 'lions-abroad', priority: 0.85, changeFrequency: 'hourly' },
   { path: 'tournaments', priority: 0.8, changeFrequency: 'daily' },
   { path: 'countries', priority: 0.8, changeFrequency: 'weekly' },
   { path: 'about', priority: 0.5, changeFrequency: 'monthly' },
@@ -96,7 +95,7 @@ function toDate(v: unknown): Date | undefined {
 
 /**
  * One <url> per locale (fr, en, ar), each with reciprocal hreflang alternates and
- * x-default on the English URL. lastModified is the caller's data timestamp, shared
+ * x-default on the default language URL. lastModified is the caller's data timestamp, shared
  * by the three locs — never "now".
  *
  * Match URLs use matchIndexableSitemapCondition, the same SQL as robots.index.
@@ -109,7 +108,7 @@ export function entry(
 ): Entry[] {
   const languages: Record<string, string> = {};
   for (const loc of locales) languages[loc] = `${baseUrl}${pathFor(loc)}`;
-  languages['x-default'] = `${baseUrl}${pathFor('en')}`;
+  languages['x-default'] = `${baseUrl}${pathFor(defaultLocale)}`;
   return locales.map((loc) => {
     const e: Entry = {
       url: `${baseUrl}${pathFor(loc)}`,
@@ -280,7 +279,7 @@ async function staticEntries(): Promise<Entry[]> {
     opts: Parameters<typeof entry>[1],
     destination = out,
   ) => {
-    const key = pathFor('en');
+    const key = pathFor(defaultLocale);
     if (seenCompetitionPaths.has(key)) return;
     seenCompetitionPaths.add(key);
     destination.push(...entry((loc) => encodePath(decodeURI(pathFor(loc))), opts));
@@ -392,13 +391,14 @@ async function staticEntries(): Promise<Entry[]> {
     );
   }
 
+  out.push(
+    ...entry(lionsAbroadPath, { priority: 0.85, changeFrequency: 'hourly', lastModified: global }),
+  );
   for (const r of STATIC_ROUTES) {
-    const live = r.path === 'lions-abroad';
     out.push(
       ...entry((l) => `/${l}/${r.path}`, {
         priority: r.priority,
         changeFrequency: r.changeFrequency,
-        lastModified: live ? global : undefined,
       }),
     );
   }

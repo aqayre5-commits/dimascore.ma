@@ -98,7 +98,7 @@ it('renders the Arabic live snapshot and Botola leaders in the initial HTML', ()
         id: 200,
         season: 2026,
         label: 'البطولة المغربية',
-        href: '/ar/leagues/botola-pro',
+        href: '/ar/leagues/morocco/botola-pro',
         logo: null,
         rows: [],
       },

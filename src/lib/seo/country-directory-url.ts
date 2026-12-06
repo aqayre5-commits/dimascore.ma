@@ -50,7 +50,7 @@ export function parseCountryDirectoryPath(
   if (legacy) {
     return {
       locale: legacy[1] as Locale,
-      code: normalizeCountryDirectoryCode(legacy[2] ?? 'MA'),
+      code: normalizeCountryDirectoryCode(legacy[2] === 'morocco' ? 'MA' : (legacy[2] ?? 'MA')),
     };
   }
   let path: string;
@@ -82,7 +82,12 @@ export function countryDirectoryRenderPath(locale: Locale, code: string): string
 export function countryDirectoryPath(locale: Locale, countryCode: string): string {
   const code = normalizeCountryDirectoryCode(countryCode);
   if (!code) throw new RangeError('Invalid football country code');
-  return `/${locale}/country/${code.toLowerCase()}`;
+  const slug = code === 'MA' ? 'morocco' : code.toLowerCase();
+  return `/${locale}/country/${slug}`;
+}
+
+export function lionsAbroadPath(locale: Locale): string {
+  return `${countryDirectoryPath(locale, 'MA')}/lions-abroad`;
 }
 
 export function rewriteCountryDirectoryPath(pathname: string, locale: Locale): string | null {

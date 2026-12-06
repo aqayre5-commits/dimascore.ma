@@ -7,7 +7,7 @@ import { buildWebSite } from '@/lib/seo/jsonld';
 describe('sitewide WebSite node', () => {
   it('uses one site URL and has no SearchAction', () => {
     const node = buildWebSite('https://dimascore.ma');
-    expect(node.url).toBe('https://dimascore.ma/en');
+    expect(node.url).toBe('https://dimascore.ma/ar');
     expect(node).not.toHaveProperty('potentialAction');
     expect(JSON.stringify(node)).not.toContain('SearchAction');
     expect(JSON.stringify(node)).not.toContain('recherche');

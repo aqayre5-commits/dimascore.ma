@@ -28,9 +28,9 @@ const ELBOTOLA_RE = /elbotola|el botola/i;
 
 describe('botola matchs routes (IMP-010)', () => {
   it('uses the canonical FR/EN/AR slugs', () => {
-    expect(botolaMatchsPath('fr')).toBe('/fr/leagues/botola-pro/fixtures');
-    expect(botolaMatchsPath('en')).toBe('/en/leagues/botola-pro/fixtures');
-    expect(botolaMatchsPath('ar')).toBe('/ar/leagues/botola-pro/fixtures');
+    expect(botolaMatchsPath('fr')).toBe('/fr/leagues/morocco/botola-pro/fixtures');
+    expect(botolaMatchsPath('en')).toBe('/en/leagues/morocco/botola-pro/fixtures');
+    expect(botolaMatchsPath('ar')).toBe('/ar/leagues/morocco/botola-pro/fixtures');
   });
 
   it('keeps the AR path on a Latin slug', () => {
@@ -38,12 +38,12 @@ describe('botola matchs routes (IMP-010)', () => {
     expect(BOTOLA_MATCHS_SLUGS.ar).toMatch(/^[a-z0-9-]+$/);
   });
 
-  it('maps hreflang with x-default to EN', () => {
+  it('maps hreflang with x-default to Arabic', () => {
     const languages = botolaMatchsHreflang('https://dimascore.ma');
-    expect(languages.fr).toBe('https://dimascore.ma/fr/leagues/botola-pro/fixtures');
-    expect(languages.en).toBe('https://dimascore.ma/en/leagues/botola-pro/fixtures');
-    expect(languages.ar).toBe('https://dimascore.ma/ar/leagues/botola-pro/fixtures');
-    expect(languages['x-default']).toBe(languages.en);
+    expect(languages.fr).toBe('https://dimascore.ma/fr/leagues/morocco/botola-pro/fixtures');
+    expect(languages.en).toBe('https://dimascore.ma/en/leagues/morocco/botola-pro/fixtures');
+    expect(languages.ar).toBe('https://dimascore.ma/ar/leagues/morocco/botola-pro/fixtures');
+    expect(languages['x-default']).toBe(languages.ar);
   });
 
   it('recognizes the query-shaped 301 aliases', () => {
@@ -55,19 +55,19 @@ describe('botola matchs routes (IMP-010)', () => {
 
   it('rewrites language-switcher paths to the locale canonical', () => {
     expect(rewriteBotolaMatchsPath('/fr/matchs-botola-pro', 'en')).toBe(
-      '/en/leagues/botola-pro/fixtures',
+      '/en/leagues/morocco/botola-pro/fixtures',
     );
     expect(rewriteBotolaMatchsPath('/en/botola-pro-matches', 'ar')).toBe(
-      '/ar/leagues/botola-pro/fixtures',
+      '/ar/leagues/morocco/botola-pro/fixtures',
     );
     expect(rewriteBotolaMatchsPath('/ar/matchs-botola-pro', 'fr')).toBe(
-      '/fr/leagues/botola-pro/fixtures',
+      '/fr/leagues/morocco/botola-pro/fixtures',
     );
     expect(rewriteBotolaMatchsPath('/fr/matchs-de-botola', 'en')).toBe(
-      '/en/leagues/botola-pro/fixtures',
+      '/en/leagues/morocco/botola-pro/fixtures',
     );
     expect(rewriteBotolaMatchsPath('/en/botola-pro-fixtures', 'fr')).toBe(
-      '/fr/leagues/botola-pro/fixtures',
+      '/fr/leagues/morocco/botola-pro/fixtures',
     );
     expect(isBotolaMatchsSlug('matchs-botola-pro')).toBe(true);
     expect(rewriteBotolaMatchsPath('/fr/classement-botola-pro', 'en')).toBeNull();
@@ -93,12 +93,12 @@ describe('botola matchs deep-link hashes', () => {
 
 describe('botola matchs hubs', () => {
   it('cross-links classement, calendrier, competition Matchs, and Botola 2 see-also', () => {
-    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/leagues/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/leagues/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/leagues/botola-pro');
-    expect(botolaClassementPath('fr')).toBe('/fr/leagues/botola-pro/standings');
-    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/leagues/botola-pro/2026/calendar');
-    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/leagues/botola-2#matchs');
+    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/leagues/morocco/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/leagues/morocco/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/leagues/morocco/botola-pro');
+    expect(botolaClassementPath('fr')).toBe('/fr/leagues/morocco/botola-pro/standings');
+    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/leagues/morocco/botola-pro/2026/calendar');
+    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/leagues/morocco/botola-2#matchs');
   });
 });
 

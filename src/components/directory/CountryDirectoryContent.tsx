@@ -20,6 +20,7 @@ import {
   countryDirectoryPath,
   countryDirectorySelection,
   countryDirectoryView,
+  lionsAbroadPath,
   type CountryDirectoryQuery,
   type CountryDirectorySelection,
   type CountryDirectoryView,
@@ -364,7 +365,10 @@ export async function CountryDirectoryContent({
     const schedule = loadCountryDirectoryFixtures(country.code, locale, { highlightsOnly: true });
     const teams = loadCountryDirectoryTeams(country.code, locale);
     const domestic = loadCountryDirectoryCompetitions(country.code, locale);
-    const t = await translations;
+    const [t, topbar] = await Promise.all([
+      translations,
+      country.code === 'MA' ? getTranslations({ locale, namespace: 'topbar' }) : null,
+    ]);
     const highlights = schedule.then(({ fixtures, now }) => ({
       fixtures,
       now,
@@ -403,6 +407,12 @@ export async function CountryDirectoryContent({
                 <NationalTeams teams={rows} country={country} t={t} />
               ))}
             </Suspense>
+            {topbar && (
+              <Link className="country-inline-link" href={lionsAbroadPath(locale)}>
+                {topbar('lionsAbroad')}
+                <ChevronRight className="country-chevron" aria-hidden="true" />
+              </Link>
+            )}
             <Suspense fallback={<div className="country-feature-placeholder" aria-hidden="true" />}>
               {highlights.then((props) => (
                 <CountryHighlights {...props} section="feature" />

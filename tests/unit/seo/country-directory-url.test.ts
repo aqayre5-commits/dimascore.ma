@@ -9,6 +9,7 @@ import {
   countryRankingsPath,
   normalizeCountryDirectoryCode,
   isCountryDirectoryPath,
+  lionsAbroadPath,
   parseCountryDirectoryPath,
   rewriteCountryDirectoryPath,
 } from '@/lib/seo/country-directory-url';
@@ -19,10 +20,13 @@ describe('country directory paths', () => {
     expect(countryRankingsPath('ar')).toBe('/ar/countries#fifa-rankings');
     for (const locale of ['ar', 'en', 'fr'] as const) {
       const legacy = `/${locale}/edition/maroc`;
-      const canonical = `/${locale}/country/ma`;
+      const canonical = `/${locale}/country/morocco`;
       expect(countryDirectoryPath(locale, 'ma')).toBe(canonical);
       expect(countryDirectoryRenderPath(locale, 'MA')).toBe(legacy);
       expect(rewriteCountryDirectoryPath(legacy, locale)).toBe(canonical);
+      expect(rewriteCountryDirectoryPath(`/${locale}/country/ma`, locale)).toBe(canonical);
+      expect(parseCountryDirectoryPath(canonical)?.code).toBe('MA');
+      expect(lionsAbroadPath(locale)).toBe(`${canonical}/lions-abroad`);
     }
     expect(countryDirectoryPath('en', 'FR')).toBe('/en/country/fr');
   });
@@ -54,8 +58,9 @@ describe('country directory paths', () => {
       locale: 'ar',
       code: country.toUpperCase(),
     });
-    expect(rewriteCountryDirectoryPath(legacy, 'ar')).toBe(`/ar/country/${country}`);
-    expect(rewriteCountryDirectoryPath(legacy, 'fr')).toBe(`/fr/country/${country}`);
+    const slug = country === 'ma' ? 'morocco' : country;
+    expect(rewriteCountryDirectoryPath(legacy, 'ar')).toBe(`/ar/country/${slug}`);
+    expect(rewriteCountryDirectoryPath(legacy, 'fr')).toBe(`/fr/country/${slug}`);
   });
 
   it('rejects an unknown legacy federation code', () => {

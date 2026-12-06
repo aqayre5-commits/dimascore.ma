@@ -16,7 +16,7 @@ const loadSeasons = async (id: number) => ({
   ],
 });
 const loadRounds = async (id: number) => ({
-  type: id === 200 ? 'League' : 'Cup',
+  type: id === 200 || id === 201 ? 'League' : 'Cup',
   groupLabels: ['Group Stage - Group A', 'Group B'],
   rounds: [
     { round: 'Quarter-finals', roundNumber: null },
@@ -26,12 +26,13 @@ const loadRounds = async (id: number) => ({
 const resolve = (path: string, query = '') =>
   resolveCompetitionRequest(path, new URLSearchParams(query), loadSeasons, loadRounds);
 
-const BOTOLA = '/en/leagues/botola-pro';
+const BOTOLA = '/en/leagues/morocco/botola-pro';
 const UCL = '/en/competitions/champions-league';
 
 describe('competition routing before streaming', () => {
   it.each([
     '/en/competition/dummy/botola-pro',
+    '/en/leagues/morocco/premier-league',
     '/en/competition/morocco/not-a-league',
     '/en/competition/morocco/botola-pro/unpublished-section',
     '/en/competition/morocco/botola-pro/2024/round',
@@ -46,7 +47,7 @@ describe('competition routing before streaming', () => {
 
   it('sends the previous Botola hub to the localized URL and preserves historic seasons', async () => {
     const legacy = '/ar/competition/maroc/botola-pro';
-    const localized = '/ar/leagues/botola-pro';
+    const localized = '/ar/leagues/morocco/botola-pro';
     expect(await resolve(legacy)).toEqual({
       kind: 'redirect',
       pathname: localized,
@@ -61,13 +62,90 @@ describe('competition routing before streaming', () => {
     expect(rewriteCompetitionPath(encodeURI(localized), 'en')).toBe(BOTOLA);
   });
 
+  it.each(['ar', 'fr', 'en'])(
+    'migrates the published Morocco competition families in %s',
+    async (locale) => {
+      const bases = [
+        [
+          'leagues/botola-pro',
+          'leagues/morocco/botola-pro',
+          [
+            '',
+            '/fixtures',
+            '/standings',
+            '/stats',
+            '/2024',
+            '/2024/fixtures',
+            '/2026',
+            '/2026/round/9',
+          ],
+        ],
+        [
+          'leagues/botola-2',
+          'leagues/morocco/botola-2',
+          [
+            '',
+            '/fixtures',
+            '/standings',
+            '/stats',
+            '/2024',
+            '/2024/round/9',
+            '/2026/round/9',
+            '/round/9',
+          ],
+        ],
+        [
+          'competitions/coupe-du-trone',
+          'competitions/morocco/coupe-du-trone',
+          ['', '/2024', '/2024/round/quarter-finals'],
+        ],
+      ] as const;
+      for (const [oldBase, newBase, suffixes] of bases) {
+        for (const suffix of suffixes) {
+          const before = `/${locale}/${oldBase}${suffix}`;
+          const final = `/${locale}/${newBase}${suffix}`;
+          expect(await resolve(before)).toEqual({
+            kind: 'redirect',
+            pathname: final,
+            dropSeasonQuery: false,
+            status: 308,
+          });
+          expect(await resolve(final)).toBeNull();
+        }
+      }
+    },
+  );
+
+  it('handles a recorded ISO-code alias and season queries without following another alias', async () => {
+    expect(await resolve('/ar/competition/ma/botola-2')).toMatchObject({
+      pathname: '/ar/leagues/morocco/botola-2',
+      status: 308,
+    });
+    const archive = '/fr/leagues/morocco/botola-2/2025/standings';
+    expect(await resolve('/fr/leagues/botola-2/standings', 'season=2025&utm=archive')).toEqual({
+      kind: 'redirect',
+      pathname: archive,
+      dropSeasonQuery: true,
+      status: 308,
+    });
+    expect(await resolve(archive, 'utm=archive')).toBeNull();
+    const currentTable = '/ar/leagues/morocco/botola-pro/standings';
+    expect(await resolve('/ar/leagues/botola-pro/2026/standings')).toEqual({
+      kind: 'redirect',
+      pathname: currentTable,
+      dropSeasonQuery: false,
+      status: 307,
+    });
+    expect(await resolve(currentTable)).toBeNull();
+  });
+
   it('validates the archive and keeps the explicit current edition available across its rollover', async () => {
     expect(await resolve(`${BOTOLA}/2024/round/9`)).toBeNull();
     expect(await resolve(`${BOTOLA}/2026`)).toBeNull();
   });
 
   it('moves fixed Botola 2026 rounds permanently and keeps the seasonless route flexible', async () => {
-    const target = '/ar/leagues/botola-pro/2026/round/9';
+    const target = '/ar/leagues/morocco/botola-pro/2026/round/9';
     expect(await resolve('/ar/competition/maroc/botola-pro/2026/round/09')).toEqual({
       kind: 'redirect',
       pathname: target,
@@ -82,7 +160,7 @@ describe('competition routing before streaming', () => {
     });
     expect(await resolve(encodeURI(target))).toBeNull();
     expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/9')).toMatchObject({
-      pathname: '/fr/leagues/botola-pro/2026/round/9',
+      pathname: '/fr/leagues/morocco/botola-pro/2026/round/9',
       status: 308,
     });
     expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/30')).toEqual({
@@ -114,13 +192,13 @@ describe('competition routing before streaming', () => {
       await resolve('/ar/competition/المغرب/البطولة-الاحترافية/2024/round/matchday-09'),
     ).toEqual({
       kind: 'redirect',
-      pathname: '/ar/leagues/botola-pro/2024/round/9',
+      pathname: '/ar/leagues/morocco/botola-pro/2024/round/9',
       dropSeasonQuery: false,
       status: 308,
     });
     expect(await resolve('/fr/competition/morocco/botola-pro/fixtures')).toEqual({
       kind: 'redirect',
-      pathname: '/fr/leagues/botola-pro/fixtures',
+      pathname: '/fr/leagues/morocco/botola-pro/fixtures',
       dropSeasonQuery: false,
       status: 308,
     });
@@ -202,8 +280,8 @@ describe('edition-aware language paths', () => {
   it('uses the Arabic canonical Botola slug for the same archive and round', () => {
     const entry = resolveCompetitionEntry('botola-pro')!;
     const { canonical, languages } = competitionAlternates(entry, 'ar', 2024, 2026, '/round/9');
-    expect(new URL(canonical).pathname).toBe('/ar/leagues/botola-pro/2024/round/9');
-    expect(languages['x-default']).toBe(languages.en);
+    expect(new URL(canonical).pathname).toBe('/ar/leagues/morocco/botola-pro/2024/round/9');
+    expect(languages['x-default']).toBe(languages.ar);
     expect(rewriteCompetitionPath(`${BOTOLA}/2024/round/9`, 'ar')).toBe(
       new URL(canonical).pathname,
     );

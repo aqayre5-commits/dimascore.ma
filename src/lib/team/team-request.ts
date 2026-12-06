@@ -12,7 +12,6 @@ import { getTeamSquad, getTeamTournamentSquad } from '@/lib/db/queries/team';
 import { createExistenceCache, entityLookupKey, type Existence } from '@/lib/seo/entity-http';
 import {
   hubPath,
-  publicTeamSlug,
   requestedTeamSlug,
   teamHubRenderPath,
   type PathTab,
@@ -110,7 +109,7 @@ export async function resolveTeamRequest(
     }
     const kind = team.isNational ? 'national' : 'club';
     const canonical = hubPath(ref.locale, kind, team.slug, tab);
-    if (ref.alias || ref.slug !== publicTeamSlug(kind, team.slug) || ref.kind !== kind)
+    if (ref.alias || ref.kind !== kind || (ref.pathname != null && ref.pathname !== canonical))
       return { status: 'found', destination: canonical };
     const renderer = teamHubRenderPath(ref.locale, kind, team.slug, tab);
     return { status: 'found', ...(renderer !== canonical && { renderer }) };

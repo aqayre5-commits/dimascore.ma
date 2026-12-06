@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
+import type { Locale } from '@/lib/i18n/config';
+import { lionsAbroadPath } from '@/lib/seo/country-directory-url';
 import { NavigationTeamList } from '@/components/chrome/NavigationTeamList';
 import {
   browserSections,
@@ -144,7 +146,7 @@ export function CompetitionSheet({
             <Link href={`/${locale}/tournaments`} className="hover:underline">
               {t('tournaments')}
             </Link>
-            <Link href={`/${locale}/lions-abroad`} className="hover:underline">
+            <Link href={lionsAbroadPath(locale as Locale)} className="hover:underline">
               {t('lionsAbroad')}
             </Link>
           </div>

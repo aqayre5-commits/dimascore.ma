@@ -1,11 +1,12 @@
 import { teamHref } from '@/lib/team/hub-paths';
 import type { Metadata } from 'next';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
-import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { countryDirectoryPath, lionsAbroadPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
+import { COUNTRY_LABELS } from '@/lib/constants/country-slugs';
 import { SeoBreadcrumb } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildFaqPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
@@ -45,10 +46,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   const typed = locale as Locale;
   const meta = META[typed];
-  const pageUrl = `${BASE_URL}/${locale}/lions-abroad`;
+  const pageUrl = `${BASE_URL}${lionsAbroadPath(typed)}`;
   const languages: Record<string, string> = {};
-  for (const loc of locales) languages[loc] = `${BASE_URL}/${loc}/lions-abroad`;
-  languages['x-default'] = `${BASE_URL}/${defaultLocale}/lions-abroad`;
+  for (const loc of locales) languages[loc] = `${BASE_URL}${lionsAbroadPath(loc)}`;
+  languages['x-default'] = `${BASE_URL}${lionsAbroadPath(defaultLocale)}`;
   const ogImage = hubOgImage('lions-abroad', locale, meta.title);
   return {
     title: meta.title,
@@ -86,6 +87,13 @@ export default async function LionsAbroadPage({ params }: PageProps) {
 
   const botola = findEntryByCompetitionId(200);
   const botolaHref = botola ? buildCompetitionHref(botola, typedLocale) : `/${locale}`;
+  const countryPath = countryDirectoryPath(typedLocale, 'MA');
+  const pageUrl = `${BASE_URL}${lionsAbroadPath(typedLocale)}`;
+  const breadcrumbs = [
+    { label: 'DimaScore', href: `/${locale}` },
+    { label: COUNTRY_LABELS.maroc[typedLocale], href: countryPath },
+    { label: t('title') },
+  ];
   const faqs = [
     { q: t('faq1q'), a: t('faq1a') },
     { q: t('faq2q'), a: t('faq2a') },
@@ -94,11 +102,7 @@ export default async function LionsAbroadPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto w-full max-w-[800px] px-4 py-6">
-      <SeoBreadcrumb
-        segments={[{ label: 'DimaScore', href: `/${locale}` }, { label: t('title') }]}
-        compact
-        emitJsonLd={false}
-      />
+      <SeoBreadcrumb segments={breadcrumbs} compact emitJsonLd={false} />
       <h1 className="mt-2 text-2xl font-bold text-text-primary">{t('title')}</h1>
       <p className="mt-2 text-sm text-text-secondary">{t('intro')}</p>
 
@@ -187,10 +191,7 @@ export default async function LionsAbroadPage({ params }: PageProps) {
       </section>
 
       <nav className="mt-8 flex flex-wrap gap-3 text-sm">
-        <Link
-          href={countryDirectoryPath(typedLocale, 'MA')}
-          className="text-accent-azure hover:underline"
-        >
+        <Link href={countryPath} className="text-accent-azure hover:underline">
           {t('linkMaroc')}
         </Link>
         <Link href={botolaHref} className="text-accent-azure hover:underline">
@@ -219,7 +220,7 @@ export default async function LionsAbroadPage({ params }: PageProps) {
       <JsonLd
         graph={buildGraph(
           buildWebPage({
-            url: `${BASE_URL}/${locale}/lions-abroad`,
+            url: pageUrl,
             name: t('title'),
             locale,
             baseUrl: BASE_URL,
@@ -227,13 +228,9 @@ export default async function LionsAbroadPage({ params }: PageProps) {
           }),
           buildFaqPage(
             faqs.map((it) => ({ question: it.q, answer: it.a })),
-            `${BASE_URL}/${locale}/lions-abroad`,
+            pageUrl,
           ),
-          buildBreadcrumbList(
-            [{ label: 'DimaScore', href: `/${locale}` }, { label: t('title') }],
-            `${BASE_URL}/${locale}/lions-abroad`,
-            BASE_URL,
-          ),
+          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />
       <MoroccoHubLinks locale={locale as Locale} current="lionsAbroad" embedded />

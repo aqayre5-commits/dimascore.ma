@@ -61,25 +61,29 @@ export function competitionAlternates(
 }
 
 const LEGACY_COMPETITION = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
-const PUBLIC_COMPETITION = /^\/(fr|en|ar)\/(?:leagues|competitions)\/([^/]+)(\/.*)?$/;
+const PUBLIC_COMPETITION =
+  /^\/(fr|en|ar)\/(?:leagues|competitions)\/(?:(morocco)\/)?([^/]+)(\/.*)?$/;
+const LEGACY_AR_BOTOLA = encodeURI(BOTOLA_LEGACY_AR_HUB);
 
 export function parseCompetitionPath(pathname: string) {
   const path = new URL(pathname, BASE_URL).pathname;
   const legacy = LEGACY_COMPETITION.exec(
-    path === encodeURI(BOTOLA_LEGACY_AR_HUB) ? '/ar/competition/maroc/botola-pro' : path,
+    path === LEGACY_AR_BOTOLA || path.startsWith(`${LEGACY_AR_BOTOLA}/`)
+      ? `/ar/competition/maroc/botola-pro${path.slice(LEGACY_AR_BOTOLA.length)}`
+      : path,
   );
   const current = PUBLIC_COMPETITION.exec(path);
   if (!legacy && !current) return null;
 
   const locale = (legacy?.[1] ?? current?.[1]) as Locale;
   try {
-    const tournament = decodeURIComponent(legacy?.[3] ?? current?.[2] ?? '');
+    const tournament = decodeURIComponent(legacy?.[3] ?? current?.[3] ?? '');
     const entry = resolveCompetitionEntry(tournament);
     const country = legacy
       ? decodeURIComponent(legacy[2])
-      : getCountrySlug(entry?.countryKey ?? '', 'en');
+      : (current?.[2] ?? getCountrySlug(entry?.countryKey ?? '', 'en'));
     if (country.includes('/') || tournament.includes('/')) return null;
-    return { locale, country, tournament, suffix: legacy?.[4] ?? current?.[3] ?? '', entry };
+    return { locale, country, tournament, suffix: legacy?.[4] ?? current?.[4] ?? '', entry };
   } catch {
     return null;
   }
@@ -93,6 +97,7 @@ export function rewriteCompetitionPath(pathname: string, locale: Locale): string
 
 export function isCompetitionCountryAlias(entry: MegaMenuEntry, requested: string): boolean {
   const value = requested.normalize('NFC').toLowerCase();
+  if (entry.countryKey === 'maroc' && value === 'ma') return true;
   return locales.some((locale) => getCountrySlug(entry.countryKey, locale).toLowerCase() === value);
 }
 

@@ -8,6 +8,7 @@ export const LEAGUE_IDS = {
 export const TEAM_IDS = {
   MOROCCO_MEN: 31,
   MOROCCO_WOMEN: 14461,
+  MOROCCO_MEN_U23: 10179,
   WYDAD: 968,
   RAJA: 976,
 } as const;

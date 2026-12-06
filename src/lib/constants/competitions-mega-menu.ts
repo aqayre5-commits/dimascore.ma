@@ -1,4 +1,5 @@
 import type { Locale } from '@/lib/i18n/config';
+import { LEAGUE_IDS } from './canonical-ids';
 
 export interface MegaMenuEntry {
   competitionId: number;
@@ -626,7 +627,17 @@ export function isDomesticLeague(entry: MegaMenuEntry) {
   return DOMESTIC_LEAGUE_IDS.has(entry.competitionId);
 }
 
+export const MOROCCO_COMPETITION_PATHS = {
+  [LEAGUE_IDS.BOTOLA_PRO_1]: '/leagues/morocco/botola-pro',
+  [LEAGUE_IDS.BOTOLA_2]: '/leagues/morocco/botola-2',
+  [LEAGUE_IDS.COUPE_DU_TRONE]: '/competitions/morocco/coupe-du-trone',
+} as const;
+
+const countryCompetitionPaths: Partial<Record<number, string>> = MOROCCO_COMPETITION_PATHS;
+
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {
+  const moroccoPath = countryCompetitionPaths[entry.competitionId];
+  if (moroccoPath) return `/${locale}${moroccoPath}`;
   const section = isDomesticLeague(entry) ? 'leagues' : 'competitions';
   return `/${locale}/${section}/${entry.slugs.en}`;
 }

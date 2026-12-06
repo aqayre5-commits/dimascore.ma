@@ -199,7 +199,7 @@ describe('verified match venue gate', () => {
 describe('buildWebSite', () => {
   it('does not advertise a search url that 404s', () => {
     const node = buildWebSite(base);
-    expect(node.url).toBe(`${base}/en`);
+    expect(node.url).toBe(`${base}/ar`);
     expect(node).not.toHaveProperty('potentialAction');
     expect(JSON.stringify(buildGraph(node))).not.toContain('recherche');
     expect(JSON.stringify(node)).not.toContain('SearchAction');

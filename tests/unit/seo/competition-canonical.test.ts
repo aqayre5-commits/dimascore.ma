@@ -10,19 +10,19 @@ import { locales } from '@/lib/i18n/config';
 describe('canonicalCompetitionRedirect', () => {
   it('maps an English URL that used the French country slug', () => {
     expect(canonicalCompetitionRedirect('/en/competition/maroc/botola-pro')).toBe(
-      '/en/leagues/botola-pro',
+      '/en/leagues/morocco/botola-pro',
     );
   });
 
   it('maps a French URL that used the English country slug, and keeps a season suffix', () => {
     expect(canonicalCompetitionRedirect('/fr/competition/morocco/botola-pro/2025')).toBe(
-      '/fr/leagues/botola-pro/2025',
+      '/fr/leagues/morocco/botola-pro/2025',
     );
   });
 
   it('redirects the earlier Arabic Botola URL to the localized hub', () => {
     const target = canonicalCompetitionRedirect('/ar/competition/المغرب/البطولة-الاحترافية');
-    expect(target).toBe('/ar/leagues/botola-pro');
+    expect(target).toBe('/ar/leagues/morocco/botola-pro');
     const languages = botolaProCompetitionHreflang('https://dimascore.ma');
     for (const locale of locales) {
       const entry = resolveCompetitionEntry('botola-pro');
@@ -34,7 +34,7 @@ describe('canonicalCompetitionRedirect', () => {
   });
 
   it('leaves the canonical URL alone and ignores unknown tournaments', () => {
-    expect(canonicalCompetitionRedirect('/en/leagues/botola-pro')).toBeNull();
+    expect(canonicalCompetitionRedirect('/en/leagues/morocco/botola-pro')).toBeNull();
     expect(canonicalCompetitionRedirect('/en/competition/england/not-a-league')).toBeNull();
     expect(canonicalCompetitionRedirect('/en/equipe/raja-ca-31')).toBeNull();
   });

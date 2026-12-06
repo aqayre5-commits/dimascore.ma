@@ -4,9 +4,9 @@ import { routing } from '@/lib/i18n/routing';
 import { isRtl } from '@/lib/i18n/config';
 
 describe('locale routing', () => {
-  it('does not negotiate the locale from Accept-Language, and English is the default', () => {
+  it('does not negotiate the locale from Accept-Language, and Arabic is the default', () => {
     expect(routing.localeDetection).toBe(false);
-    expect(routing.defaultLocale).toBe('en');
+    expect(routing.defaultLocale).toBe('ar');
     expect(routing.locales).toEqual(['fr', 'en', 'ar']);
   });
 
@@ -30,10 +30,10 @@ describe('arabic document direction', () => {
 });
 
 describe('root redirect wiring', () => {
-  it('sends / to English with a 308', () => {
+  it('sends fresh visits to the default with a 308 and honors a saved locale', () => {
     const middleware = readFileSync('src/middleware.ts', 'utf8');
     expect(middleware).toContain("pathname === '/'");
-    expect(middleware).toContain('NextResponse.redirect(url, 308)');
+    expect(middleware).toContain('NextResponse.redirect(url, preferred ? 307 : 308)');
     expect(middleware).toContain('routing.defaultLocale');
   });
 });

@@ -11,11 +11,13 @@ describe('Morocco directory URLs', () => {
     expect(countryDirectoryView({})).toBe('overview');
     expect(countryDirectoryView({ view: 'teams', tab: 'results' })).toBe('teams');
     expect(countryDirectoryHref(countryDirectoryPath('ar', 'MA'), 'overview')).toBe(
-      '/ar/country/ma',
+      '/ar/country/morocco',
     );
     const french = countryDirectoryPath('fr', 'MA');
-    expect(countryDirectoryHref(french, 'overview')).toBe('/fr/country/ma');
-    expect(countryDirectoryHref(french, 'competitions')).toBe('/fr/country/ma?view=competitions');
+    expect(countryDirectoryHref(french, 'overview')).toBe('/fr/country/morocco');
+    expect(countryDirectoryHref(french, 'competitions')).toBe(
+      '/fr/country/morocco?view=competitions',
+    );
   });
 
   it.each([
@@ -31,7 +33,7 @@ describe('Morocco directory URLs', () => {
     const selected = countryDirectorySelection({ tab: 'results', squad: '31', day: '2026-11-23' });
     expect(selected).toEqual({ status: 'results', squad: 31, day: '2026-11-23' });
     expect(countryDirectoryHref(countryDirectoryPath('fr', 'MA'), 'matches', selected)).toBe(
-      '/fr/country/ma?view=matches&tab=results&squad=31&day=2026-11-23',
+      '/fr/country/morocco?view=matches&tab=results&squad=31&day=2026-11-23',
     );
   });
 

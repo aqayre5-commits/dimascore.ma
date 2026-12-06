@@ -1,5 +1,9 @@
 import type { Locale } from '../i18n/config';
-import { BOTOLA_COMPETITION_HUB, BOTOLA_LEGACY_AR_HUB } from './botola-calendar-urls';
+import {
+  BOTOLA_COMPETITION_HUB,
+  BOTOLA_LEGACY_AR_HUB,
+  BOTOLA_PREVIOUS_PUBLIC_HUB,
+} from './botola-calendar-urls';
 
 export const BOTOLA_URL_SEASON = 2026;
 
@@ -22,7 +26,12 @@ export function botolaRoundRenderer(locale: Locale, round: string): string {
 export function parseBotolaRoundPath(pathname: string) {
   const path = new URL(pathname, 'https://dimascore.invalid').pathname;
   for (const [locale, root] of Object.entries(legacyRoots) as [Locale, string][]) {
-    for (const prefix of [encodeURI(root) + '/', botolaRoundPath(locale, '')]) {
+    const prefixes = [
+      `${encodeURI(root)}/`,
+      `/${locale}${BOTOLA_PREVIOUS_PUBLIC_HUB}/${BOTOLA_URL_SEASON}/round/`,
+      botolaRoundPath(locale, ''),
+    ];
+    for (const prefix of prefixes) {
       if (!path.startsWith(prefix)) continue;
       const round = path.slice(prefix.length);
       if (/^[1-9]\d*$/.test(round)) return { locale, round };
