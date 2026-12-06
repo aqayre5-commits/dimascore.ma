@@ -254,6 +254,7 @@ export async function renderLeaguePage(
   const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
   const isBotola2 = competition.id === LEAGUE_IDS.BOTOLA_2;
   const showRoundNavigation = isBotolaPilot || isBotola2;
+  const showRoundBreadcrumb = requestedRound != null && (isBotola || isBotola2);
   const editionPath = isBotolaPilot
     ? BOTOLA_COMPETITION_HUB[locale]
     : competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
@@ -273,7 +274,7 @@ export async function renderLeaguePage(
             ),
           },
         ]
-      : showRoundNavigation && requestedRound != null
+      : showRoundBreadcrumb
         ? [
             { label: competitionName, href: editionPath },
             { label: tL('roundNumber', { n: requestedRound }) },
@@ -332,7 +333,7 @@ export async function renderLeaguePage(
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          {(showRoundNavigation || section) && (
+          {(showRoundNavigation || showRoundBreadcrumb || section) && (
             <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           )}
           <CompetitionPage

@@ -7,6 +7,7 @@ import { TeamMark } from '@/components/shared/TeamMark';
 import { ScorePair } from '@/components/shared/ScorePair';
 import { useLiveMatch } from '@/components/match/MatchLiveUpdater';
 import { useFollows } from '@/hooks/useFollows';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { formatLiveMinute, matchDisplayPhase, presentMatchStatus } from '@/lib/match-status';
 import {
   buildIncidents,
@@ -202,7 +203,13 @@ export function MatchScoreCard({
           </span>
         )}
         {m.roundLabel && (
-          <span className="mc-round">
+          <span
+            className={
+              m.competition.id === LEAGUE_IDS.BOTOLA_PRO_1
+                ? 'mc-round mc-round--botola'
+                : 'mc-round'
+            }
+          >
             {m.roundHref ? <a href={m.roundHref}>{m.roundLabel}</a> : m.roundLabel}
           </span>
         )}

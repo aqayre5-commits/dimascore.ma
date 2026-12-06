@@ -203,21 +203,17 @@ export function CompetitionPage({
 
   const matchweeks = useMemo(
     () =>
-      buildMatchweekOptions(
-        patched,
-        rounds,
-        locale,
-        (n, label) => (isBotola ? null : localizeRound(label, locale)) || t('roundNumber', { n }),
-      ),
-    [patched, rounds, locale, t, isBotola],
+      buildMatchweekOptions(patched, rounds, locale, (n, label) => {
+        if (isBotola) {
+          return locale === 'en'
+            ? tTracker('shortMatchweek', { number: n })
+            : t('roundNumber', { n });
+        }
+        return localizeRound(label, locale) || t('roundNumber', { n });
+      }),
+    [patched, rounds, locale, t, tTracker, isBotola],
   );
   const currentWeek = matchweeks.find((w) => w.roundNumber === round) ?? matchweeks[0];
-  const selectedRoundLabel =
-    currentWeek && isBotola && locale === 'en'
-      ? [tTracker('shortMatchweek', { number: currentWeek.roundNumber }), currentWeek.rangeLabel]
-          .filter(Boolean)
-          .join(' · ')
-      : currentWeek?.openLabel;
 
   const dayFixtures = useMemo(
     () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
@@ -416,8 +412,9 @@ export function CompetitionPage({
                       value={String(currentWeek.roundNumber)}
                       onChange={(v) => setRound(Number(v))}
                       display={
-                        (isBotola ? selectedRoundLabel : currentWeek.rangeLabel) ||
-                        currentWeek.openLabel
+                        isBotola
+                          ? currentWeek.openLabel
+                          : currentWeek.rangeLabel || currentWeek.openLabel
                       }
                     >
                       {matchweeks.map((w) => (

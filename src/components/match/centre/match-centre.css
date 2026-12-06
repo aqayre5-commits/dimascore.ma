@@ -1166,9 +1166,16 @@
     width: 24px;
     height: 24px;
   }
-  /* Hide the round (and its · separator) so the competition name can sit on one line. */
-  .mc .mc-round {
+  .mc .mc-round:not(.mc-round--botola) {
     display: none;
+  }
+  .mc .mc-round--botola {
+    flex-shrink: 0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .mc .mc-round--botola::before {
+    padding-inline-end: 7px;
   }
   .mc {
     --hero-stack-gap: 6px;
