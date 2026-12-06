@@ -1,7 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import { buildMatchSlug } from '@/lib/seo/match-slug';
+import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
+import { buildMatchSlug, matchPathFromSlug } from '@/lib/seo/match-slug';
 import {
   playerIndexableSitemapCondition,
   teamIndexableSitemapCondition,
@@ -18,7 +19,10 @@ import { BASE_URL } from '@/lib/constants/site';
 import { getDirectoryCountries } from '@/lib/directory/country';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { teamHref } from '@/lib/team/hub-paths';
-import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
+import {
+  BOTOLA_SEASON_OPENER_COMPETITION_ID,
+  botolaSeasonOpenerPath,
+} from '@/lib/seo/botola-season-opener';
 import { botolaClassementPath } from '@/lib/seo/botola-classement';
 import { botola2ClassementPath } from '@/lib/seo/botola-2-classement';
 import { botolaMatchsPath } from '@/lib/seo/botola-matchs';
@@ -299,7 +303,10 @@ async function staticEntries(): Promise<Entry[]> {
       }
       for (const round of indexable) {
         addCompetitionPath(
-          (loc) => `${editionPath(loc)}/round/${round}`,
+          (loc) =>
+            id === BOTOLA_SEASON_OPENER_COMPETITION_ID && year === BOTOLA_URL_SEASON
+              ? botolaRoundPath(loc, round)
+              : `${editionPath(loc)}/round/${round}`,
           {
             priority: 0.6,
             changeFrequency: 'weekly',
@@ -420,7 +427,7 @@ async function matchEntries(month: string, page: number): Promise<Entry[]> {
     LIMIT ${CHUNK_SIZE} OFFSET ${page * CHUNK_SIZE}`);
   return list.flatMap((m) => {
     const slug = buildMatchSlug(m.home_slug, m.away_slug, Number(m.id));
-    return entry((l) => `/${l}/match/${slug}`, {
+    return entry((l) => matchPathFromSlug(l, Number(m.id), slug), {
       priority: 0.5,
       changeFrequency: 'weekly',
       lastModified: toDate(m.lm),

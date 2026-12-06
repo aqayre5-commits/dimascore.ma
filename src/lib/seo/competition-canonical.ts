@@ -4,6 +4,8 @@
  * Botola Pro's Arabic canonical is the Latin hub, matching its hreflang cluster.
  */
 
+import { botolaRoundPath, BOTOLA_URL_SEASON } from './botola-round-urls';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
 import { buildCompetitionHref, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
@@ -36,10 +38,19 @@ export function competitionAlternates(
   currentYear: number | null = null,
   suffix = '',
 ) {
+  const botolaRound =
+    entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && year === BOTOLA_URL_SEASON
+      ? /^\/round\/([1-9]\d*)$/.exec(suffix)?.[1]
+      : undefined;
   const languages: Record<string, string> = Object.fromEntries(
     locales.map((loc) => [
       loc,
-      new URL(`${competitionEditionPath(entry, loc, year, currentYear)}${suffix}`, BASE_URL).href,
+      new URL(
+        botolaRound
+          ? botolaRoundPath(loc, botolaRound)
+          : `${competitionEditionPath(entry, loc, year, currentYear)}${suffix}`,
+        BASE_URL,
+      ).href,
     ]),
   );
   languages['x-default'] = languages[defaultLocale];

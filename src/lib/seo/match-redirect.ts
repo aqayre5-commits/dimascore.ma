@@ -1,5 +1,7 @@
 import { entityLookupKey, type EntityRef } from '@/lib/seo/entity-http';
 
+import { matchPathFromSlug } from './match-slug';
+
 type SlugLookup = (fixtureId: number) => Promise<string | null>;
 
 interface CacheEntry {
@@ -46,7 +48,5 @@ export async function resolveMatchDocument(
   } catch {
     return { error: 'unavailable' };
   }
-  return slug
-    ? { canonical: `/${ref.locale}/match/${encodeURIComponent(slug)}` }
-    : { error: 'missing' };
+  return slug ? { canonical: matchPathFromSlug(ref.locale, key.id, slug) } : { error: 'missing' };
 }

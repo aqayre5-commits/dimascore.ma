@@ -49,6 +49,27 @@ describe('competition routing before streaming', () => {
     expect(await resolve(`${BOTOLA}/2026`)).toBeNull();
   });
 
+  it('moves fixed Botola 2026 rounds permanently and keeps the seasonless route flexible', async () => {
+    const target = '/ar/بطولة/المغرب/البطولة-الاحترافية/2026/الجولة/9';
+    expect(await resolve('/ar/competition/maroc/botola-pro/2026/round/09')).toEqual({
+      kind: 'redirect',
+      pathname: target,
+      dropSeasonQuery: false,
+      status: 308,
+    });
+    expect(await resolve('/ar/competition/maroc/botola-pro/round/9')).toEqual({
+      kind: 'redirect',
+      pathname: target,
+      dropSeasonQuery: false,
+      status: 307,
+    });
+    expect(await resolve(encodeURI(target))).toBeNull();
+    expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/9')).toBeNull();
+    expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/30')).toEqual({
+      kind: 'missing',
+    });
+  });
+
   it('routes published leagues to the tracker and keeps the season on aliases', async () => {
     expect(
       await resolve('/en/competition/england/premier-league/tracker', 'season=2024'),

@@ -35,7 +35,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildSportsEventMatch } from '@/lib/seo/jsonld';
 import { getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
-import { buildMatchSlug } from '@/lib/seo/match-slug';
+import { buildMatchSlug, matchHref, matchPathFromSlug } from '@/lib/seo/match-slug';
 import { matchOgImageAlt, matchOgImageUrl } from '@/lib/og/og-urls';
 import { OG_SIZE } from '@/lib/og/og-size';
 import { sameAsForTeam, sameAsForCompetition } from '@/lib/constants/entity-links';
@@ -168,7 +168,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
   // Slug+ID canonical (Latin, identical across locales); the bare-id request 308s to this.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
-  const canonical = `${BASE_URL}/${locale}/match/${matchSlug}`;
+  const canonical = `${BASE_URL}${matchPathFromSlug(locale, fixtureId, matchSlug)}`;
   // Index policy (src/lib/seo/indexable.ts): same SQL as the sitemap. A finished match older
   // than FINISHED_MATCH_MAX_AGE_MONTHS is noindex, follow unless it is allow-listed and has data.
   const indexable = await isMatchIndexable(db, fixtureId, match.competition.id);
@@ -180,8 +180,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: {
       canonical,
       languages: {
-        ...Object.fromEntries(locales.map((l) => [l, `${BASE_URL}/${l}/match/${matchSlug}`])),
-        'x-default': `${BASE_URL}/${defaultLocale}/match/${matchSlug}`,
+        ...Object.fromEntries(
+          locales.map((l) => [l, `${BASE_URL}${matchPathFromSlug(l, fixtureId, matchSlug)}`]),
+        ),
+        'x-default': `${BASE_URL}${matchPathFromSlug(defaultLocale, fixtureId, matchSlug)}`,
       },
     },
     openGraph: {
@@ -225,8 +227,9 @@ export default async function MatchDetailPage({ params }: PageProps) {
   // Canonical slug+ID URL; 301 the legacy bare-id (or any stale name-part) to it. Resolution was
   // by the trailing ID, so the page still renders the right match regardless of the name-part.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
-  if (decodeURIComponent(rawId) !== matchSlug) {
-    permanentRedirect(`/${locale}/match/${matchSlug}`);
+  const matchPath = matchPathFromSlug(locale, fixtureId, matchSlug);
+  if (decodeURIComponent(rawId) !== decodeURIComponent(matchPath.split('/').at(-1)!)) {
+    permanentRedirect(matchPath);
   }
 
   const homeTeamId = match.homeTeam?.id ?? -1;
@@ -349,14 +352,14 @@ export default async function MatchDetailPage({ params }: PageProps) {
       <JsonLd
         graph={buildGraph(
           buildWebPage({
-            url: `${BASE_URL}/${typedLocale}/match/${matchSlug}`,
+            url: `${BASE_URL}${matchPath}`,
             name: `${home} - ${away} — ${compName}`,
             locale: typedLocale,
             baseUrl: BASE_URL,
             hasBreadcrumb: false,
           }),
           buildSportsEventMatch({
-            url: `${BASE_URL}/${typedLocale}/match/${matchSlug}`,
+            url: `${BASE_URL}${matchPath}`,
             name: matchH1,
             locale: typedLocale,
             homeName: home,
@@ -439,7 +442,7 @@ async function MatchPanels({ match }: { match: McMatch }) {
   const upcoming: McUpcoming[] = data.upcoming.map((f) => {
     return {
       id: f.id,
-      href: `/${typedLocale}/match/${buildMatchSlug(f.home?.slug, f.away?.slug, f.id)}`,
+      href: matchHref(typedLocale, { id: f.id, homeSlug: f.home?.slug, awaySlug: f.away?.slug }),
       iso: new Date(f.kickoffAt).toISOString(),
       home: {
         name: getTeamDisplayName(f.home, typedLocale),

@@ -1,15 +1,11 @@
 import type { Metadata } from 'next';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
-import { permanentRedirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { BotolaSeasonOpenerPage } from '@/components/seo/BotolaSeasonOpenerPage';
-import {
-  BOTOLA_SEASON_OPENER_SLUGS,
-  botolaSeasonOpenerPath,
-  botolaSeasonOpenerHreflang,
-} from '@/lib/seo/botola-season-opener';
+import { botolaSeasonOpenerPath, botolaSeasonOpenerHreflang } from '@/lib/seo/botola-season-opener';
 
 const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA' };
 
@@ -44,12 +40,20 @@ export async function generateBotolaSeasonOpenerMetadata(locale: string): Promis
   };
 }
 
-export async function renderBotolaSeasonOpenerRoute(locale: string, routeSlug: string) {
-  const typed = locale as Locale;
-  const canonicalSlug = BOTOLA_SEASON_OPENER_SLUGS[typed];
-  if (canonicalSlug && canonicalSlug !== routeSlug) {
-    permanentRedirect(botolaSeasonOpenerPath(typed));
-  }
-  setRequestLocale(locale);
-  return <BotolaSeasonOpenerPage locale={typed} />;
+type CalendarPageProps = { params: Promise<{ locale: string }> };
+
+export function botolaCalendarPage(expectedLocale: Locale) {
+  return {
+    async generateMetadata({ params }: CalendarPageProps) {
+      const { locale } = await params;
+      if (locale !== expectedLocale) notFound();
+      return generateBotolaSeasonOpenerMetadata(locale);
+    },
+    async Page({ params }: CalendarPageProps) {
+      const { locale } = await params;
+      if (locale !== expectedLocale) notFound();
+      setRequestLocale(locale);
+      return <BotolaSeasonOpenerPage locale={expectedLocale} />;
+    },
+  };
 }

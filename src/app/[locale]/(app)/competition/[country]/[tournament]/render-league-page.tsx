@@ -1,3 +1,9 @@
+import Link from 'next/link';
+import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
+import {
+  BOTOLA_SEASON_OPENER_COMPETITION_ID,
+  botolaSeasonOpenerPath,
+} from '@/lib/seo/botola-season-opener';
 import { Suspense } from 'react';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
@@ -257,10 +263,37 @@ export async function renderLeaguePage(
     snapshotTime,
   );
 
+  const isBotolaPilot =
+    competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID && seasonYear === BOTOLA_URL_SEASON;
+  const navigationRound = requestedRound ?? currentRound ?? 1;
+  const linkedRounds = isBotolaPilot
+    ? rounds.filter(({ roundNumber }) => Math.abs(roundNumber - navigationRound) <= 1)
+    : [];
+  const calendarLabel = isBotolaPilot
+    ? (await getTranslations({ locale, namespace: 'botolaClassement' }))('ctaCalendar')
+    : '';
+
   return (
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
+          {isBotolaPilot && (
+            <nav aria-label={calendarLabel} className="flex flex-wrap gap-4 px-4 py-2 text-sm">
+              <Link href={botolaSeasonOpenerPath(locale)} className="underline">
+                {calendarLabel}
+              </Link>
+              {linkedRounds.map(({ roundNumber }) => (
+                <Link
+                  key={roundNumber}
+                  href={botolaRoundPath(locale, roundNumber)}
+                  aria-current={requestedRound === roundNumber ? 'page' : undefined}
+                  className="underline"
+                >
+                  {tL('roundNumber', { n: roundNumber })}
+                </Link>
+              ))}
+            </nav>
+          )}
           <CompetitionPage
             locale={locale}
             competitionId={competition.id}

@@ -1,3 +1,5 @@
+import { BOTOLA_URL_SEASON, botolaRoundPath, parseBotolaRoundPath } from './botola-round-urls';
+import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from './botola-season-opener';
 import { type Locale } from '@/lib/i18n/config';
 import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
 import { findEditionYearBySlug, getCupContentForSeason } from '@/lib/constants/cup-content';
@@ -26,7 +28,7 @@ import type { SeasonSnapshot } from './competition-season-redirect';
 type Resolution =
   | { kind: 'missing' }
   | { kind: 'unavailable' }
-  | { kind: 'redirect'; pathname: string; dropSeasonQuery: boolean; status: 301 | 308 };
+  | { kind: 'redirect'; pathname: string; dropSeasonQuery: boolean; status: 301 | 307 | 308 };
 
 const MISSING = { kind: 'missing' } as const;
 const COMPETITION_PREFIX = /^\/(fr|en|ar)\/competition(?:\/|$)/;
@@ -63,8 +65,12 @@ export async function resolveCompetitionRequest(
   loadSeasons: typeof lookupSeasonSnapshot = lookupSeasonSnapshot,
   loadRounds: typeof lookupCompetitionRounds = lookupCompetitionRounds,
 ): Promise<Resolution | null> {
-  if (!COMPETITION_PREFIX.test(pathname)) return null;
-  const route = parseCompetitionPath(pathname);
+  const botolaRound = parseBotolaRoundPath(pathname);
+  if (!botolaRound && !COMPETITION_PREFIX.test(pathname)) return null;
+  const competitionPath = botolaRound
+    ? `/${botolaRound.locale}/competition/maroc/botola-pro/${BOTOLA_URL_SEASON}/round/${botolaRound.round}`
+    : pathname;
+  const route = parseCompetitionPath(competitionPath);
   if (!route?.entry || !isCompetitionCountryAlias(route.entry, route.country)) return MISSING;
   const { entry, locale, suffix } = route;
   const competitionId = entry.competitionId;
@@ -72,7 +78,7 @@ export async function resolveCompetitionRequest(
   const redirect = (
     target: string,
     dropSeasonQuery = false,
-    status: 301 | 308 = 308,
+    status: 301 | 307 | 308 = 308,
   ): Resolution | null =>
     dropSeasonQuery || !samePath(pathname, target)
       ? { kind: 'redirect', pathname: target, dropSeasonQuery, status }
@@ -136,6 +142,9 @@ export async function resolveCompetitionRequest(
             ? THIRD_PLACE_SLUG
             : normalized;
         if (!available.has(canonicalRound)) return MISSING;
+        if (competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID && season === BOTOLA_URL_SEASON) {
+          return redirect(botolaRoundPath(locale, canonicalRound), false, seasonPath ? 308 : 307);
+        }
         canonicalSection = `/round/${canonicalRound}`;
       }
     }

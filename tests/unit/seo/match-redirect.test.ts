@@ -16,6 +16,17 @@ describe('resolveMatchDocument', () => {
     }
   });
 
+  it('consolidates Arabic pilot aliases on the same stable fixture ID', async () => {
+    const canonical = encodeURI('/ar/match/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759');
+    const lookup = async () => 'wydad-ac-maghreb-fes-1651759';
+    for (const path of ['/ar/match/1651759', '/ar/match/wydad-ac-maghreb-fes-1651759', canonical]) {
+      expect(await resolveMatchDocument(parseEntityPath(path)!, lookup)).toEqual({ canonical });
+    }
+    expect(await resolveMatchDocument(parseEntityPath('/fr/match/1651759')!, lookup)).toEqual({
+      canonical: '/fr/match/wydad-ac-maghreb-fes-1651759',
+    });
+  });
+
   it('uses a localized bare ID when the feed has no team slugs', async () => {
     expect(await resolveMatchDocument(parseEntityPath('/match/42')!, async () => '42')).toEqual({
       canonical: '/en/match/42',
