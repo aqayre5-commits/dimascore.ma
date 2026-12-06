@@ -1,5 +1,6 @@
 'use client';
 
+import { playerHref } from '@/lib/seo/person-paths';
 import {
   useCallback,
   useEffect,
@@ -247,8 +248,8 @@ export function TeamHub({
     [liveFixtures, team.id, now],
   );
   const compName = (id: number | null) => data.competitions.find((c) => c.id === id)?.name ?? '';
-  const playerHref = (slug: string | null | undefined) =>
-    slug ? `/${locale}/joueur/${slug}` : null;
+  const teamPlayerHref = (slug: string | null | undefined) =>
+    slug ? playerHref(locale, slug) : null;
   const timeZone = useViewerTimeZone();
   const featuredScorers =
     featured && featured.id === data.latestScorers?.fixtureId && !featured.awaitingUpdate
@@ -409,7 +410,7 @@ export function TeamHub({
     if (data.details.coach)
       rows.push([t(national ? 'coachNational' : 'coach'), <bdi key="c">{data.details.coach}</bdi>]);
     if (data.details.captain) {
-      const href = playerHref(data.details.captain.slug);
+      const href = teamPlayerHref(data.details.captain.slug);
       rows.push([
         t('captain'),
         href ? (
@@ -477,7 +478,7 @@ export function TeamHub({
   const rankTable = (compKey: number | 'all', metric: TallyMetric, limit: number) => {
     const entries = rankTallies(data.tallies, compKey, metric);
     const rows = (limit ? entries.slice(0, limit) : entries).map((e, index) => {
-      const href = playerHref(e.playerId != null ? data.playerSlugs[String(e.playerId)] : null);
+      const href = teamPlayerHref(e.playerId != null ? data.playerSlugs[String(e.playerId)] : null);
       const body = (
         <>
           <TeamMark
@@ -727,7 +728,7 @@ export function TeamHub({
               <tr key={p.id}>
                 <td className="nt-num">{p.number != null ? fmtNumber(p.number, locale) : ''}</td>
                 <th scope="row">
-                  <IntentLink href={`/${locale}/joueur/${p.slug}`} className="nt-person-link">
+                  <IntentLink href={playerHref(locale, p.slug)} className="nt-person-link">
                     <bdi>{p.name}</bdi>
                     {captain ? (
                       <span className="nt-capt" title={t('captain')} aria-label={t('captain')}>
@@ -906,7 +907,7 @@ export function TeamHub({
                           <th scope="row">
                             {m.player.slug ? (
                               <IntentLink
-                                href={`/${locale}/joueur/${m.player.slug}`}
+                                href={playerHref(locale, m.player.slug)}
                                 className="nt-person-link"
                               >
                                 <bdi>{m.player.name}</bdi>

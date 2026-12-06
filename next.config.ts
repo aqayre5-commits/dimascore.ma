@@ -1,5 +1,4 @@
 import type { NextConfig } from 'next';
-import { BOTOLA_CALENDAR_REDIRECTS } from './src/lib/seo/botola-calendar-urls';
 import createNextIntlPlugin from 'next-intl/plugin';
 
 const withNextIntl = createNextIntlPlugin('./src/lib/i18n/request.ts');
@@ -84,85 +83,6 @@ const nextConfig: NextConfig = {
         destination: '/fr/lions-abroad',
         permanent: true,
       },
-      ...BOTOLA_CALENDAR_REDIRECTS,
-      // IMP-008: Botola classement-primary — wrong-locale slugs
-      {
-        source: '/en/classement-botola-pro',
-        destination: '/en/botola-pro-standings',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-pro-standings',
-        destination: '/fr/classement-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-pro-standings',
-        destination: '/ar/classement-botola-pro',
-        permanent: true,
-      },
-      // Botola 2 classement-primary — wrong-locale slugs
-      {
-        source: '/en/classement-botola-2',
-        destination: '/en/botola-2-standings',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-2-standings',
-        destination: '/fr/classement-botola-2',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-2-standings',
-        destination: '/ar/classement-botola-2',
-        permanent: true,
-      },
-      // IMP-010: Botola Pro matchs / live-scores — query alias + wrong-locale slugs
-      {
-        source: '/fr/matchs-de-botola',
-        destination: '/fr/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/matchs-de-botola',
-        destination: '/ar/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/en/matchs-de-botola',
-        destination: '/en/botola-pro-matches',
-        permanent: true,
-      },
-      {
-        source: '/en/matchs-botola-pro',
-        destination: '/en/botola-pro-matches',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-pro-matches',
-        destination: '/fr/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-pro-matches',
-        destination: '/ar/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/en/botola-pro-fixtures',
-        destination: '/en/botola-pro-matches',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-pro-fixtures',
-        destination: '/fr/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-pro-fixtures',
-        destination: '/ar/matchs-botola-pro',
-        permanent: true,
-      },
       // dimascore.ma is the primary domain — served directly (no redirect).
       // www.dimascore.ma → apex (canonical, no www)
       {
@@ -193,6 +113,15 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: securityHeaders,
+      },
+      {
+        source: '/logos/flags/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+          },
+        ],
       },
       {
         source: '/api/(.*)',

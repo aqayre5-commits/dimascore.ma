@@ -2,13 +2,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { HomePage } from '@/components/home/HomePage';
 import type { HomeFeaturedSnapshot } from '@/lib/home/editorial-types';
 import type { HomeFixture } from '@/lib/home/model';
 import ar from '@/lib/i18n/messages/ar.json';
 
-it('renders the Arabic Home snapshot before applying a warm live cache', () => {
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ prefetch: vi.fn() }),
+}));
+
+it('renders the Arabic live snapshot and Botola leaders in the initial HTML', () => {
   const kickoffAt = new Date('2026-12-05T17:00:00Z');
   const now = Date.parse('2026-12-05T18:25:00Z');
   const fixture: HomeFixture = {
@@ -79,32 +84,90 @@ it('renders the Arabic Home snapshot before applying a warm live cache', () => {
       retry: ar.home.retryStats,
     },
   };
-  const home = createElement(HomePage, {
+  const props: ComponentProps<typeof HomePage> = {
     locale: 'ar',
     todayKey: '2026-12-05',
+    selectedDay: '2026-12-05',
     now,
-    dayKeys: ['2026-12-05'],
+    dayKeys: ['2026-12-04', '2026-12-05', '2026-12-06'],
     fixtures: [fixture],
     competitions: {},
     editorialOrder: [],
-    standings: [],
+    standings: [
+      {
+        id: 200,
+        season: 2026,
+        label: 'البطولة المغربية',
+        href: '/ar/leagues/botola-pro',
+        logo: null,
+        rows: [],
+      },
+      {
+        id: 39,
+        season: 2026,
+        label: 'الدوري الإنجليزي الممتاز',
+        href: '/ar/leagues/premier-league',
+        logo: null,
+        rows: [],
+      },
+    ],
+    initialTopScorers: {
+      competitionId: 200,
+      season: 2026,
+      players: [
+        {
+          id: 42,
+          slug: 'test-scorer-42',
+          name: 'هداف البطولة',
+          team: 'الوداد الرياضي',
+          teamLogo: null,
+          value: 8,
+        },
+      ],
+    },
     featured,
     labels,
-  });
+  };
   const intl: ComponentProps<typeof NextIntlClientProvider> = {
     locale: 'ar',
     timeZone: 'Africa/Casablanca',
     messages: ar,
     children: undefined,
   };
-  const html = renderToStaticMarkup(
-    createElement(
-      QueryClientProvider,
-      { client },
-      createElement(NextIntlClientProvider, intl, home),
-    ),
-  );
+  const render = (overrides: Partial<typeof props> = {}) =>
+    renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(
+          NextIntlClientProvider,
+          intl,
+          createElement(HomePage, { ...props, ...overrides }),
+        ),
+      ),
+    );
+  const html = render();
 
   expect(html.match(/>85′</g)).toHaveLength(2);
   expect(html).not.toContain('87′');
+  expect(html).toContain('هداف البطولة');
+  expect(html).toContain('test-scorer-42');
+  expect(html).not.toContain(ar.home.loadingStats);
+  expect(html).toContain('href="/ar/matches/2026-12-04"');
+  expect(html).toContain('href="/ar/matches/2026-12-06"');
+
+  const datedHeading = 'مباريات كرة القدم يوم 6 ديسمبر 2026';
+  const dated = render({
+    datedView: true,
+    selectedDay: '2026-12-06',
+    fixtures: [
+      fixture,
+      { ...fixture, id: 2, kickoffAt: new Date('2026-12-06T16:00:00Z'), statusCode: 'NS' },
+    ],
+    standings: [],
+    labels: { ...labels, heading: datedHeading },
+  });
+  expect(dated).toContain('<h1 id="home-matches-title">' + datedHeading);
+  expect(dated).toContain('href="/ar/match/2"');
+  expect(dated).not.toContain('href="/ar/match/1"');
 });

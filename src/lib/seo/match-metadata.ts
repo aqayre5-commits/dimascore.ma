@@ -1,15 +1,16 @@
-/**
- * SEO title + description templates for the match page, keyed on locale × match state.
- *
- * Copy mirrors the SEO blueprint (Section 01). Principles: keyword-first, hyphen/colon
- * separators (never pipes in the pairing), no brand suffix (match titles are long), and one
- * varying token per state — kickoff intent (upcoming), "en direct/live" (live), or the score
- * (finished) — so each snippet stays distinct and resists Google's title rewrites.
- *
- * Pure and framework-free so it can be unit-tested against fixture data.
- */
+import { presentMatchStatus } from '@/lib/match-status';
 
-export type MatchMetaState = 'upcoming' | 'live' | 'finished';
+type MatchStatusOnly =
+  | 'postponed'
+  | 'cancelled'
+  | 'abandoned'
+  | 'suspended'
+  | 'interrupted'
+  | 'awarded'
+  | 'walkover'
+  | 'tbd';
+
+export type MatchMetaState = 'upcoming' | 'live' | 'finished' | MatchStatusOnly;
 
 export interface MatchMetaInput {
   home: string;
@@ -19,12 +20,7 @@ export interface MatchMetaInput {
   state: MatchMetaState;
   homeScore?: number | null;
   awayScore?: number | null;
-  /**
-   * Short kick-off date in Morocco time ("20 Nov"). Makes upcoming titles and every description
-   * unique when the same pairing recurs (league legs, cups, seasons).
-   */
   dateLabel?: string | null;
-  /** Date with year ("20 Nov 2026"), used in finished-match descriptions; falls back to dateLabel. */
   dateLabelLong?: string | null;
 }
 
@@ -34,113 +30,162 @@ export interface MatchMeta {
 }
 
 interface TemplateVars {
-  home: string;
-  away: string;
+  pairing: string;
   comp: string;
-  /** "2–1" for a finished match; null otherwise (upcoming/live never read it). */
   score: string | null;
-  /** " (20 Nov)"-style suffix pieces; empty strings when no date is known. */
-  d: string;
-  dIn: string;
+  dateSuffix: string;
+  descriptionDate: string;
 }
 
-type Template = (v: TemplateVars) => MatchMeta;
+type PlayState = 'upcoming' | 'live' | 'finished';
 
-const TEMPLATES: Record<string, Record<MatchMetaState, Template>> = {
-  // No "TV channel" promises: DimaScore has no broadcaster data, so titles promise what the page
-  // actually shows (kick-off time, lineups, form, head-to-head).
+const TEMPLATES: Record<string, Record<PlayState, (v: TemplateVars) => MatchMeta>> = {
   fr: {
-    upcoming: ({ home, away, comp, d, dIn }) => ({
-      title: `${home} – ${away}${d} : compo probable, heure & face-à-face`,
-      description: `${home} – ${away} en ${comp}${dIn} : heure du coup d'envoi (heure marocaine), compo probable, forme récente et historique des confrontations.`,
+    upcoming: ({ pairing, comp, dateSuffix, descriptionDate }) => ({
+      title: `${pairing}${dateSuffix} : heure du match`,
+      description: `${pairing} en ${comp}${descriptionDate}. Retrouvez l’heure du coup d’envoi au Maroc et les informations du match.`,
     }),
-    live: ({ home, away, comp, dIn }) => ({
-      title: `${home} – ${away} en direct : score live & stats`,
-      description: `Score en direct de ${home} – ${away}${dIn} : buts minute par minute, compositions et statistiques live en ${comp}.`,
+    live: ({ pairing, comp, score, descriptionDate }) => ({
+      title: `${pairing} : score en direct`,
+      description: `Suivez le match ${pairing} en ${comp}${descriptionDate} : score en direct${score ? ` (${score})` : ''} et état du jeu.`,
     }),
-    finished: ({ home, away, comp, score, dIn }) => ({
-      title: `${home} ${score} ${away} : résumé, buts & stats`,
-      description: `Revivez ${home} ${score} ${away} en ${comp}${dIn} : buts, temps forts, compositions et statistiques complètes.`,
+    finished: ({ pairing, comp, score, descriptionDate }) => ({
+      title: `${pairing} : ${score ? 'résultat du match' : 'match terminé'}`,
+      description: score
+        ? `Résultat de ${pairing} en ${comp}${descriptionDate}. Consultez les détails du match.`
+        : `Le match ${pairing} en ${comp}${descriptionDate} est terminé. Le score final reste indisponible.`,
     }),
   },
   en: {
-    upcoming: ({ home, away, comp, d, dIn }) => ({
-      title: `${home} vs ${away}${d}: lineups, kickoff & head-to-head`,
-      description: `${home} vs ${away} in the ${comp}${dIn}: kickoff time (Morocco time), probable lineups, recent form and head-to-head history.`,
+    upcoming: ({ pairing, comp, dateSuffix, descriptionDate }) => ({
+      title: `${pairing}${dateSuffix}: kickoff time`,
+      description: `${pairing} in ${comp}${descriptionDate}. See the kickoff time in Morocco and match details.`,
     }),
-    live: ({ home, away, comp, dIn }) => ({
-      title: `${home} vs ${away} live score & stats`,
-      description: `Live score of ${home} vs ${away}${dIn}: goals minute by minute, lineups and live match statistics in the ${comp}.`,
+    live: ({ pairing, comp, score, descriptionDate }) => ({
+      title: `${pairing}: live score`,
+      description: `Follow ${pairing} in ${comp}${descriptionDate} for the live score${score ? ` (${score})` : ''} and match status.`,
     }),
-    finished: ({ home, away, comp, score, dIn }) => ({
-      title: `${home} ${score} ${away}: recap, goals & stats`,
-      description: `Relive ${home} ${score} ${away} in the ${comp}${dIn}: goals, key moments, lineups and full match statistics.`,
+    finished: ({ pairing, comp, score, descriptionDate }) => ({
+      title: `${pairing}: ${score ? 'match result' : 'match ended'}`,
+      description: score
+        ? `Result of ${pairing} in ${comp}${descriptionDate}. See the match details.`
+        : `${pairing} in ${comp}${descriptionDate} has ended. The final score is unavailable.`,
     }),
   },
   ar: {
-    upcoming: ({ home, away, comp, d, dIn }) => ({
-      title: `${home} ضد ${away}${d}: التشكيلة المتوقعة والموعد والمواجهات المباشرة`,
-      description: `مباراة ${home} ضد ${away} في ${comp}${dIn}: موعد الانطلاق بتوقيت المغرب والتشكيلة المتوقعة والفورمة الأخيرة وتاريخ المواجهات.`,
+    upcoming: ({ pairing, comp, dateSuffix, descriptionDate }) => ({
+      title: `${pairing}${dateSuffix}: موعد المباراة`,
+      description: `مباراة ${pairing} في ${comp}${descriptionDate}. تابع موعد الانطلاق بتوقيت المغرب وتفاصيل المباراة.`,
     }),
-    live: ({ home, away, comp, dIn }) => ({
-      title: `${home} ضد ${away} بث مباشر: النتيجة لحظة بلحظة`,
-      description: `النتيجة المباشرة لمباراة ${home} ضد ${away}${dIn}: الأهداف لحظة بلحظة والتشكيلات والإحصائيات المباشرة في ${comp}.`,
+    live: ({ pairing, comp, score, descriptionDate }) => ({
+      title: `${pairing}: النتيجة المباشرة`,
+      description: `تابع مباراة ${pairing} في ${comp}${descriptionDate} لمعرفة النتيجة المباشرة${score ? ` (${score})` : ''} وحالة المباراة.`,
     }),
-    finished: ({ home, away, comp, score, dIn }) => ({
-      title: `${home} ${score} ${away}: ملخص المباراة والأهداف`,
-      description: `ملخص مباراة ${home} و${away} (${score}) في ${comp}${dIn}: الأهداف وأبرز اللقطات والتشكيلات والإحصائيات الكاملة.`,
+    finished: ({ pairing, comp, score, descriptionDate }) => ({
+      title: `${pairing}: ${score ? 'نتيجة المباراة' : 'انتهت المباراة'}`,
+      description: score
+        ? `نتيجة مباراة ${pairing} في ${comp}${descriptionDate}. اطلع على تفاصيل المباراة.`
+        : `انتهت مباراة ${pairing} في ${comp}${descriptionDate}. النتيجة النهائية غير متوفرة.`,
     }),
   },
 };
-function hasScore(a?: number | null, b?: number | null): boolean {
-  return typeof a === 'number' && typeof b === 'number';
+
+const STATUS_COPY: Record<string, Record<MatchStatusOnly, string>> = {
+  en: {
+    postponed: 'Match postponed',
+    cancelled: 'Match cancelled',
+    abandoned: 'Match abandoned',
+    suspended: 'Match suspended',
+    interrupted: 'Match interrupted',
+    awarded: 'Result awarded',
+    walkover: 'Walkover',
+    tbd: 'Kickoff to be confirmed',
+  },
+  fr: {
+    postponed: 'Match reporté',
+    cancelled: 'Match annulé',
+    abandoned: 'Match abandonné',
+    suspended: 'Match suspendu',
+    interrupted: 'Match interrompu',
+    awarded: 'Résultat attribué',
+    walkover: 'Forfait',
+    tbd: 'Coup d’envoi à confirmer',
+  },
+  ar: {
+    postponed: 'المباراة مؤجلة',
+    cancelled: 'المباراة ملغاة',
+    abandoned: 'المباراة متوقفة نهائيًا',
+    suspended: 'المباراة معلّقة',
+    interrupted: 'المباراة متوقفة مؤقتًا',
+    awarded: 'حُسمت النتيجة بقرار إداري',
+    walkover: 'حُسمت المباراة بالانسحاب',
+    tbd: 'موعد الانطلاق قيد التأكيد',
+  },
+};
+
+/** The page should describe the recorded status even when no score is available. */
+export function getMatchContentState(
+  statusCode: string,
+  homeScore?: number | null,
+  awayScore?: number | null,
+): MatchMetaState {
+  const code = statusCode.toUpperCase();
+  const status = presentMatchStatus(code, { home: homeScore, away: awayScore });
+  if (status.kind === 'live') return 'live';
+  if (code === 'FT' || code === 'AET' || code === 'PEN') return 'finished';
+  return status.kind === 'status' &&
+    status.labelKey !== 'fullTime' &&
+    status.labelKey !== 'extraTime' &&
+    status.labelKey !== 'penalties'
+    ? status.labelKey
+    : 'upcoming';
 }
 
-/**
- * Build the localized, state-varied match title + description. A "finished" match with no score
- * on record falls back to the neutral (upcoming) pairing rather than rendering "undefined".
- * Unknown locales fall back to French (the primary market).
- */
-export function buildMatchMeta(input: MatchMetaInput): MatchMeta {
-  const score = hasScore(input.homeScore, input.awayScore)
+function scoreFor(input: MatchMetaInput): string | null {
+  return typeof input.homeScore === 'number' && typeof input.awayScore === 'number'
     ? `${input.homeScore}–${input.awayScore}`
     : null;
-  const state: MatchMetaState = input.state === 'finished' && !score ? 'upcoming' : input.state;
-  const byLocale = TEMPLATES[input.locale] ?? TEMPLATES.fr;
+}
+
+function pairingFor(input: MatchMetaInput, score: string | null): string {
+  const separator = input.locale === 'en' ? 'vs' : input.locale === 'ar' ? 'ضد' : '–';
+  return `${input.home} ${score ?? separator} ${input.away}`;
+}
+
+export function matchStatusCopy(input: Pick<MatchMetaInput, 'locale' | 'state'>): string | null {
+  if (input.state === 'upcoming' || input.state === 'live' || input.state === 'finished')
+    return null;
+  return (STATUS_COPY[input.locale] ?? STATUS_COPY.fr)[input.state];
+}
+
+export function buildMatchMeta(input: MatchMetaInput): MatchMeta {
+  const { locale, state, competition: comp } = input;
+  const score = scoreFor(input);
+  const pairing = pairingFor(input, state === 'finished' ? score : null);
+  if (state !== 'upcoming' && state !== 'live' && state !== 'finished') {
+    const label = (STATUS_COPY[locale] ?? STATUS_COPY.fr)[state];
+    return {
+      title: `${pairing} — ${label}`,
+      description: `${pairing} — ${comp}. ${label}.`,
+    };
+  }
+
   const date = input.dateLabel?.trim();
-  const d = date ? ` (${date})` : '';
-  // Finished descriptions carry the year ("le 20 nov. 2026"); titles keep the short date.
   const descDate = (state === 'finished' ? input.dateLabelLong?.trim() : null) || date;
-  const dIn = descDate
-    ? input.locale === 'ar'
-      ? ` يوم ${descDate}`
-      : input.locale === 'en'
-        ? ` on ${descDate}`
-        : ` le ${descDate}`
+  const descriptionDate = descDate
+    ? ` ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'on' : 'le'} ${descDate}`
     : '';
-  return byLocale[state]({
-    home: input.home,
-    away: input.away,
-    comp: input.competition,
+  return (TEMPLATES[locale] ?? TEMPLATES.fr)[state]({
+    pairing,
+    comp,
     score,
-    d,
-    dIn,
+    dateSuffix: date ? ` (${date})` : '',
+    descriptionDate,
   });
 }
 
-/**
- * On-page <h1> for the match page — keyword-first, state-varied, no brand suffix (distinct from the
- * <title>, which carries the SERP copy). Finished shows the score; upcoming/live show the fixture
- * name with the locale's separator. Mirrors buildMatchMeta's finished-without-score fallback.
- */
 export function buildMatchH1(input: MatchMetaInput): string {
-  const score = hasScore(input.homeScore, input.awayScore)
-    ? `${input.homeScore}–${input.awayScore}`
-    : null;
-  const vs = input.locale === 'en' ? 'vs' : input.locale === 'ar' ? 'ضد' : '–';
-  const fixture =
-    input.state === 'finished' && score
-      ? `${input.home} ${score} ${input.away}`
-      : `${input.home} ${vs} ${input.away}`;
-  return `${fixture} — ${input.competition}`;
+  const pairing = pairingFor(input, input.state === 'finished' ? scoreFor(input) : null);
+  const status = matchStatusCopy(input);
+  return [pairing, input.competition, status].filter(Boolean).join(' — ');
 }

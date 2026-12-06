@@ -14,13 +14,13 @@ describe('Morocco hub cross-links', () => {
     expect(links.map((l) => l.key)).not.toContain('lionsAbroad');
     expect(links.map((l) => l.href)).toEqual(
       expect.arrayContaining([
-        '/fr/selection/morocco-31',
-        '/fr/edition/maroc',
-        '/fr/classement-botola-pro',
-        '/fr/competition/maroc/botola-pro',
+        '/fr/national-team/morocco-31',
+        '/fr/country/ma',
+        '/fr/leagues/botola-pro/standings',
+        '/fr/leagues/botola-pro',
       ]),
     );
-    expect(moroccoHubHref('botolaStandings', 'en')).toBe('/en/botola-pro-standings');
+    expect(moroccoHubHref('botolaStandings', 'en')).toBe('/en/leagues/botola-pro/standings');
     for (const l of moroccoHubLinks('ar')) expect(l.href.startsWith('/ar/')).toBe(true);
     expect(moroccoHubLinks('en')).toHaveLength(8);
   });
@@ -28,14 +28,14 @@ describe('Morocco hub cross-links', () => {
   it('uses the real localized competition URLs the site links to', () => {
     const href = (locale: 'en' | 'fr' | 'ar', key: string) =>
       moroccoHubLinks(locale).find((l) => l.key === key)?.href;
-    expect(href('en', 'botola')).toBe('/en/competition/morocco/botola-pro');
-    expect(href('fr', 'botola')).toBe('/fr/competition/maroc/botola-pro');
-    expect(href('ar', 'botola')).toBe('/ar/بطولة/المغرب/البطولة-الاحترافية');
-    expect(href('en', 'afcon')).toBe('/en/competition/caf/afcon-2025');
-    expect(href('fr', 'afcon')).toBe('/fr/competition/caf/can-2025');
-    expect(href('ar', 'afcon')).toBe('/ar/competition/كاف/كأس-أمم-إفريقيا-2025');
-    expect(href('en', 'worldCup')).toBe('/en/competition/fifa/world-cup-2026');
-    expect(href('ar', 'worldCup')).toBe('/ar/competition/فيفا/كأس-العالم-2026');
+    expect(href('en', 'botola')).toBe('/en/leagues/botola-pro');
+    expect(href('fr', 'botola')).toBe('/fr/leagues/botola-pro');
+    expect(href('ar', 'botola')).toBe('/ar/leagues/botola-pro');
+    expect(href('en', 'afcon')).toBe('/en/competitions/afcon-2025');
+    expect(href('fr', 'afcon')).toBe('/fr/competitions/afcon-2025');
+    expect(href('ar', 'afcon')).toBe('/ar/competitions/afcon-2025');
+    expect(href('en', 'worldCup')).toBe('/en/competitions/world-cup-2026');
+    expect(href('ar', 'worldCup')).toBe('/ar/competitions/world-cup-2026');
     for (const locale of ['en', 'fr', 'ar'] as const)
       for (const l of moroccoHubLinks(locale)) expect(l.href).not.toMatch(/\/x\/|undefined|null/);
   });

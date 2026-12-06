@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { eq, and, asc, inArray } from 'drizzle-orm';
+import { eq, and, asc, inArray, lt } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
@@ -518,6 +518,7 @@ export async function getHeadToHead(
   teamAId: number,
   teamBId: number,
   excludeFixtureId: number,
+  beforeKickoffAt?: Date,
 ): Promise<H2HFixture[]> {
   const rows = await db
     .select({
@@ -537,6 +538,7 @@ export async function getHeadToHead(
     .where(
       and(
         sql`${schema.fixtures.id} != ${excludeFixtureId}`,
+        beforeKickoffAt ? lt(schema.fixtures.kickoffAt, beforeKickoffAt) : undefined,
         inArray(schema.fixtures.statusCode, ['FT', 'AET', 'PEN']),
         sql`(
           (${schema.fixtures.homeTeamId} = ${teamAId} AND ${schema.fixtures.awayTeamId} = ${teamBId})

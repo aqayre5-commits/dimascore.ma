@@ -9,7 +9,7 @@ import { AFCON_2027_LOGO, resolveCompetitionHeaderLogo } from '@/lib/constants/c
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
-import { competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
 import { db } from '@/lib/db/client';
@@ -140,8 +140,6 @@ export async function renderDomesticCupPage(
   entry: MegaMenuEntry,
   locale: Locale,
   rawLocale: string,
-  rawCountry: string,
-  rawTournament: string,
   seasonParam?: string,
   initialRoundSlug?: string | null,
   bracket = false,
@@ -181,7 +179,7 @@ export async function renderDomesticCupPage(
   const invertLogo = DARK_LOGOS.has(competition.id) && logoSrc !== AFCON_2027_LOGO;
   const countryName = getLeagueCountryName(competition.countryCode, locale);
   const flag = countryFlagSrc(competition.countryCode);
-  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
+  const basePath = canonicalCompetitionPath(entry, locale);
 
   if (!seasonYear) {
     return (

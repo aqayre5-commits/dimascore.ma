@@ -1,3 +1,4 @@
+import { playerHref } from '@/lib/seo/person-paths';
 import Link from 'next/link';
 import type { MoroccanPerformance } from '@/lib/db/queries/right-rail';
 import type { Locale } from '@/lib/i18n/config';
@@ -8,12 +9,9 @@ interface Props {
   performances: MoroccanPerformance[];
   locale: Locale;
   labels: {
-    lionsAbroad: string;
-    last48h: string;
     goal: string;
     assist: string;
     cleanSheet: string;
-    viewAll: string;
   };
 }
 
@@ -22,22 +20,6 @@ export function HomeLionsAbroad({ performances, locale, labels }: Props) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-border-subtle bg-bg-surface">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
-          {labels.lionsAbroad}
-        </h2>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-text-tertiary">{labels.last48h}</span>
-          <Link
-            href={`/${locale}/lions-abroad`}
-            className="text-[10px] font-medium text-accent-azure hover:underline"
-          >
-            {labels.viewAll}
-          </Link>
-        </div>
-      </div>
-
       {/* Players */}
       <div className="divide-y divide-border-subtle">
         {performances.map((p) => {
@@ -46,7 +28,7 @@ export function HomeLionsAbroad({ performances, locale, labels }: Props) {
           return (
             <Link
               key={`${p.playerId}-${p.fixtureId}`}
-              href={`/${locale}/joueur/${p.playerSlug}`}
+              href={playerHref(locale, p.playerSlug)}
               className="flex items-start gap-2.5 px-4 py-2.5 transition-colors hover:bg-bg-surface-2"
             >
               {/* Player photo */}

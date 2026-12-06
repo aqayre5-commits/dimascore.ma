@@ -1,20 +1,28 @@
-import { parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { canShowHomeDate, homeDateHref, isHomeDateKey } from '@/lib/home/date-routes';
+import { toSiteDateKey } from '@/lib/utils/date';
+import { botolaRoundRenderer, parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { resolveBotolaCalendarPath } from '@/lib/seo/botola-calendar-urls';
 import {
-  BOTOLA_AR_HUB_PATH,
-  BOTOLA_AR_RENDER_HUB,
-  BOTOLA_CALENDAR_PATHS,
-  isBotolaCalendarPath,
-} from '@/lib/seo/botola-calendar-urls';
+  botolaSectionPath,
+  botolaSectionRenderer,
+  parseBotolaSectionPath,
+} from '@/lib/seo/botola-section-urls';
+import {
+  competitionRendererPath,
+  isCompetitionCountryAlias,
+  parseCompetitionPath,
+} from '@/lib/seo/competition-canonical';
+import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import { parseLeagueSection } from '@/lib/seo/competition-tab-redirects';
 import { type NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { routing } from '@/lib/i18n/routing';
-import type { Locale } from '@/lib/i18n/config';
+import { locales, type Locale } from '@/lib/i18n/config';
 import { getAdminSession } from '@/lib/auth/admin';
-import { lookupCanonicalSlug } from '@/lib/seo/slug-redirect-lookup';
-import { parseSlugRedirect, slugRedirectPath } from '@/lib/seo/slug-redirect';
+import { resolvePersonDocument } from '@/lib/seo/slug-redirect-lookup';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
-import { BOTOLA_AR_MATCH_PREFIX, switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
+import { botolaFixtureRenderPath, switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
 import { resolveMatchDocument } from '@/lib/seo/match-redirect';
 import { lookupMatchSlug } from '@/lib/seo/match-slug-lookup';
 import {
@@ -50,22 +58,46 @@ function routeError(locale: Locale, existence: Exclude<Existence, 'found'>) {
   return new NextResponse(http.body, { status: http.status, headers: http.headers });
 }
 
-function rewriteArabicPage(request: NextRequest, pathname: string) {
+function rewriteLocalizedPage(request: NextRequest, pathname: string, locale: Locale) {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
   const headers = new Headers(request.headers);
-  headers.set('X-NEXT-INTL-LOCALE', 'ar');
+  headers.set('X-NEXT-INTL-LOCALE', locale);
   return NextResponse.rewrite(url, { request: { headers } });
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // `/` must not 307 based on Accept-Language. One permanent redirect, always English.
+  // Explicit locale URLs never depend on preferences. The bare homepage can honor
+  // a saved choice, while a first visit or crawler gets the stable default.
   if (pathname === '/') {
     const url = request.nextUrl.clone();
-    url.pathname = `/${routing.defaultLocale}`;
-    return NextResponse.redirect(url, 308);
+    const saved = request.cookies.get('NEXT_LOCALE')?.value;
+    const preferred = locales.find((locale) => locale === saved);
+    url.pathname = `/${preferred ?? routing.defaultLocale}`;
+    const response = NextResponse.redirect(url, preferred ? 307 : 308);
+    response.headers.set('Vary', 'Cookie');
+    if (preferred) response.headers.set('Cache-Control', 'private, no-store');
+    return response;
+  }
+
+  const home = /^\/(ar|en|fr)$/.exec(pathname);
+  const dateRoute = /^\/(ar|en|fr)\/matches(?:\/(.*))?$/.exec(pathname);
+  if (home || dateRoute) {
+    const locale = (home?.[1] ?? dateRoute?.[1]) as Locale;
+    const today = toSiteDateKey(new Date());
+    const day = dateRoute ? (dateRoute[2] ?? '') : request.nextUrl.searchParams.get('day');
+    if (dateRoute && (!day || !canShowHomeDate(day, today))) return routeError(locale, 'missing');
+    if (day && isHomeDateKey(day) && canShowHomeDate(day, today)) {
+      const destination = day === today ? `/${locale}` : homeDateHref(locale, day);
+      if (pathname !== destination || request.nextUrl.searchParams.has('day')) {
+        const url = request.nextUrl.clone();
+        url.pathname = destination;
+        url.searchParams.delete('day');
+        return NextResponse.redirect(url, day === today ? 307 : 308);
+      }
+    }
   }
 
   const countryRoute = parseCountryDirectoryPath(pathname);
@@ -83,7 +115,7 @@ export async function middleware(request: NextRequest) {
     );
     if (existence !== 'found') return routeError(locale, existence);
     const renderer = countryDirectoryRenderPath(locale, code);
-    if (locale === 'ar' && renderer !== pathname) return rewriteArabicPage(request, renderer);
+    if (renderer !== pathname) return rewriteLocalizedPage(request, renderer, locale);
   }
 
   const team = parseTeamRequest(pathname);
@@ -95,15 +127,14 @@ export async function middleware(request: NextRequest) {
       url.pathname = result.destination;
       return NextResponse.redirect(url, 308);
     }
+    if (result.renderer) return rewriteLocalizedPage(request, result.renderer, team.locale);
   }
 
-  const localizedMatch = pathname.startsWith(BOTOLA_AR_MATCH_PREFIX);
+  const matchRenderer = botolaFixtureRenderPath(pathname);
+  const localizedMatch = matchRenderer !== pathname;
   if (localizedMatch && !switchBotolaFixtureLocale(pathname, 'ar')) {
     return routeError('ar', 'missing');
   }
-  const matchRenderer = localizedMatch
-    ? '/ar/match/' + pathname.slice(BOTOLA_AR_MATCH_PREFIX.length)
-    : pathname;
   const malformedLocale = malformedEntityLocale(matchRenderer);
   if (malformedLocale) return routeError(malformedLocale, 'missing');
 
@@ -117,32 +148,64 @@ export async function middleware(request: NextRequest) {
         url.pathname = result.canonical;
         return NextResponse.redirect(url, 308);
       }
-      if (localizedMatch) return rewriteArabicPage(request, matchRenderer);
+    } else if (entity.kind === 'player' || entity.kind === 'coach') {
+      const result = await resolvePersonDocument(entity);
+      if ('error' in result) return routeError(entity.locale, result.error);
+      if (pathname !== result.canonical) {
+        const url = request.nextUrl.clone();
+        url.pathname = result.canonical;
+        return NextResponse.redirect(url, 308);
+      }
+      return rewriteLocalizedPage(request, result.renderer, entity.locale);
     } else {
       const existence = await resolveExistence(entityCacheKey(entity), () => lookupEntity(entity));
       if (existence !== 'found') return routeError(entity.locale, existence);
     }
   }
 
-  // Renamed player and coach URLs redirect before rendering.
-  const slugRef = team ? null : parseSlugRedirect(pathname);
-  if (slugRef) {
-    try {
-      const canonical = await lookupCanonicalSlug(slugRef);
-      const target = slugRedirectPath(slugRef, canonical);
-      if (target) {
-        const url = request.nextUrl.clone();
-        url.pathname = target;
-        return NextResponse.redirect(url, 301);
-      }
-    } catch {
-      // fail open
+  if (pathname.startsWith('/ar/botola-2026-render/')) return routeError('ar', 'missing');
+  const privateLeague = /^\/(ar|en|fr)\/league-view(?:\/|$)/.exec(pathname);
+  if (privateLeague) return routeError(privateLeague[1] as Locale, 'missing');
+
+  const calendar = resolveBotolaCalendarPath(pathname);
+  if (calendar) {
+    if (calendar.canonical !== pathname) {
+      const url = request.nextUrl.clone();
+      url.pathname = calendar.canonical;
+      return NextResponse.redirect(url, 308);
     }
+    return rewriteLocalizedPage(request, calendar.renderer, calendar.locale);
   }
 
-  if (pathname.startsWith('/ar/botola-2026-render/')) return routeError('ar', 'missing');
-  const arabicCalendar = pathname === encodeURI(BOTOLA_CALENDAR_PATHS.ar);
-  if (isBotolaCalendarPath(pathname) && !arabicCalendar) return intlMiddleware(request);
+  const competitionRoute = parseCompetitionPath(pathname);
+  const validCompetition =
+    competitionRoute?.entry &&
+    isCompetitionCountryAlias(competitionRoute.entry, competitionRoute.country)
+      ? competitionRoute.entry
+      : undefined;
+  const localePart = /^\/(ar|en|fr)(?=\/|$)/.exec(pathname)?.[1] as Locale | undefined;
+  const legacyCompetitionSection =
+    validCompetition?.competitionId === 200 &&
+    competitionRoute &&
+    ['/fixtures', '/standings'].includes(competitionRoute.suffix)
+      ? `/leagues/botola-pro${competitionRoute.suffix}`
+      : validCompetition?.competitionId === 201 &&
+          competitionRoute &&
+          competitionRoute.suffix === '/standings'
+        ? '/leagues/botola-2/standings'
+        : null;
+  const section =
+    localePart &&
+    parseBotolaSectionPath(legacyCompetitionSection ?? pathname.slice(localePart.length + 1));
+  if (localePart && section && (!competitionRoute || !request.nextUrl.searchParams.has('season'))) {
+    const canonical = botolaSectionPath(localePart, section);
+    if (canonical !== pathname) {
+      const url = request.nextUrl.clone();
+      url.pathname = canonical;
+      return NextResponse.redirect(url, 308);
+    }
+    return rewriteLocalizedPage(request, botolaSectionRenderer(localePart, section), localePart);
+  }
 
   const competition = await resolveCompetitionRequest(pathname, request.nextUrl.searchParams);
   if (competition?.kind === 'missing' || competition?.kind === 'unavailable') {
@@ -156,15 +219,30 @@ export async function middleware(request: NextRequest) {
   }
 
   const pilotRound = parseBotolaRoundPath(pathname);
-  if (pathname === BOTOLA_AR_HUB_PATH) return rewriteArabicPage(request, BOTOLA_AR_RENDER_HUB);
-  if (arabicCalendar || pilotRound?.locale === 'ar') {
-    // Next's build cannot prerender a route with a literal Arabic folder. Keep the
-    // renderer private and expose the Arabic URL through the request router.
-    return rewriteArabicPage(
+  if (pilotRound) {
+    return rewriteLocalizedPage(
       request,
-      arabicCalendar
-        ? '/ar/botola-2026-render/calendar'
-        : `/ar/botola-2026-render/round/${pilotRound?.round}`,
+      botolaRoundRenderer(pilotRound.locale, pilotRound.round),
+      pilotRound.locale,
+    );
+  }
+
+  if (competitionRoute?.entry) {
+    const { locale, entry, suffix } = competitionRoute;
+    const leagueView = isDomesticLeague(entry) && parseLeagueSection(suffix);
+    if (leagueView) {
+      const year = leagueView.year ? `/${leagueView.year}` : '';
+      return rewriteLocalizedPage(
+        request,
+        `/${locale}/league-view/${entry.slugs.en}/${leagueView.tab}${year}`,
+        locale,
+      );
+    }
+
+    return rewriteLocalizedPage(
+      request,
+      `${competitionRendererPath(entry, locale)}${suffix}`,
+      locale,
     );
   }
 

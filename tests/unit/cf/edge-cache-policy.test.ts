@@ -16,12 +16,13 @@ const html = (status: string, ko: number) =>
 describe('edgeHtmlKind', () => {
   it('matches locale-prefixed player and match pages', () => {
     for (const l of ['en', 'fr', 'ar']) {
-      expect(edgeHtmlKind(`/${l}/joueur/m-hitz-2`)).toBe('player');
+      expect(edgeHtmlKind(`/${l}/player/m-hitz-2`)).toBe('player');
       expect(edgeHtmlKind(`/${l}/match/levante-racing-santander-1570468`)).toBe('match');
     }
-    expect(edgeHtmlKind('/joueur/m-hitz-2')).toBeNull(); // no locale prefix
-    expect(edgeHtmlKind('/en/joueur')).toBeNull();
-    expect(edgeHtmlKind('/en/equipe/raja-1')).toBeNull();
+    expect(edgeHtmlKind('/player/m-hitz-2')).toBeNull(); // no locale prefix
+    expect(edgeHtmlKind('/en/player')).toBeNull();
+    expect(edgeHtmlKind('/en/joueur/m-hitz-2')).toBeNull();
+    expect(edgeHtmlKind('/en/teams/raja-1')).toBeNull();
     expect(edgeHtmlKind('/api/v1/match/1')).toBeNull();
     expect(edgeHtmlKind('/en/match/a/b')).toBeNull();
   });
@@ -29,9 +30,9 @@ describe('edgeHtmlKind', () => {
 
 it('caches only canonical Botola hub HTML without a query', () => {
   for (const path of [
-    '/en/competition/morocco/botola-pro',
-    '/fr/competition/maroc/botola-pro',
-    encodeURI('/ar/بطولة/المغرب/البطولة-الاحترافية'),
+    '/en/leagues/botola-pro',
+    '/fr/leagues/botola-pro',
+    '/ar/leagues/botola-pro',
   ]) {
     expect(edgeHtmlKind(path)).toBe('botola-hub');
     expect(edgeHtmlKind(path, '?season=2025')).toBeNull();
@@ -40,9 +41,7 @@ it('caches only canonical Botola hub HTML without a query', () => {
   }
   expect(edgeHtmlKind('/ar/competition/morocco/botola-pro')).toBeNull();
   expect(edgeHtmlKind('/ar/competition/maroc/botola-pro')).toBeNull();
-  expect(edgeHtmlKind(encodeURI('/ar/مباراة/المغرب-التطواني-ضد-اتحاد-تواركة-1651751'))).toBe(
-    'match',
-  );
+  expect(edgeHtmlKind('/ar/match/moghreb-tetouan-v-uts-rabat-1651751')).toBe('match');
   expect(edgeHtmlTtl('botola-hub', null, NOW)).toBe(BOTOLA_HUB_TTL);
   expect(BOTOLA_HUB_TTL).toBe(30);
 });

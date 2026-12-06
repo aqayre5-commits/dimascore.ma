@@ -5,11 +5,11 @@ import { matchTabByHash } from '@/lib/ui/tab-hash';
 describe('localeSwitchPath', () => {
   it('maps club and national sections to the correct French route', () => {
     expect(localeSwitchPath(new URL('https://example.test/en/club/wydad-ac-795/squad'), 'fr')).toBe(
-      '/fr/club/wydad-ac-795/effectif',
+      '/fr/teams/wydad-ac-795/squad',
     );
     expect(
       localeSwitchPath(new URL('https://example.test/en/national-team/morocco-31/matches'), 'fr'),
-    ).toBe('/fr/selection/morocco-31/matchs');
+    ).toBe('/fr/national-team/morocco-31/matches');
   });
 
   it('keeps relative query and hash state across languages', () => {
@@ -18,7 +18,7 @@ describe('localeSwitchPath', () => {
     );
     expect(
       localeSwitchPath(new URL('https://example.test/en/edition/maroc?tab=results'), 'ar'),
-    ).toBe(encodeURI('/ar/كرة-القدم/دولة/المغرب/MAR?tab=results'));
+    ).toBe('/ar/country/ma?tab=results');
     expect(
       localeSwitchPath(new URL('https://example.test/en/match/a-b-42?source=home#lineups'), 'fr'),
     ).toBe('/fr/match/a-b-42?source=home#lineups');
@@ -27,10 +27,10 @@ describe('localeSwitchPath', () => {
   it('switches the Morocco country hub and its legacy country-code alias across locales', () => {
     const arabic = encodeURI('/ar/كرة-القدم/دولة/المغرب/MAR');
     expect(localeSwitchPath(new URL('https://example.test/ar/country/ma?view=teams'), 'ar')).toBe(
-      `${arabic}?view=teams`,
+      '/ar/country/ma?view=teams',
     );
     expect(localeSwitchPath(new URL('https://example.test' + arabic + '?view=teams'), 'fr')).toBe(
-      '/fr/edition/maroc?view=teams',
+      '/fr/country/ma?view=teams',
     );
   });
 
@@ -38,8 +38,8 @@ describe('localeSwitchPath', () => {
     const source = new URL('https://example.test/fr/joueur/hakimi-2780#carriere');
     const target = new URL(localeSwitchPath(source, 'ar'), source.origin);
     const tab = { key: 'career', hash: 'المسيرة' };
-    expect(target.pathname).toBe('/ar/joueur/hakimi-2780');
+    expect(target.pathname).toBe('/ar/player/hakimi-2780');
     expect(matchTabByHash([tab], target.hash.slice(1))).toBe(tab);
-    expect(localeSwitchPath(target, 'en')).toBe('/en/joueur/hakimi-2780#career');
+    expect(localeSwitchPath(target, 'en')).toBe('/en/player/hakimi-2780#career');
   });
 });

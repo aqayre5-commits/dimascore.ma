@@ -113,17 +113,17 @@ describe('worker HTML edge cache', () => {
         headers: { vary: 'rsc, next-router-state-tree' },
       }),
     );
-    const a = await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2?utm=x');
+    const a = await get(worker, 'https://dimascore.ma/en/player/m-hitz-2?utm=x');
     expect(a.headers.get('x-cf-html-cache')).toBe('MISS');
     expect(a.headers.get('cache-control')).toBe(CC);
-    const b = await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2?other=1');
+    const b = await get(worker, 'https://dimascore.ma/en/player/m-hitz-2?other=1');
     expect(b.headers.get('x-cf-html-cache')).toBe('HIT');
-    expect(await b.text()).toBe('player /en/joueur/m-hitz-2');
+    expect(await b.text()).toBe('player /en/player/m-hitz-2');
     expect(b.headers.get('vary')).toBe('rsc, next-router-state-tree');
     expect(b.headers.get('x-cf-origin-vary')).toBeNull();
     expect(
       fc.store
-        .get(activeHtmlKey('https://dimascore.ma/en/joueur/m-hitz-2'))!
+        .get(activeHtmlKey('https://dimascore.ma/en/player/m-hitz-2'))!
         .res.headers.has('vary'),
     ).toBe(false);
     expect(origin.fetch).toHaveBeenCalledTimes(1);
@@ -131,21 +131,21 @@ describe('worker HTML edge cache', () => {
     origin.fetch.mockImplementationOnce(async () =>
       page('rsc payload', { headers: { 'content-type': 'text/x-component' } }),
     );
-    const rsc = await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2', { rsc: '1' });
+    const rsc = await get(worker, 'https://dimascore.ma/en/player/m-hitz-2', { rsc: '1' });
     expect(await rsc.text()).toBe('rsc payload');
     // other locale = other entry, never the English body
-    const fr = await get(worker, 'https://dimascore.ma/fr/joueur/m-hitz-2');
+    const fr = await get(worker, 'https://dimascore.ma/fr/player/m-hitz-2');
     expect(fr.headers.get('x-cf-html-cache')).toBe('MISS');
-    expect(await fr.text()).toBe('player /fr/joueur/m-hitz-2');
+    expect(await fr.text()).toBe('player /fr/player/m-hitz-2');
     // Accept-Language / Cookie do not change the entry (pages ignore them)
-    const ar = await get(worker, 'https://dimascore.ma/ar/joueur/m-hitz-2', {
+    const ar = await get(worker, 'https://dimascore.ma/ar/player/m-hitz-2', {
       'accept-language': 'en',
     });
-    expect(await ar.text()).toBe('player /ar/joueur/m-hitz-2');
+    expect(await ar.text()).toBe('player /ar/player/m-hitz-2');
     // expires after 10 min
     fc.clock.now = 601;
     expect(
-      (await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2')).headers.get('x-cf-html-cache'),
+      (await get(worker, 'https://dimascore.ma/en/player/m-hitz-2')).headers.get('x-cf-html-cache'),
     ).toBe('MISS');
   });
 
@@ -180,7 +180,7 @@ describe('worker HTML edge cache', () => {
         : page('current player HTML'),
     );
     const urls = [
-      'https://dimascore.ma/en/joueur/a-hakimi-9',
+      'https://dimascore.ma/en/player/a-hakimi-9',
       'https://dimascore.ma/en/match/psg-test-123',
     ];
     for (const url of urls) {
@@ -217,14 +217,14 @@ describe('worker HTML edge cache', () => {
 
   it('never caches cookies, errors, redirects, RSC, markerless matches or unlisted paths', async () => {
     const cases: [string, () => Response][] = [
-      ['https://dimascore.ma/en/joueur/a', () => page('x', { headers: { 'set-cookie': 'a=b' } })],
-      ['https://dimascore.ma/en/joueur/b', () => page('x', { status: 404 })],
+      ['https://dimascore.ma/en/player/a', () => page('x', { headers: { 'set-cookie': 'a=b' } })],
+      ['https://dimascore.ma/en/player/b', () => page('x', { status: 404 })],
       [
-        'https://dimascore.ma/en/joueur/c',
-        () => new Response(null, { status: 308, headers: { location: '/en/joueur/d' } }),
+        'https://dimascore.ma/en/player/c',
+        () => new Response(null, { status: 308, headers: { location: '/en/player/d' } }),
       ],
       [
-        'https://dimascore.ma/en/joueur/e',
+        'https://dimascore.ma/en/player/e',
         () => page('x', { headers: { 'content-type': 'text/x-component' } }),
       ],
       ['https://dimascore.ma/en/match/f', () => page('<html>no marker</html>')],

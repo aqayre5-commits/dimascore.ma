@@ -1,3 +1,4 @@
+import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { Locale } from '@/lib/i18n/config';
@@ -48,7 +49,6 @@ interface CompetitionContentProps {
  */
 export async function CompetitionContent({
   rawLocale,
-  rawCountry,
   rawTournament,
   season,
   roundSlug,
@@ -57,9 +57,9 @@ export async function CompetitionContent({
   const typedLocale = rawLocale as Locale;
   const tournament = decodeURIComponent(rawTournament);
   const seasonParam = season != null ? String(season) : undefined;
-  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
 
   const entry = resolveEntry(tournament);
+  const basePath = entry ? canonicalCompetitionPath(entry, typedLocale) : `/${typedLocale}`;
   const slugCupContent = findCupContentBySlug(tournament);
   let metadata = entry ? getMetadataForCompetition(entry.competitionId) : undefined;
   if (slugCupContent && entry && metadata?.type === 'cup') {
@@ -82,8 +82,6 @@ export async function CompetitionContent({
         entry,
         typedLocale,
         rawLocale,
-        rawCountry,
-        rawTournament,
         seasonParam ?? (editionYear != null ? String(editionYear) : undefined),
         roundSlug,
         bracket,
@@ -97,7 +95,6 @@ export async function CompetitionContent({
       metadata,
       typedLocale,
       rawLocale,
-      rawCountry,
       rawTournament,
       seasonParam,
       bracket ? 'knockout' : roundSlug ? 'fixtures' : 'overview',
@@ -132,16 +129,7 @@ export async function CompetitionContent({
   }
 
   if (competition.type === 'League') {
-    return renderLeaguePage(
-      competition,
-      entry,
-      typedLocale,
-      rawLocale,
-      rawCountry,
-      rawTournament,
-      seasonParam,
-      roundSlug,
-    );
+    return renderLeaguePage(competition, entry, typedLocale, rawLocale, seasonParam, roundSlug);
   }
 
   if (competition.type === 'Cup') {
@@ -157,8 +145,6 @@ export async function CompetitionContent({
         entry,
         typedLocale,
         rawLocale,
-        rawCountry,
-        rawTournament,
         seasonParam,
         roundSlug,
         bracket,
@@ -169,8 +155,6 @@ export async function CompetitionContent({
       entry,
       typedLocale,
       rawLocale,
-      rawCountry,
-      rawTournament,
       seasonParam,
       roundSlug,
       bracket,

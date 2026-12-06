@@ -1,3 +1,4 @@
+import { playerHref } from '@/lib/seo/person-paths';
 import type { MetadataRoute } from 'next';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
@@ -11,7 +12,7 @@ import {
   MOROCCO_MATCHES_INDEX_LOCALE,
 } from '@/lib/seo/indexable';
 import { locales, type Locale } from '@/lib/i18n/config';
-import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
+import { ALL_ENTRIES, isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
 import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { indexableCompetitionEditions } from '@/lib/seo/competition-season-indexability';
@@ -50,6 +51,11 @@ type Entry = MetadataRoute.Sitemap[number];
 const baseUrl = BASE_URL;
 
 /** Real per-fixture change time, never in the future. Unqualified columns → FROM fixtures. */
+const ACTIVE_MATCH_WINDOW = sql`
+  fixtures.kickoff_at >= NOW() - INTERVAL '14 days'
+  AND fixtures.kickoff_at < NOW() + INTERVAL '14 days'
+`;
+
 const FIXTURE_LASTMOD = sql`LEAST(GREATEST(updated_at, COALESCE(details_synced_at, updated_at)), NOW())`;
 
 const COMPETITION_TIERS: { priority: number; ids: number[] }[] = [
@@ -63,6 +69,7 @@ const FEATURED_TEAM_ID = 31;
 
 const STATIC_ROUTES: { path: string; priority: number; changeFrequency: ChangeFreq }[] = [
   { path: 'lions-abroad', priority: 0.85, changeFrequency: 'hourly' },
+  { path: 'tournaments', priority: 0.8, changeFrequency: 'daily' },
   { path: 'countries', priority: 0.8, changeFrequency: 'weekly' },
   { path: 'about', priority: 0.5, changeFrequency: 'monthly' },
   { path: 'faq', priority: 0.5, changeFrequency: 'monthly' },
@@ -137,7 +144,7 @@ async function getTeamLastmodMap(): Promise<Map<number, Date | undefined>> {
 // ── Counts → chunk plan ──
 
 export async function getSitemapChunks(): Promise<SitemapChunk[]> {
-  const [teamRows, playerRows, monthRows] = await Promise.all([
+  const [teamRows, playerRows, monthRows, activeRows] = await Promise.all([
     rows<{ n: number | string }>(
       sql`SELECT COUNT(*) AS n FROM teams WHERE ${teamIndexableSitemapCondition}`,
     ),
@@ -149,17 +156,21 @@ export async function getSitemapChunks(): Promise<SitemapChunk[]> {
       FROM fixtures
       WHERE ${matchIndexableSitemapCondition}
       GROUP BY 1`),
+    rows<{ n: number | string }>(sql`
+      SELECT COUNT(*) AS n FROM fixtures
+      WHERE ${ACTIVE_MATCH_WINDOW} AND ${matchIndexableSitemapCondition}`),
   ]);
   return planChunks({
     teams: Number(teamRows[0]?.n ?? 0),
     players: Number(playerRows[0]?.n ?? 0),
+    activeMatches: Number(activeRows[0]?.n ?? 0),
     matchesByMonth: monthRows.map((r) => ({ month: r.month, count: Number(r.n) })),
   });
 }
 
 /** Chunk list + a real lastmod per chunk, for the sitemap index. */
 export async function getSitemapIndexEntries(): Promise<{ id: string; lastModified?: Date }[]> {
-  const [chunks, monthLm, globalLm] = await Promise.all([
+  const [chunks, monthLm, globalLm, activeLm] = await Promise.all([
     getSitemapChunks(),
     rows<{ month: string; lm: string | Date | null }>(sql`
       SELECT to_char(kickoff_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month, MAX(${FIXTURE_LASTMOD}) AS lm
@@ -169,37 +180,43 @@ export async function getSitemapIndexEntries(): Promise<{ id: string; lastModifi
     rows<{ lm: string | Date | null }>(
       sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
     ),
+    rows<{ lm: string | Date | null }>(sql`
+      SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures
+      WHERE ${ACTIVE_MATCH_WINDOW} AND ${matchIndexableSitemapCondition}`),
   ]);
   const byMonth = new Map(monthLm.map((r) => [r.month, toDate(r.lm)]));
   const global = toDate(globalLm[0]?.lm);
+  const active = toDate(activeLm[0]?.lm);
   return chunks.map((c) => ({
     id: c.id,
     // Paged match months share the month's lastmod; static/teams/players move with live data.
-    lastModified: c.kind === 'matches' ? byMonth.get(c.month) : global,
+    lastModified:
+      c.kind === 'matches' ? byMonth.get(c.month) : c.kind === 'active-matches' ? active : global,
   }));
 }
 
 // ── Chunk bodies ──
 
 async function staticEntries(): Promise<Entry[]> {
-  const [compLm, globalLm, editionRounds, eligibleEditions] = await Promise.all([
-    rows<{ competition_id: number | string; lm: string | Date | null }>(sql`
+  const [compLm, globalLm, editionRounds, eligibleEditions, availableTables, playerEditions] =
+    await Promise.all([
+      rows<{ competition_id: number | string; lm: string | Date | null }>(sql`
       SELECT competition_id, MAX(${FIXTURE_LASTMOD}) AS lm
       FROM fixtures WHERE kickoff_at <= NOW() AND competition_id IS NOT NULL
       GROUP BY competition_id`),
-    rows<{ lm: string | Date | null }>(
-      sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
-    ),
-    rows<{
-      competition_id: number | string;
-      year: number;
-      current: boolean | null;
-      type: string;
-      round: string | null;
-      round_number: number | null;
-      fixture_count: string | number;
-      lm: string | Date | null;
-    }>(sql`
+      rows<{ lm: string | Date | null }>(
+        sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
+      ),
+      rows<{
+        competition_id: number | string;
+        year: number;
+        current: boolean | null;
+        type: string;
+        round: string | null;
+        round_number: number | null;
+        fixture_count: string | number;
+        lm: string | Date | null;
+      }>(sql`
       SELECT s.competition_id, s.year, s.is_current AS current, c.type, f.round, f.round_number,
         COUNT(f.id) AS fixture_count, MAX(LEAST(GREATEST(f.updated_at, COALESCE(f.details_synced_at, f.updated_at)), NOW())) AS lm
       FROM seasons s
@@ -207,9 +224,31 @@ async function staticEntries(): Promise<Entry[]> {
       LEFT JOIN fixtures f ON f.competition_id = s.competition_id AND f.season_year = s.year
       GROUP BY s.competition_id, s.year, s.is_current, c.type, f.round, f.round_number
       ORDER BY s.year DESC`),
-    rows<{ competition_id: number | string; year: number }>(indexableCompetitionEditions),
-  ]);
+      rows<{ competition_id: number | string; year: number }>(indexableCompetitionEditions),
+      rows<{ competition_id: number | string; season_year: number }>(sql`
+      SELECT competition_id, season_year FROM standings
+      WHERE team_id IS NOT NULL AND lower(trim(group_label)) <> 'group stage'
+        AND lower(group_label) NOT LIKE '%ranking%'
+      GROUP BY competition_id, season_year
+      UNION
+      SELECT competition_id, season_year FROM fixtures
+      WHERE status_code IN ('FT', 'AET', 'PEN', 'AWD', 'WO')
+        AND home_score IS NOT NULL AND away_score IS NOT NULL
+        AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
+      GROUP BY competition_id, season_year`),
+      rows<{ competition_id: number | string; season_year: number }>(sql`
+      SELECT competition_id, season_year FROM player_season_stats
+      WHERE stats->>'goals' ~ '^[1-9][0-9]*$'
+        OR stats->>'assists' ~ '^[1-9][0-9]*$'
+        OR stats->>'yellowCards' ~ '^[1-9][0-9]*$'
+        OR stats->>'redCards' ~ '^[1-9][0-9]*$'
+      GROUP BY competition_id, season_year`),
+    ]);
   const eligible = new Set(eligibleEditions.map((row) => `${row.competition_id}:${row.year}`));
+  const tables = new Set(availableTables.map((row) => `${row.competition_id}:${row.season_year}`));
+  const leaderboardEditions = new Set(
+    playerEditions.map((row) => `${row.competition_id}:${row.season_year}`),
+  );
   const comp = new Map(compLm.map((r) => [Number(r.competition_id), toDate(r.lm)]));
   const global = toDate(globalLm[0]?.lm);
   const botolaPro = comp.get(200) ?? global;
@@ -295,6 +334,21 @@ async function staticEntries(): Promise<Entry[]> {
       }, undefined);
       const editionPath = (loc: Locale) => competitionEditionPath(primary, loc, year, currentYear);
       addCompetitionPath(editionPath, { priority: 0.7, changeFrequency: 'weekly', lastModified });
+      if (isDomesticLeague(primary)) {
+        const sections = [];
+        if (id !== 200 || year !== currentYear) sections.push('fixtures');
+        if (tables.has(`${id}:${year}`) && (![200, 201].includes(id) || year !== currentYear)) {
+          sections.push('standings');
+        }
+        if (leaderboardEditions.has(`${id}:${year}`)) sections.push('stats');
+        for (const section of sections) {
+          addCompetitionPath((loc) => `${editionPath(loc)}/${section}`, {
+            priority: 0.7,
+            changeFrequency: 'daily',
+            lastModified,
+          });
+        }
+      }
       const { indexable } = competitionRoundSlugs(id, year, {
         type: stored[0].type,
         rounds: stored.map((row) => ({ round: row.round, roundNumber: row.round_number })),
@@ -436,7 +490,7 @@ async function playerEntries(page: number): Promise<Entry[]> {
     getTeamLastmodMap(),
   ]);
   return list.flatMap((p) =>
-    entry((l) => `/${l}/joueur/${encodeURIComponent(p.slug)}`, {
+    entry((l) => playerHref(l, p.slug), {
       priority: 0.6,
       changeFrequency: 'weekly',
       lastModified: p.team_id == null ? undefined : lastmod.get(Number(p.team_id)),
@@ -444,8 +498,13 @@ async function playerEntries(page: number): Promise<Entry[]> {
   );
 }
 
-async function matchEntries(month: string, page: number): Promise<Entry[]> {
+function matchMonth(month: string): SQL {
   const { start, end } = monthRange(month);
+  return sql`fixtures.kickoff_at >= ${start.toISOString()}::timestamptz
+    AND fixtures.kickoff_at < ${end.toISOString()}::timestamptz`;
+}
+
+async function matchEntries(window: SQL, page: number): Promise<Entry[]> {
   const list = await rows<{
     id: number | string;
     home_slug: string | null;
@@ -456,9 +515,7 @@ async function matchEntries(month: string, page: number): Promise<Entry[]> {
     FROM fixtures
     LEFT JOIN teams ht ON ht.id = fixtures.home_team_id
     LEFT JOIN teams aw ON aw.id = fixtures.away_team_id
-    WHERE fixtures.kickoff_at >= ${start.toISOString()}::timestamptz
-      AND fixtures.kickoff_at < ${end.toISOString()}::timestamptz
-      AND ${matchIndexableSitemapCondition}
+    WHERE ${window} AND ${matchIndexableSitemapCondition}
     ORDER BY fixtures.id
     LIMIT ${CHUNK_SIZE} OFFSET ${page * CHUNK_SIZE}`);
   return list.flatMap((m) => {
@@ -480,6 +537,8 @@ export async function getChunkEntries(chunk: SitemapChunk): Promise<Entry[]> {
     case 'players':
       return playerEntries(chunk.page);
     case 'matches':
-      return matchEntries(chunk.month, chunk.page);
+      return matchEntries(matchMonth(chunk.month), chunk.page);
+    case 'active-matches':
+      return matchEntries(ACTIVE_MATCH_WINDOW, chunk.page);
   }
 }

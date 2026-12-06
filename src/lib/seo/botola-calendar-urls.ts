@@ -1,46 +1,50 @@
-import type { Locale } from '../i18n/config';
+import { locales, type Locale } from '../i18n/config';
 
-/** Current canonical hub URLs, shared by application links and edge caching. */
-export const BOTOLA_AR_RENDER_HUB = '/ar/competition/maroc/botola-pro';
+export const BOTOLA_COMPETITION_HUB = {
+  ar: '/ar/leagues/botola-pro',
+  fr: '/fr/leagues/botola-pro',
+  en: '/en/leagues/botola-pro',
+} satisfies Record<Locale, string>;
 
-export const BOTOLA_COMPETITION_HUB: Record<Locale, string> = {
-  fr: '/fr/competition/maroc/botola-pro',
-  en: '/en/competition/morocco/botola-pro',
-  ar: '/ar/بطولة/المغرب/البطولة-الاحترافية',
-};
-
-export const BOTOLA_AR_HUB_PATH = encodeURI(BOTOLA_COMPETITION_HUB.ar);
+export const BOTOLA_LEGACY_AR_HUB = '/ar/بطولة/المغرب/البطولة-الاحترافية';
 
 export const BOTOLA_CALENDAR_PATHS = {
-  en: '/en/competition/morocco/botola-pro/2026/calendar',
-  fr: '/fr/competition/maroc/botola-pro/2026/calendrier',
-  ar: '/ar/بطولة/المغرب/البطولة-الاحترافية/2026/البرنامج',
-} as const satisfies Record<Locale, string>;
+  ar: '/ar/leagues/botola-pro/2026/calendar',
+  fr: '/fr/leagues/botola-pro/2026/calendar',
+  en: '/en/leagues/botola-pro/2026/calendar',
+} satisfies Record<Locale, string>;
 
-const LEGACY_CALENDAR_SLUGS = [
+const calendarRenderers = {
+  ar: '/ar/botola-2026-render/calendar',
+  fr: '/fr/competition/maroc/botola-pro/2026/calendrier',
+  en: '/en/competition/morocco/botola-pro/2026/calendar',
+} satisfies Record<Locale, string>;
+
+const legacyCalendarSlugs = [
   'botola-pro-2026-27-calendar',
   'calendrier-botola-pro-2026-2027',
   'reprise-botola-pro-2026-2027',
-] as const;
+];
 
-export const BOTOLA_CALENDAR_REDIRECTS = Object.entries(BOTOLA_CALENDAR_PATHS).flatMap(
-  ([locale, destination]) =>
-    LEGACY_CALENDAR_SLUGS.map((slug) => ({
-      source: `/${locale}/${slug}`,
-      destination: encodeURI(destination),
-      permanent: true as const,
-    })),
-);
-
-const calendarPaths = new Set(Object.values(BOTOLA_CALENDAR_PATHS).map(encodeURI));
-const legacyPaths = new Set(BOTOLA_CALENDAR_REDIRECTS.map(({ source }) => source));
-
-export function isBotolaCalendarPath(pathname: string): boolean {
-  return calendarPaths.has(new URL(pathname, 'https://dimascore.invalid').pathname);
+export function resolveBotolaCalendarPath(pathname: string) {
+  const path = new URL(pathname, 'https://dimascore.invalid').pathname;
+  const locale = locales.find((lang) => path.startsWith(`/${lang}/`));
+  if (!locale || path === calendarRenderers.ar) return null;
+  const canonical = BOTOLA_CALENDAR_PATHS[locale];
+  const aliases = [
+    canonical,
+    calendarRenderers[locale],
+    ...legacyCalendarSlugs.map((slug) => `/${locale}/${slug}`),
+    ...(locale === 'ar'
+      ? [
+          encodeURI(`${BOTOLA_LEGACY_AR_HUB}/2026/البرنامج`),
+          '/ar/competition/maroc/botola-pro/2026/calendar',
+        ]
+      : []),
+  ];
+  return aliases.includes(path) ? { locale, canonical, renderer: calendarRenderers[locale] } : null;
 }
 
 export function rewriteBotolaSeasonOpenerPath(pathname: string, locale: Locale): string | null {
-  return isBotolaCalendarPath(pathname) || legacyPaths.has(pathname)
-    ? BOTOLA_CALENDAR_PATHS[locale]
-    : null;
+  return resolveBotolaCalendarPath(pathname) ? BOTOLA_CALENDAR_PATHS[locale] : null;
 }

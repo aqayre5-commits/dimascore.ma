@@ -83,6 +83,7 @@ export interface CompetitionPageProps {
   standings: StandingRow[];
   rounds: RoundInfo[];
   defaultRound: number;
+  sectionHrefs?: Partial<Record<TabKey, string>>;
   initialTab?: 'overview' | 'fixtures';
   clubs: CompetitionClub[];
   tableCaption?: string;
@@ -151,6 +152,7 @@ export function CompetitionPage({
   standings,
   rounds,
   defaultRound,
+  sectionHrefs,
   initialTab = 'overview',
   clubs,
   tableCaption,
@@ -295,6 +297,7 @@ export function CompetitionPage({
           active={tab}
           includeTeams={clubs.length > 0 || isPremierLeague}
           trackerHref={trackerHref}
+          sectionHrefs={sectionHrefs}
           onSelect={select}
         />
 

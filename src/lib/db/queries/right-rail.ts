@@ -778,6 +778,7 @@ export async function getMoroccanPlayerPerformances(
   daysBack = 7,
   limit = 6,
   locale = 'en',
+  { foreignClubOnly = false }: { foreignClubOnly?: boolean } = {},
 ): Promise<MoroccanPerformance[]> {
   const cutoff = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000);
 
@@ -806,6 +807,17 @@ export async function getMoroccanPlayerPerformances(
             AND f.status_code IN ('FT', 'AET', 'PEN')
             AND f.kickoff_at >= ${cutoff}
             AND COALESCE((fps.stats->>'minutes')::int, 0) > 0
+            ${
+              foreignClubOnly
+                ? sql`AND fps.team_id IN (f.home_team_id, f.away_team_id)
+                    AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
+                    AND EXISTS (
+                      SELECT 1 FROM teams club
+                      WHERE club.id = fps.team_id
+                        AND club.country_code <> 'MA' AND club.is_national IS NOT TRUE
+                    )`
+                : sql.empty()
+            }
         )
         SELECT
           mm.*,

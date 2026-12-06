@@ -1,52 +1,89 @@
 'use client';
 
+import { type MouseEvent } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { Globe } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu';
-import type { Locale } from '@/lib/i18n/config';
+import { buttonVariants } from '@/components/ui/button';
+import { locales, type Locale } from '@/lib/i18n/config';
 import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 
-const localeLabels: Record<Locale, string> = {
+const labels: Record<Locale, string> = {
   fr: 'Français',
   en: 'English',
   ar: 'العربية',
 };
 
+function rememberLanguage(language: Locale) {
+  document.cookie = `NEXT_LOCALE=${language}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
+}
+
 export function LangSwitcher() {
   const t = useTranslations('nav');
   const locale = useLocale();
+  const pathname = usePathname() || `/${locale}`;
   const router = useRouter();
-  function switchLocale(newLocale: Locale) {
-    if (newLocale === locale) return;
-    // The scoreboards update the date and tab through History without a full navigation.
-    router.push(localeSwitchPath(window.location, newLocale));
+
+  function select(event: MouseEvent<HTMLAnchorElement>, language: Locale, href: string) {
+    rememberLanguage(language);
+    const actual = localeSwitchPath(window.location, language);
+    if (
+      actual !== href &&
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      event.preventDefault();
+      router.push(actual);
+    }
+    event.currentTarget.closest('details')?.removeAttribute('open');
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={t('language')} />}>
-        <Globe className="size-4" />
+    <details
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          event.currentTarget.removeAttribute('open');
+        }
+      }}
+    >
+      <summary
+        className={`${buttonVariants({ variant: 'ghost', size: 'sm' })} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+        aria-label={t('language')}
+      >
+        <Globe className="size-4" aria-hidden="true" />
         <span className="uppercase text-xs font-semibold">{locale}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8}>
-        {Object.entries(localeLabels).map(([code, label]) => (
-          <DropdownMenuItem
-            key={code}
-            onClick={() => switchLocale(code as Locale)}
-            className={locale === code ? 'font-semibold text-text-primary' : ''}
-          >
-            <span className="uppercase text-xs text-text-tertiary w-6">{code}</span>
-            {label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </summary>
+      <nav
+        aria-label={t('language')}
+        className="absolute end-0 z-50 mt-2 min-w-32 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+        dir="ltr"
+      >
+        {locales.map((language) => {
+          const href = localeSwitchPath({ pathname, search: '', hash: '' }, language);
+          return (
+            <Link
+              key={language}
+              href={href}
+              hrefLang={language}
+              lang={language}
+              prefetch={false}
+              aria-current={language === locale ? 'page' : undefined}
+              onClick={(event) => select(event, language, href)}
+              className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent focus-visible:bg-accent aria-current:font-semibold"
+            >
+              <span className="w-5 uppercase text-xs text-text-tertiary" aria-hidden="true">
+                {language}
+              </span>
+              {labels[language]}
+            </Link>
+          );
+        })}
+      </nav>
+    </details>
   );
 }

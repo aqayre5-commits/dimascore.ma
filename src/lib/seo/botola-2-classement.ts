@@ -1,3 +1,4 @@
+import { botolaSectionPath, parseBotolaSectionPath } from './botola-section-urls';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
@@ -29,9 +30,9 @@ const SLUG_SET = new Set<string>(Object.values(BOTOLA_2_CLASSEMENT_SLUGS));
  * `buildCompetitionHref` would emit the mega-menu AR Unicode slug — landings keep Latin.
  */
 export const BOTOLA_2_COMPETITION_HUB: Record<Locale, string> = {
-  fr: '/fr/competition/maroc/botola-2',
-  en: '/en/competition/morocco/botola-2',
-  ar: '/ar/competition/maroc/botola-2',
+  fr: '/fr/leagues/botola-2',
+  en: '/en/leagues/botola-2',
+  ar: '/ar/leagues/botola-2',
 };
 
 export function botola2ClassementSlug(locale: Locale): string {
@@ -39,7 +40,7 @@ export function botola2ClassementSlug(locale: Locale): string {
 }
 
 export function botola2ClassementPath(locale: Locale): string {
-  return `/${locale}/${BOTOLA_2_CLASSEMENT_SLUGS[locale]}`;
+  return botolaSectionPath(locale, 'second-division-standings');
 }
 
 export function isBotola2ClassementSlug(slug: string | undefined): boolean {
@@ -51,10 +52,10 @@ export function isBotola2ClassementSlug(slug: string | undefined): boolean {
  * locale's canonical path.
  */
 export function rewriteBotola2ClassementPath(pathname: string, newLocale: Locale): string | null {
-  const segments = pathname.split('/');
-  const slug = segments[2];
-  if (!isBotola2ClassementSlug(slug)) return null;
-  return botola2ClassementPath(newLocale);
+  return parseBotolaSectionPath(pathname.replace(/^\/(?:ar|fr|en)(?=\/)/, '')) ===
+    'second-division-standings'
+    ? botola2ClassementPath(newLocale)
+    : null;
 }
 
 export function botola2ClassementHreflang(baseUrl: string): Record<string, string> {

@@ -7,7 +7,7 @@ import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { teamHref } from '@/lib/team/hub-paths';
 import type { Locale } from '@/lib/i18n/config';
 import { buildCompetitionHrefById } from '@/lib/constants/competitions-mega-menu';
-import { BOTOLA_CLASSEMENT_SLUGS } from '@/lib/seo/botola-classement';
+import { botolaClassementPath } from '@/lib/seo/botola-classement';
 
 export type MoroccoHubKey =
   | 'morocco'
@@ -92,7 +92,7 @@ export function moroccoHubHref(key: MoroccoHubKey, locale: Locale): string | nul
     case 'edition':
       return countryDirectoryPath(locale, 'MA');
     case 'botolaStandings':
-      return `/${locale}/${BOTOLA_CLASSEMENT_SLUGS[locale]}`;
+      return botolaClassementPath(locale);
     default:
       return buildCompetitionHrefById(MOROCCO_HUB_COMPETITIONS[key], locale);
   }

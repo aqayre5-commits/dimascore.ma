@@ -51,7 +51,7 @@ describe('rail competition catalogue', () => {
     expect(INACTIVE_RAIL_COMPETITION_IDS).toEqual([32, 31, 34, 30, 33, 37]);
     expect(added.map((entry) => entry.competitionId)).toEqual([32, 30]);
     expect(added.find((entry) => entry.competitionId === 32)?.href).toBe(
-      '/en/competition/fifa/wc-qualifiers-europe',
+      '/en/competitions/wc-qualifiers-europe',
     );
     expect(coveredEntries.map((entry) => entry.competitionId)).not.toContain(31);
   });

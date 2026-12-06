@@ -1,9 +1,4 @@
 import type { Locale } from '@/lib/i18n/config';
-import {
-  BOTOLA_COMPETITION_HUB,
-  BOTOLA_SEASON_OPENER_COMPETITION_ID,
-} from '@/lib/seo/botola-season-opener';
-import { getCountrySlug } from './country-slugs';
 
 export interface MegaMenuEntry {
   competitionId: number;
@@ -622,17 +617,18 @@ export function findEntryByCompetitionId(competitionId: number): MegaMenuEntry |
   return ALL_ENTRIES.find((e) => e.competitionId === competitionId) ?? null;
 }
 
-/**
- * Build a full competition URL for a given locale.
- * Pattern: /[locale]/competition/[country-slug]/[tournament-slug]
- */
+/** Domestic leagues use the same public slug in every language. */
+const DOMESTIC_LEAGUE_IDS = new Set([
+  39, 44, 61, 78, 82, 135, 139, 140, 142, 186, 200, 201, 202, 203, 233, 301, 307,
+]);
+
+export function isDomesticLeague(entry: MegaMenuEntry) {
+  return DOMESTIC_LEAGUE_IDS.has(entry.competitionId);
+}
+
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {
-  if (entry.competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID) {
-    return BOTOLA_COMPETITION_HUB[locale];
-  }
-  const { countryKey, slugs } = entry;
-  const countrySlug = getCountrySlug(countryKey, locale);
-  return `/${locale}/competition/${countrySlug}/${slugs[locale]}`;
+  const section = isDomesticLeague(entry) ? 'leagues' : 'competitions';
+  return `/${locale}/${section}/${entry.slugs.en}`;
 }
 
 /**

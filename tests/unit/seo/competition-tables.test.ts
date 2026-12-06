@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
-import { COMPETITION_TAB_REDIRECT, isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
+import { isSeasonSegment, parseLeagueSection } from '@/lib/seo/competition-tab-redirects';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -13,45 +12,19 @@ import ar from '@/lib/i18n/messages/ar.json';
 import en from '@/lib/i18n/messages/en.json';
 import fr from '@/lib/i18n/messages/fr.json';
 
-const match = getPathMatch(COMPETITION_TAB_REDIRECT.source);
-
-function target(pathname: string): string | null {
-  const params = match(pathname);
-  if (!params) return null;
-  return COMPETITION_TAB_REDIRECT.destination.replace(
-    /:([a-z]+)/g,
-    (_, k: string) => params[k] as string,
+describe('dedicated competition tabs', () => {
+  it.each(['fixtures', 'standings', 'stats'])(
+    'recognizes the current and archived /%s views',
+    (tab) => {
+      expect(parseLeagueSection(`/${tab}`)).toEqual({ tab, year: null });
+      expect(parseLeagueSection(`/2025/${tab}`)).toEqual({ tab, year: 2025 });
+    },
   );
-}
 
-describe('accidental competition tab URLs (R6)', () => {
-  it('is a 301, not a 308', () => {
-    expect(COMPETITION_TAB_REDIRECT.statusCode).toBe(301);
-  });
-
-  it.each(['fixtures', 'standings', 'stats'])('sends /%s to the hub in one hop', (tab) => {
-    expect(target(`/en/competition/morocco/botola-pro/${tab}`)).toBe(
-      '/en/competition/morocco/botola-pro',
-    );
-    expect(target(`/fr/competition/angleterre/premier-league/${tab}`)).toBe(
-      '/fr/competition/angleterre/premier-league',
-    );
-  });
-
-  it('keeps encoded Arabic slugs untouched', () => {
-    const country = encodeURIComponent('إنجلترا');
-    const league = encodeURIComponent('الدوري-الإنجليزي-الممتاز');
-    expect(target(`/ar/competition/${country}/${league}/standings`)).toBe(
-      `/ar/competition/${country}/${league}`,
-    );
-  });
-
-  it('never touches real season years, the bracket or other locales', () => {
-    expect(target('/en/competition/morocco/botola-pro/2025')).toBeNull();
-    expect(target('/en/competition/fifa/world-cup-2026/bracket')).toBeNull();
-    expect(target('/de/competition/morocco/botola-pro/standings')).toBeNull();
-    expect(target('/en/competition/morocco/botola-pro/standings/extra')).toBeNull();
-  });
+  it.each(['/2025', '/bracket', '/stats/extra', '/20251/standings'])(
+    'does not treat %s as a dedicated league view',
+    (path) => expect(parseLeagueSection(path)).toBeNull(),
+  );
 
   it('treats only four-digit years as season segments', () => {
     expect(isSeasonSegment('2025')).toBe(true);

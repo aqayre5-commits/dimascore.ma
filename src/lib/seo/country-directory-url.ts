@@ -2,27 +2,21 @@ import type { Locale } from '@/lib/i18n/config';
 
 const ARABIC_COUNTRY_PREFIX = '/ar/كرة-القدم/دولة/';
 
-// Stable Arabic URL slugs and football association codes for the published directory.
-const ARABIC_COUNTRIES: Partial<Record<string, readonly [string, string]>> = {
-  AE: ['الإمارات', 'UAE'],
-  DE: ['ألمانيا', 'GER'],
-  DZ: ['الجزائر', 'ALG'],
-  EG: ['مصر', 'EGY'],
-  ES: ['إسبانيا', 'ESP'],
-  FR: ['فرنسا', 'FRA'],
-  'GB-ENG': ['إنجلترا', 'ENG'],
-  IT: ['إيطاليا', 'ITA'],
-  MA: ['المغرب', 'MAR'],
-  SA: ['السعودية', 'KSA'],
-  TN: ['تونس', 'TUN'],
-  TR: ['تركيا', 'TUR'],
-};
-
-const COUNTRY_ASSOCIATIONS = new Map(
-  Object.entries(ARABIC_COUNTRIES).flatMap(([country, entry]) =>
-    entry ? [[entry[1], country] as const] : [],
-  ),
-);
+// Association identifiers from the previously published Arabic country routes.
+const COUNTRY_ASSOCIATIONS = new Map([
+  ['UAE', 'AE'],
+  ['GER', 'DE'],
+  ['ALG', 'DZ'],
+  ['EGY', 'EG'],
+  ['ESP', 'ES'],
+  ['FRA', 'FR'],
+  ['ENG', 'GB-ENG'],
+  ['ITA', 'IT'],
+  ['MAR', 'MA'],
+  ['KSA', 'SA'],
+  ['TUN', 'TN'],
+  ['TUR', 'TR'],
+]);
 
 export type CountryDirectoryView = 'overview' | 'matches' | 'teams' | 'competitions';
 export type CountryDirectoryStatus = 'upcoming' | 'results' | 'live';
@@ -80,16 +74,15 @@ export function isCountryDirectoryPath(pathname: string): boolean {
 }
 
 export function countryDirectoryRenderPath(locale: Locale, code: string): string {
-  return code === 'MA' ? `/${locale}/edition/maroc` : `/${locale}/country/${code.toLowerCase()}`;
+  return code.toUpperCase() === 'MA'
+    ? `/${locale}/edition/maroc`
+    : countryDirectoryPath(locale, code);
 }
 
 export function countryDirectoryPath(locale: Locale, countryCode: string): string {
   const code = normalizeCountryDirectoryCode(countryCode);
   if (!code) throw new RangeError('Invalid football country code');
-  const arabic = locale === 'ar' ? ARABIC_COUNTRIES[code] : undefined;
-  return arabic
-    ? `${encodeURI(ARABIC_COUNTRY_PREFIX)}${encodeURIComponent(arabic[0])}/${arabic[1]}`
-    : countryDirectoryRenderPath(locale, code);
+  return `/${locale}/country/${code.toLowerCase()}`;
 }
 
 export function rewriteCountryDirectoryPath(pathname: string, locale: Locale): string | null {

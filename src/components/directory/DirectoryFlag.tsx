@@ -1,5 +1,6 @@
 import { TeamMark } from '@/components/shared/TeamMark';
 import { flagImageSrc } from '@/lib/logos/flag-src';
+import { proxiedProviderLogoUrl } from '@/lib/logos/provider-proxy';
 
 export function DirectoryFlag({
   country,
@@ -17,11 +18,12 @@ export function DirectoryFlag({
     return <img alt="" className={className} src="/flags/ma.svg" width={width} height={height} />;
   }
 
+  const src = country.flagUrl || flagImageSrc({ countryCode: country.code, isNational: true });
   return (
     <TeamMark
       alt=""
       className={className}
-      src={country.flagUrl || flagImageSrc({ countryCode: country.code, isNational: true })}
+      src={src && proxiedProviderLogoUrl(src)}
       size={width}
       name={country.name}
     />

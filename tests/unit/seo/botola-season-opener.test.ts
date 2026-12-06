@@ -1,5 +1,5 @@
 import {
-  BOTOLA_CALENDAR_REDIRECTS,
+  resolveBotolaCalendarPath,
   rewriteBotolaSeasonOpenerPath,
 } from '@/lib/seo/botola-calendar-urls';
 import { describe, expect, it } from 'vitest';
@@ -22,44 +22,46 @@ const ODDS_UI_RE = /\b(odds|cotes?)\b.*\b(bookmaker|pari|betting)\b/i;
 
 describe('botola season opener routes', () => {
   it('uses the canonical FR/EN/AR slugs from IMP-006', () => {
-    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/competition/maroc/botola-pro/2026/calendrier');
-    expect(botolaSeasonOpenerPath('en')).toBe('/en/competition/morocco/botola-pro/2026/calendar');
-    expect(botolaSeasonOpenerPath('ar')).toBe('/ar/بطولة/المغرب/البطولة-الاحترافية/2026/البرنامج');
+    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/leagues/botola-pro/2026/calendar');
+    expect(botolaSeasonOpenerPath('en')).toBe('/en/leagues/botola-pro/2026/calendar');
+    expect(botolaSeasonOpenerPath('ar')).toBe('/ar/leagues/botola-pro/2026/calendar');
   });
 
   it('maps hreflang with x-default to EN', () => {
     const languages = botolaSeasonOpenerHreflang('https://dimascore.ma');
-    expect(languages.fr).toBe(
-      'https://dimascore.ma/fr/competition/maroc/botola-pro/2026/calendrier',
-    );
-    expect(languages.en).toBe(
-      'https://dimascore.ma/en/competition/morocco/botola-pro/2026/calendar',
-    );
-    expect(languages.ar).toBe(
-      'https://dimascore.ma/ar/بطولة/المغرب/البطولة-الاحترافية/2026/البرنامج',
-    );
+    expect(languages.fr).toBe('https://dimascore.ma/fr/leagues/botola-pro/2026/calendar');
+    expect(languages.en).toBe('https://dimascore.ma/en/leagues/botola-pro/2026/calendar');
+    expect(languages.ar).toBe('https://dimascore.ma/ar/leagues/botola-pro/2026/calendar');
     expect(languages['x-default']).toBe(languages.en);
   });
 
   it('redirects each legacy calendar slug directly to the same-language final URL', () => {
-    expect(BOTOLA_CALENDAR_REDIRECTS).toHaveLength(9);
-    for (const { source, destination, permanent } of BOTOLA_CALENDAR_REDIRECTS) {
-      const locale = source.split('/')[1] as 'ar' | 'fr' | 'en';
-      expect(permanent).toBe(true);
-      expect(decodeURI(destination)).toBe(botolaSeasonOpenerPath(locale));
-      expect(BOTOLA_CALENDAR_REDIRECTS.some((rule) => rule.source === destination)).toBe(false);
+    for (const locale of ['ar', 'fr', 'en'] as const) {
+      for (const slug of [
+        'botola-pro-2026-27-calendar',
+        'calendrier-botola-pro-2026-2027',
+        'reprise-botola-pro-2026-2027',
+      ]) {
+        const path = `/${locale}/${slug}`;
+        const target = resolveBotolaCalendarPath(path);
+        expect(target?.canonical).toBe(botolaSeasonOpenerPath(locale));
+        expect(target?.renderer).not.toBe(path);
+      }
     }
+    expect(
+      resolveBotolaCalendarPath('/ar/بطولة/المغرب/البطولة-الاحترافية/2026/البرنامج')?.canonical,
+    ).toBe('/ar/leagues/botola-pro/2026/calendar');
   });
 
   it('rewrites language-switcher paths to the locale canonical', () => {
     expect(rewriteBotolaSeasonOpenerPath('/fr/calendrier-botola-pro-2026-2027', 'en')).toBe(
-      '/en/competition/morocco/botola-pro/2026/calendar',
+      '/en/leagues/botola-pro/2026/calendar',
     );
-    expect(
-      rewriteBotolaSeasonOpenerPath('/en/competition/morocco/botola-pro/2026/calendar', 'ar'),
-    ).toBe('/ar/بطولة/المغرب/البطولة-الاحترافية/2026/البرنامج');
+    expect(rewriteBotolaSeasonOpenerPath('/en/leagues/botola-pro/2026/calendar', 'ar')).toBe(
+      '/ar/leagues/botola-pro/2026/calendar',
+    );
     expect(rewriteBotolaSeasonOpenerPath('/fr/reprise-botola-pro-2026-2027', 'fr')).toBe(
-      '/fr/competition/maroc/botola-pro/2026/calendrier',
+      '/fr/leagues/botola-pro/2026/calendar',
     );
     expect(rewriteBotolaSeasonOpenerPath('/fr/lions-abroad', 'en')).toBeNull();
   });
@@ -67,16 +69,12 @@ describe('botola season opener routes', () => {
 
 describe('botola season opener hubs', () => {
   it('CTAs point at the brief competition hubs + Matchs/Classement hashes', () => {
-    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/competition/maroc/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/competition/morocco/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/بطولة/المغرب/البطولة-الاحترافية');
-    expect(botolaCompetitionFixturesHref('fr')).toBe('/fr/competition/maroc/botola-pro#matchs');
-    expect(botolaCompetitionStandingsHref('en')).toBe(
-      '/en/competition/morocco/botola-pro#standings',
-    );
-    expect(botolaCompetitionFixturesHref('ar')).toBe(
-      '/ar/بطولة/المغرب/البطولة-الاحترافية#المباريات',
-    );
+    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/leagues/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/leagues/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/leagues/botola-pro');
+    expect(botolaCompetitionFixturesHref('fr')).toBe('/fr/leagues/botola-pro#matchs');
+    expect(botolaCompetitionStandingsHref('en')).toBe('/en/leagues/botola-pro#standings');
+    expect(botolaCompetitionFixturesHref('ar')).toBe('/ar/leagues/botola-pro#المباريات');
   });
 });
 

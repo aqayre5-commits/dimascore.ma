@@ -38,7 +38,8 @@ import { BASE_URL } from '@/lib/constants/site';
 import { buildPlayerMeta } from '@/lib/seo/hub-metadata';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
-import { teamLabel } from '@/lib/i18n/localized-names';
+import { playerProfileName, teamLabel } from '@/lib/i18n/localized-names';
+import { playerHref } from '@/lib/seo/person-paths';
 import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
 import { isUnderage } from '@/lib/utils/age';
 import '@/components/match/centre/match-centre.css';
@@ -66,24 +67,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   // Prefer the FULL name (firstname + lastname) for the SEO title where available; fall back to the
   // short display name (Phase 16 · Task H). Matches the JSON-LD/breadcrumb name below.
-  const name =
-    [player.firstname, player.lastname].filter(Boolean).join(' ') ||
-    player.name[typedLocale] ||
-    player.name['en'] ||
-    playerSlug;
+  const name = playerProfileName(player, typedLocale, playerSlug);
   // Index policy (src/lib/seo/indexable.ts): Moroccan nationals, or a current team + current/
   // previous-season stats. Runs the same SQL as the sitemap, so page and sitemap agree.
   const indexable = await isPlayerIndexable(db, player.id, player.slug);
   const { title, description } = buildPlayerMeta({ player: name, locale });
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
-  const pageUrl = `${baseUrl}/${locale}/joueur/${player.slug}`;
+  const pageUrl = `${baseUrl}${playerHref(locale, player.slug)}`;
 
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = `${baseUrl}/${loc}/joueur/${player.slug}`;
+    languages[loc] = `${baseUrl}${playerHref(loc, player.slug)}`;
   }
-  languages['x-default'] = `${baseUrl}/${defaultLocale}/joueur/${player.slug}`;
+  languages['x-default'] = `${baseUrl}${playerHref(defaultLocale, player.slug)}`;
 
   return {
     title,
@@ -114,14 +111,10 @@ export default async function PlayerPage({ params }: PageProps) {
   if (!player) notFound();
   // Canonical URL uses the stored slug; 301 any stale/variant name-part (resolution was by ID).
   if (player.slug !== playerSlug) {
-    permanentRedirect(`/${locale}/joueur/${player.slug}`);
+    permanentRedirect(playerHref(locale, player.slug));
   }
 
-  const playerName =
-    [player.firstname, player.lastname].filter(Boolean).join(' ') ||
-    player.name[typedLocale] ||
-    player.name.en ||
-    playerSlug;
+  const playerName = playerProfileName(player, typedLocale, playerSlug);
   const club = player.currentClub;
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -196,7 +189,7 @@ export default async function PlayerPage({ params }: PageProps) {
     ...(nationality ? [{ label: nationality }] : []),
     { label: playerName },
   ];
-  const pageUrl = `${baseUrl}/${typedLocale}/joueur/${player.slug}`;
+  const pageUrl = `${baseUrl}${playerHref(typedLocale, player.slug)}`;
   const publicPhoto = isUnderage(player.birthDate) ? null : player.photoUrl;
   const hashes = PLAYER_TAB_HASHES[typedLocale];
   const legacyHashes = Object.values(PLAYER_TAB_HASHES);

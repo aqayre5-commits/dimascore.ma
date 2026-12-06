@@ -1,3 +1,5 @@
+import { competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import Link from 'next/link';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
@@ -265,7 +267,6 @@ export async function renderCupPage(
   initialMetadata: CupMetadata,
   locale: Locale,
   rawLocale: string,
-  rawCountry: string,
   rawTournament: string,
   seasonParam?: string,
   initialTab: 'overview' | 'fixtures' | 'knockout' = 'overview',
@@ -303,8 +304,11 @@ export async function renderCupPage(
   const fallbackName =
     { 1: 'FIFA World Cup', 6: 'AFCON', 922: 'WAFCON' }[competitionId] ?? `Cup ${competitionId}`;
   const pageTitle = cupContent?.titles[locale] ?? `${fallbackName} ${seasonYear}`;
-  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
   const currentSeasonYear = visibleSeasons.find((season) => season.isCurrent)?.year;
+  const entry = resolveCompetitionEntry(rawTournament);
+  const basePath = entry
+    ? competitionEditionPath(entry, locale, seasonYear, currentSeasonYear ?? null)
+    : `/${locale}`;
   const hostNames = metadata.hostCountryCodes.map(
     (code) => getLocalizedCountryName(code, locale) ?? code,
   );
@@ -443,7 +447,7 @@ export async function renderCupPage(
         competitionId === 1 ? (
           <KnockoutTab
             locale={locale}
-            bracketHref={`/${rawLocale}/competition/${rawCountry}/${rawTournament}/bracket`}
+            bracketHref={`${basePath}/bracket`}
             matches={cupBracket?.matches}
             thirdPlaceMatch={cupBracket?.thirdPlaceMatch}
           />
@@ -451,7 +455,7 @@ export async function renderCupPage(
           <div className="space-y-4">
             {(competitionId === 6 || competitionId === 922) && (
               <Link
-                href={`/${rawLocale}/competition/${rawCountry}/${rawTournament}/bracket?season=${seasonYear}`}
+                href={`${basePath}/bracket?season=${seasonYear}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-accent-azure/30 bg-accent-azure/10 px-3 py-1.5 text-xs font-medium text-accent-azure transition-colors hover:bg-accent-azure/20"
               >
                 {tTournament('viewFullBracket')} →

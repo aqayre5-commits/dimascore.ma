@@ -33,6 +33,10 @@
   align-content: start;
   align-items: start;
 }
+.mc .ds-home .overall.dated-matches {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'matches';
+}
 .mc .ds-home .feature {
   grid-area: feature;
   display: grid;

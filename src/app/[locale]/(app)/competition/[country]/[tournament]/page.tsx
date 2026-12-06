@@ -22,7 +22,7 @@ import {
   botolaProCompetitionMetaDescription,
   botolaProCompetitionPageTitle,
 } from '@/lib/seo/botola-classement';
-import { competitionRouteBase, competitionAlternates } from '@/lib/seo/competition-canonical';
+import { competitionRendererPath, competitionAlternates } from '@/lib/seo/competition-canonical';
 import { CompetitionContent, resolveEntry } from './competition-content';
 
 interface PageProps {
@@ -42,7 +42,7 @@ export function generateStaticParams() {
     const entry = ALL_ENTRIES.find((e) => e.competitionId === id);
     if (!entry) continue;
     for (const locale of locales) {
-      const [, , , country, tournament] = competitionRouteBase(entry, locale).split('/');
+      const [, , , country, tournament] = competitionRendererPath(entry, locale).split('/');
       params.push({ locale, country, tournament });
     }
   }

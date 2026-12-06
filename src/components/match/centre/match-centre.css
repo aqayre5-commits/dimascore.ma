@@ -2401,6 +2401,12 @@ html:not([data-theme='light']) .mc .mark.fallback {
 .mc .mc-sumcard {
   padding: var(--card-inset, 14px);
 }
+.mc .mc-narrative {
+  line-height: 1.55;
+}
+.mc .mc-narrative p + p {
+  margin-block-start: 0.5rem;
+}
 .mc .mc-recap-headline {
   display: flex;
   flex-wrap: wrap;

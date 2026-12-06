@@ -1,3 +1,4 @@
+import { botolaSectionPath, parseBotolaSectionPath } from './botola-section-urls';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
@@ -25,7 +26,7 @@ export function botolaClassementSlug(locale: Locale): string {
 }
 
 export function botolaClassementPath(locale: Locale): string {
-  return `/${locale}/${BOTOLA_CLASSEMENT_SLUGS[locale]}`;
+  return botolaSectionPath(locale, 'standings');
 }
 
 export function isBotolaClassementSlug(slug: string | undefined): boolean {
@@ -37,10 +38,9 @@ export function isBotolaClassementSlug(slug: string | undefined): boolean {
  * canonical path.
  */
 export function rewriteBotolaClassementPath(pathname: string, newLocale: Locale): string | null {
-  const segments = pathname.split('/');
-  const slug = segments[2];
-  if (!isBotolaClassementSlug(slug)) return null;
-  return botolaClassementPath(newLocale);
+  return parseBotolaSectionPath(pathname.replace(/^\/(?:ar|fr|en)(?=\/)/, '')) === 'standings'
+    ? botolaClassementPath(newLocale)
+    : null;
 }
 
 export function botolaClassementHreflang(baseUrl: string): Record<string, string> {

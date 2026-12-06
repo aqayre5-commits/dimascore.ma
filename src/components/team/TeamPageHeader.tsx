@@ -4,7 +4,7 @@ import { FormDots } from '@/components/shared/FormSparkline';
 import type { TeamDetail, FormResult } from '@/lib/db/queries/team';
 import { TeamFollowButton } from '@/components/team/TeamFollowButton';
 import type { Locale } from '@/lib/i18n/config';
-import { slugify } from '@/lib/ingestion/slug';
+import { coachSlug, personHref } from '@/lib/seo/person-paths';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 
@@ -76,7 +76,7 @@ export function TeamPageHeader({ team, locale, formResults }: TeamPageHeaderProp
               <span>
                 {t('coach')}:{' '}
                 <Link
-                  href={`/${locale}/entraineur/${slugify(team.coach.name)}-${team.coach.id}`}
+                  href={personHref(locale, 'coach', coachSlug(team.coach.name, team.coach.id))}
                   className="text-text-secondary hover:text-text-primary hover:underline"
                 >
                   {team.coach.name}

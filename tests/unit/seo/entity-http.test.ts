@@ -43,6 +43,12 @@ describe('parseEntityPath', () => {
       kind: 'coach',
       slug: 'a-conte-2425',
     });
+    expect(parseEntityPath('/ar/player/a-hakimi-9')).toEqual({
+      locale: 'ar',
+      kind: 'player',
+      slug: 'a-hakimi-9',
+    });
+    expect(parseEntityPath('/fr/coach/conte-2425')?.kind).toBe('coach');
   });
 
   it('decodes the slug and ignores everything that is not an entity url', () => {
@@ -67,6 +73,7 @@ describe('malformedEntityLocale', () => {
     expect(malformedEntityLocale('/fr/entraineur/extra/a-conte-2425')).toBe('fr');
     expect(malformedEntityLocale('/ar/match/team-a-team-b-42/fixtures')).toBe('ar');
     expect(malformedEntityLocale('/en/joueur/a%2fb-42')).toBe('en');
+    expect(malformedEntityLocale('/ar/coach/extra/conte-2425')).toBe('ar');
   });
 
   it('lets exact documents and generated match images route normally', () => {

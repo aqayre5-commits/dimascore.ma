@@ -1,13 +1,17 @@
 import { switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
 import { botolaRoundPath, parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
 import type { Locale } from '@/lib/i18n/config';
-import { rewriteBotolaSeasonOpenerPath } from '@/lib/seo/botola-calendar-urls';
+import {
+  BOTOLA_CALENDAR_PATHS,
+  rewriteBotolaSeasonOpenerPath,
+} from '@/lib/seo/botola-calendar-urls';
 import { rewriteBotolaClassementPath } from '@/lib/seo/botola-classement';
 import { rewriteBotola2ClassementPath } from '@/lib/seo/botola-2-classement';
 import { rewriteBotolaMatchsPath } from '@/lib/seo/botola-matchs';
 import { rewriteCountryDirectoryPath } from '@/lib/seo/country-directory-url';
-import { rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
-import { hubPath, parseHubPath } from '@/lib/team/hub-paths';
+import { canonicalCompetitionPath, rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
+import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
+import { hubPath, parseHubPath, parseTeamRequest } from '@/lib/team/hub-paths';
 
 export const PLAYER_TAB_HASHES = {
   fr: { season: 'saison', career: 'carriere', trophies: 'palmares' },
@@ -28,14 +32,32 @@ function playerHash(hash: string, locale: Locale) {
   return key ? `#${encodeURIComponent(PLAYER_TAB_HASHES[locale][key])}` : hash;
 }
 
+/** Server-rendered language links may receive the internal rewrite path from Next. */
+function localizedRendererPath(pathname: string, locale: Locale): string | null {
+  if (pathname === '/ar/botola-2026-render/calendar') return BOTOLA_CALENDAR_PATHS[locale];
+  const round = /^\/ar\/botola-2026-render\/round\/([1-9]\d*)$/.exec(pathname)?.[1];
+  if (round) return botolaRoundPath(locale, round);
+  const league =
+    /^\/(?:ar|fr|en)\/league-view\/([a-z0-9-]+)\/(fixtures|standings|stats)(?:\/(\d{4}))?$/.exec(
+      pathname,
+    );
+  if (!league) return null;
+  const entry = resolveCompetitionEntry(league[1]);
+  return entry
+    ? `${canonicalCompetitionPath(entry, locale)}${league[3] ? `/${league[3]}` : ''}/${league[2]}`
+    : null;
+}
+
 export function localeSwitchPath(
   { pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>,
   locale: Locale,
 ): string {
-  const hub = parseHubPath(pathname);
-  const localizedHub = hub?.tab && hubPath(locale, hub.kind, hub.slug, hub.tab);
+  const hub = parseHubPath(pathname) ?? parseTeamRequest(pathname);
+  const localizedHub =
+    hub?.tab && hub.kind !== 'legacy' && hubPath(locale, hub.kind, hub.slug, hub.tab);
   const botolaRound = parseBotolaRoundPath(pathname);
   const localizedPath =
+    localizedRendererPath(pathname, locale) ||
     localizedHub ||
     switchBotolaFixtureLocale(pathname, locale) ||
     (botolaRound && botolaRoundPath(locale, botolaRound.round)) ||
@@ -45,7 +67,12 @@ export function localeSwitchPath(
     rewriteBotola2ClassementPath(pathname, locale) ||
     rewriteBotolaMatchsPath(pathname, locale) ||
     rewriteCountryDirectoryPath(pathname, locale) ||
-    pathname.replace(/^\/(fr|en|ar)(?=\/|$)/, `/${locale}`);
-  const localizedHash = /^\/(fr|en|ar)\/joueur\//.test(pathname) ? playerHash(hash, locale) : hash;
+    pathname
+      .replace(/^\/(fr|en|ar)(?=\/|$)/, `/${locale}`)
+      .replace(/^\/(fr|en|ar)\/joueur\//, '/$1/player/')
+      .replace(/^\/(fr|en|ar)\/entraineur\//, '/$1/coach/');
+  const localizedHash = /^\/(fr|en|ar)\/(?:joueur|player)\//.test(pathname)
+    ? playerHash(hash, locale)
+    : hash;
   return `${localizedPath}${search}${localizedHash}`;
 }

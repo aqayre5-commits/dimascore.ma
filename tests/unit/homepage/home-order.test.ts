@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
-const PAGE = read('src/app/[locale]/(app)/page.tsx');
+const PAGE = read('src/components/home/HomeRoute.tsx');
 
 describe('home page order (DOM order = visual order)', () => {
   const VIEW = read('src/components/home/HomePage.tsx');

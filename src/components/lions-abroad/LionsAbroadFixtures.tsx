@@ -1,80 +1,66 @@
-'use client';
-
-import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { LocalTime } from '@/components/shared/LocalTime';
-import { LIVE_CODES_ARRAY } from '@/lib/match-status';
+import { ScorePair } from '@/components/shared/ScorePair';
+import { getMatchState, isLive } from '@/lib/match-status';
 import type { LionsAbroadFixture } from '@/lib/db/queries/lions-abroad';
 import type { Locale } from '@/lib/i18n/config';
+import { localizeMatchStatus } from '@/lib/i18n/feed-labels';
 import { matchHref } from '@/lib/seo/match-slug';
-
-const LIVE = new Set<string>(LIVE_CODES_ARRAY);
-const emptySubscribe = () => () => {};
-
-function startOfDay(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function bucketOf(kickoff: Date, now: Date): 'tonight' | 'weekend' | 'upcoming' {
-  const startToday = startOfDay(now);
-  const endToday = new Date(startToday);
-  endToday.setDate(endToday.getDate() + 1);
-  const day = kickoff.getDay(); // 0 Sun … 6 Sat
-  const isWeekend = day === 5 || day === 6 || day === 0;
-  if (kickoff >= startToday && kickoff < endToday) return 'tonight';
-  if (isWeekend && kickoff >= startToday) return 'weekend';
-  return 'upcoming';
-}
+import { playerHref } from '@/lib/seo/person-paths';
+import { teamHref } from '@/lib/team/hub-paths';
+import { toSiteDateKey } from '@/lib/utils/date';
 
 interface Labels {
   live: string;
-  tonight: string;
+  today: string;
   weekend: string;
   upcoming: string;
   emptyFixtures: string;
   vs: string;
+  minutes: string;
+  goals: string;
+  assists: string;
+  rating: string;
 }
 
 interface Props {
   fixtures: LionsAbroadFixture[];
+  observedAt: number;
   locale: Locale;
   labels: Labels;
 }
 
-export function LionsAbroadFixtures({ fixtures, locale, labels }: Props) {
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-  const now = new Date();
-
-  const live: LionsAbroadFixture[] = [];
-  const tonight: LionsAbroadFixture[] = [];
-  const weekend: LionsAbroadFixture[] = [];
-  const upcoming: LionsAbroadFixture[] = [];
+export function LionsAbroadFixtures({ fixtures, observedAt, locale, labels }: Props) {
+  const now = new Date(observedAt);
+  const today = toSiteDateKey(now);
+  const buckets: Record<'live' | 'today' | 'weekend' | 'upcoming', LionsAbroadFixture[]> = {
+    live: [],
+    today: [],
+    weekend: [],
+    upcoming: [],
+  };
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
   for (const f of fixtures) {
-    if (LIVE.has(f.statusCode)) {
-      live.push(f);
+    if (isLive(f.statusCode)) {
+      buckets.live.push(f);
       continue;
     }
-    if (!mounted) {
-      upcoming.push(f);
+    const kickoff = new Date(f.kickoffAt);
+    const key = toSiteDateKey(kickoff);
+    if (key === today) {
+      buckets.today.push(f);
       continue;
     }
-    const bucket = bucketOf(new Date(f.kickoffAt), now);
-    if (bucket === 'tonight') tonight.push(f);
-    else if (bucket === 'weekend') weekend.push(f);
-    else upcoming.push(f);
+    if (key < today || getMatchState(f.statusCode, kickoff, now) !== 'upcoming') continue;
+    const weekday = new Date(`${key}T12:00:00Z`).getUTCDay();
+    const weekend = weekday === 5 || weekday === 6 || weekday === 0;
+    buckets[weekend ? 'weekend' : 'upcoming'].push(f);
   }
 
-  const sections: { key: string; title: string; rows: LionsAbroadFixture[] }[] = [
-    { key: 'live', title: labels.live, rows: live },
-    { key: 'tonight', title: labels.tonight, rows: tonight },
-    { key: 'weekend', title: labels.weekend, rows: weekend },
-    { key: 'upcoming', title: labels.upcoming, rows: upcoming },
-  ].filter((s) => s.rows.length > 0);
+  const sections = (['live', 'today', 'weekend', 'upcoming'] as const).filter(
+    (key) => buckets[key].length > 0,
+  );
 
   if (sections.length === 0) {
     return <p className="text-sm text-text-tertiary">{labels.emptyFixtures}</p>;
@@ -82,13 +68,13 @@ export function LionsAbroadFixtures({ fixtures, locale, labels }: Props) {
 
   return (
     <div className="space-y-4">
-      {sections.map((section) => (
-        <section key={section.key}>
+      {sections.map((key) => (
+        <section key={key}>
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-tertiary">
-            {section.title}
+            {labels[key]}
           </h2>
           <ul className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-bg-surface">
-            {section.rows.map((f) => (
+            {buckets[key].map((f) => (
               <li key={f.id}>
                 <Link
                   href={matchHref(locale, {
@@ -103,22 +89,52 @@ export function LionsAbroadFixtures({ fixtures, locale, labels }: Props) {
                       {f.homeTeamName} {labels.vs} {f.awayTeamName}
                     </p>
                     <span className="shrink-0 text-sm tabular-nums text-text-secondary">
-                      {LIVE.has(f.statusCode) ? (
+                      {f.homeScore != null && f.awayScore != null && (
+                        <ScorePair home={f.homeScore} away={f.awayScore} className="me-2" />
+                      )}
+                      {isLive(f.statusCode) ? (
                         <span className="font-bold text-score-live">
-                          {f.minute != null ? `${f.minute}'` : labels.live}
+                          {f.minute != null ? `${number.format(f.minute)}′` : labels.live}
                         </span>
-                      ) : (
+                      ) : getMatchState(f.statusCode, new Date(f.kickoffAt), now) === 'upcoming' ? (
                         <LocalTime date={f.kickoffAt} locale={locale} format="kickoff" />
+                      ) : (
+                        localizeMatchStatus(f.statusCode, locale)
                       )}
                     </span>
                   </div>
-                  <p className="text-[11px] text-text-tertiary">
-                    {f.competitionName}
-                    {f.players.length > 0
-                      ? ` · ${f.players.map((p) => p.playerName).join(', ')}`
-                      : ''}
-                  </p>
+                  <p className="text-[11px] text-text-tertiary">{f.competitionName}</p>
                 </Link>
+                <ul className="grid gap-1 px-4 pb-3 text-xs text-text-secondary">
+                  {f.players.map((p) => (
+                    <li key={p.playerId} className="flex flex-wrap gap-x-2 gap-y-1">
+                      <Link
+                        href={playerHref(locale, p.playerSlug)}
+                        className="font-medium hover:underline"
+                      >
+                        {p.playerName}
+                      </Link>
+                      {p.clubSlug ? (
+                        <Link
+                          href={teamHref(locale, { slug: p.clubSlug, isNational: false })}
+                          className="hover:underline"
+                        >
+                          {p.clubName}
+                        </Link>
+                      ) : (
+                        <span>{p.clubName}</span>
+                      )}
+                      {(['minutes', 'goals', 'assists', 'rating'] as const).map((metric) => {
+                        const value = p[metric];
+                        return value == null ? null : (
+                          <span key={metric} className="text-text-tertiary">
+                            {labels[metric]} <bdi>{number.format(value)}</bdi>
+                          </span>
+                        );
+                      })}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>

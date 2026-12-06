@@ -8,6 +8,7 @@ import {
   HOME_PLAYER_METRICS,
   type HomePlayerMetric,
   type HomePlayerStat,
+  type HomePlayerStatsSnapshot,
 } from '@/lib/home/player-stats';
 import type { Locale } from '@/lib/i18n/config';
 
@@ -25,12 +26,14 @@ export function HomePlayerStats({
   season,
   locale,
   labels,
+  initialTopScorers,
 }: {
   competitionId: number;
   competitionName: string;
   season: number;
   locale: Locale;
   labels: HomePlayerStatsLabels;
+  initialTopScorers?: HomePlayerStatsSnapshot;
 }) {
   const tLeague = useTranslations('leaguePage');
   const tCards = useTranslations('teamHub');
@@ -55,6 +58,12 @@ export function HomePlayerStats({
 
   const { data, isError, isFetching, refetch } = useQuery<HomePlayerStat[]>({
     queryKey: ['home-player-stats', competitionId, season, locale, metric],
+    initialData:
+      metric === 'goals' &&
+      initialTopScorers?.competitionId === competitionId &&
+      initialTopScorers.season === season
+        ? initialTopScorers.players
+        : undefined,
     enabled: visible,
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => {

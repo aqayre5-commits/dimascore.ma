@@ -1,3 +1,4 @@
+import { playerHref } from '@/lib/seo/person-paths';
 import { useTranslations } from 'next-intl';
 import type { SquadPlayer } from '@/lib/db/queries/team';
 import type { Locale } from '@/lib/i18n/config';
@@ -82,7 +83,7 @@ export function TeamSquadTable({ players, locale }: TeamSquadTableProps) {
                 return (
                   <a
                     key={player.id}
-                    href={`/${locale}/joueur/${player.slug}`}
+                    href={playerHref(locale, player.slug)}
                     className="flex flex-col items-center gap-1 rounded-lg px-1 py-2.5 transition-colors hover:bg-accent-green/[0.06]"
                   >
                     <PlayerPhoto

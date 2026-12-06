@@ -9,12 +9,14 @@ import { useFollows } from '@/hooks/useFollows';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { useMounted } from '@/hooks/useMounted';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import type {
   HomeFeaturedMatch as FeaturedItem,
   HomeFeaturedSnapshot,
 } from '@/lib/home/editorial-types';
 import { isLive } from '@/lib/match-status';
+import type { HomePlayerStatsSnapshot } from '@/lib/home/player-stats';
 import type { StandingRow } from '@/lib/db/queries';
 import type { Locale } from '@/lib/i18n/config';
 import {
@@ -25,6 +27,7 @@ import {
   UpcomingCard,
 } from '@/components/league/template/CompetitionBits';
 import { StagePicker } from '@/components/league/template/StagePicker';
+import { homeDateHref } from '@/lib/home/date-routes';
 import { HomePlayerStats, type HomePlayerStatsLabels } from './HomePlayerStats';
 import {
   filterHome,
@@ -79,6 +82,8 @@ export interface HomeLabels extends HomeFeaturedLabels {
 export interface HomePageProps {
   locale: Locale;
   todayKey: string;
+  selectedDay: string;
+  datedView?: boolean;
   /** Snapshot time of the server data, used until the client clock takes over. */
   now: number;
   dayKeys: string[];
@@ -86,6 +91,7 @@ export interface HomePageProps {
   competitions: Record<number, HomeCompetitionMeta>;
   editorialOrder: number[];
   standings: HomeStandingsOption[];
+  initialTopScorers?: HomePlayerStatsSnapshot;
   featured: HomeFeaturedSnapshot | null;
   labels: HomeLabels;
 }
@@ -104,12 +110,15 @@ function shortDate(key: string, locale: Locale): string {
 export function HomePage({
   locale,
   todayKey,
+  selectedDay,
+  datedView = false,
   now: snapshot,
   dayKeys,
   fixtures,
   competitions,
   editorialOrder,
   standings,
+  initialTopScorers,
   featured,
   labels,
 }: HomePageProps) {
@@ -121,12 +130,12 @@ export function HomePage({
   // on the server snapshot, then apply the latest live fixtures and featured selection.
   const patches = mounted ? livePatches : null;
   const [nowMs, setNowMs] = useState(snapshot);
-  const [day, setDay] = useState(todayKey);
   const [filter, setFilter] = useState<HomeFilter>('all');
   const [leagueChoice, setLeagueChoice] = useState<number | null>(null);
 
   const { data: selection } = useQuery<HomeFeaturedSnapshot>({
     queryKey: ['home-featured-morocco'],
+    enabled: !datedView,
     initialData: featured ?? undefined,
     staleTime: (query) =>
       Math.max(0, (query.state.data?.refreshAt ?? 0) - query.state.dataUpdatedAt),
@@ -145,10 +154,11 @@ export function HomePage({
     },
   });
 
-  const newestSelection =
+  const liveSelection =
     mounted && selection && selection.observedAt >= (featured?.observedAt ?? 0)
       ? selection
       : featured;
+  const newestSelection = datedView ? null : liveSelection;
 
   function featuredCompetitionName(item: FeaturedItem): string {
     const competition = item.competition;
@@ -162,19 +172,13 @@ export function HomePage({
   }
 
   useEffect(() => {
-    // After hydration: the live clock replaces the snapshot time, and a shared ?day= link opens
-    // that day (the server always renders today, so the page stays static).
-    const start = window.setTimeout(() => {
-      setNowMs(Date.now());
-      const wanted = new URLSearchParams(window.location.search).get('day');
-      if (wanted && dayKeys.includes(wanted)) setDay(wanted);
-    }, 0);
+    const start = window.setTimeout(() => setNowMs(Date.now()), 0);
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
     return () => {
       window.clearTimeout(start);
       window.clearInterval(id);
     };
-  }, [dayKeys]);
+  }, []);
 
   const now = useMemo(() => new Date(nowMs), [nowMs]);
   const rank = useMemo(() => rankFrom(editorialOrder), [editorialOrder]);
@@ -195,7 +199,10 @@ export function HomePage({
     });
   }, [fixtures, patches]);
 
-  const dayFixtures = useMemo(() => patched.filter((f) => homeDayKey(f) === day), [patched, day]);
+  const dayFixtures = useMemo(
+    () => patched.filter((f) => homeDayKey(f) === selectedDay),
+    [patched, selectedDay],
+  );
   const heroItem = newestSelection?.hero;
   const coming = newestSelection?.upcoming ?? [];
   let hero: HomeFixture | null = heroItem
@@ -230,16 +237,14 @@ export function HomePage({
   const standingIds = standings.map((s) => s.id);
   const leagueId = leagueChoice ?? pickStandingsLeague(standingIds, dayFixtures, now);
   const league = standings.find((s) => s.id === leagueId) ?? standings[0];
+  const statsLeague =
+    leagueChoice == null
+      ? (standings.find((s) => s.id === LEAGUE_IDS.BOTOLA_PRO_1) ?? league)
+      : league;
   const leagueFixtures = useMemo(
     () => (league ? patched.filter((f) => f.competitionId === league.id) : []),
     [patched, league],
   );
-
-  const pickDay = (key: string) => {
-    setDay(key);
-    const url = key === todayKey ? window.location.pathname : `?day=${key}`;
-    window.history.replaceState(null, '', url);
-  };
 
   const filters: HomeFilter[] = ['all', 'live', 'upcoming', 'finished'];
   const filterLabel: Record<HomeFilter, string> = {
@@ -249,13 +254,18 @@ export function HomePage({
     finished: labels.finished,
   };
 
-  const FixtureHeading = locale === 'fr' ? 'h1' : 'h2';
+  const FixtureHeading = datedView || locale === 'fr' ? 'h1' : 'h2';
+  const fixtureHeading = FixtureHeading === 'h1' ? labels.heading : labels.todaysMatches;
 
   return (
     <div className="pl ds-home">
-      {locale !== 'fr' && <h1 className="ds-home-vh">{labels.heading}</h1>}
+      {FixtureHeading === 'h2' && <h1 className="ds-home-vh">{labels.heading}</h1>}
       <div
-        className={`overall ${hero ? 'has-feature' : 'no-feature'} ${coming.length ? 'has-coming' : 'no-coming'}`}
+        className={
+          datedView
+            ? 'overall dated-matches'
+            : `overall ${hero ? 'has-feature' : 'no-feature'} ${coming.length ? 'has-coming' : 'no-coming'}`
+        }
       >
         {hero && heroItem ? (
           <section className="feature" aria-label={labels.featuredMatch}>
@@ -287,22 +297,19 @@ export function HomePage({
         ) : null}
         <section className="matches" aria-labelledby="home-matches-title">
           <div className="sectionhead">
-            <FixtureHeading id="home-matches-title">
-              {locale === 'fr' ? labels.heading : labels.todaysMatches}
-            </FixtureHeading>
+            <FixtureHeading id="home-matches-title">{fixtureHeading}</FixtureHeading>
             <StagePicker
               label={labels.chooseDay}
-              current={day}
+              current={selectedDay}
               options={dayKeys.map((k) => ({
                 slug: k,
                 label: shortDate(k, locale),
                 detail: dayWord(k),
               }))}
-              hrefFor={(k) => (k === todayKey ? `/${locale}` : `/${locale}?day=${k}`)}
-              onSelect={pickDay}
+              hrefFor={(k) => (k === todayKey ? `/${locale}` : homeDateHref(locale, k))}
             />
           </div>
-          <div className="tabs" role="group" aria-label={labels.todaysMatches}>
+          <div className="tabs" role="group" aria-label={fixtureHeading}>
             {filters.map((key) => (
               <button
                 key={key}
@@ -383,11 +390,12 @@ export function HomePage({
               />
             </section>
             <HomePlayerStats
-              competitionId={league.id}
-              competitionName={league.label}
-              season={league.season}
+              competitionId={statsLeague.id}
+              competitionName={statsLeague.label}
+              season={statsLeague.season}
               locale={locale}
               labels={labels.playerStats}
+              initialTopScorers={initialTopScorers}
             />
           </div>
         ) : null}

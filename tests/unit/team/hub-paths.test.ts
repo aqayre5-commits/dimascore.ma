@@ -5,23 +5,31 @@ import {
   parseHubPath,
   parseTeamRequest,
   tabOfSegment,
-  HUB_SEGMENTS,
+  requestedTeamSlug,
+  teamHubRenderPath,
   TAB_SEGMENTS,
 } from '@/lib/team/hub-paths';
 import { parseEntityPath } from '@/lib/seo/entity-http';
 
 describe('team hub paths', () => {
-  it('builds localised club and national-team paths', () => {
-    expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/club/arsenal-42/squad');
+  it('builds shared Latin club and national-team paths', () => {
+    expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/teams/arsenal-42/squad');
     expect(hubPath('en', 'national', 'morocco-31', 'matches')).toBe(
       '/en/national-team/morocco-31/matches',
     );
     expect(hubPath('fr', 'national', 'maroc-31', 'stats')).toBe(
-      '/fr/selection/maroc-31/statistiques-joueurs',
+      '/fr/national-team/maroc-31/player-stats',
     );
-    expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/club/arsenal-42');
-    expect(decodeURIComponent(hubPath('ar', 'club', 'arsenal-42', 'squad'))).toBe(
-      '/ar/club/arsenal-42/التشكيلة',
+    expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/teams/arsenal-42');
+    expect(hubPath('ar', 'club', 'arsenal-42', 'squad')).toBe('/ar/teams/arsenal-42/squad');
+  });
+
+  it('keeps the requested Wydad URL tied to the correct club ID', () => {
+    expect(hubPath('ar', 'club', 'wydad-ac-968')).toBe('/ar/teams/wydad-ac');
+    expect(hubPath('fr', 'club', 'another-wydad-795')).toBe('/fr/teams/another-wydad-795');
+    expect(requestedTeamSlug('wydad-ac')).toBe('968');
+    expect(teamHubRenderPath('ar', 'club', 'wydad-ac-968', 'squad')).toBe(
+      '/ar/club/wydad-ac-968/squad',
     );
   });
 
@@ -40,11 +48,10 @@ describe('team hub paths', () => {
         }
   });
 
-  it("does not accept another locale's segments or tabs", () => {
-    expect(parseHubPath('/en/selection/x-1')).toBeNull();
+  it('understands old path-tokens when building alternate links', () => {
+    expect(parseHubPath('/en/selection/x-1')?.kind).toBe('national');
     expect(tabOfSegment('en', 'effectif')).toBeNull();
-    expect(parseHubPath('/en/club/x-1/effectif')?.tab).toBeNull();
-    expect(HUB_SEGMENTS.fr.national).toBe('selection');
+    expect(parseHubPath('/en/club/x-1/effectif')?.tab).toBe('squad');
   });
 
   it('recognizes old URLs and aliases without accepting unknown suffixes', () => {
@@ -57,6 +64,13 @@ describe('team hub paths', () => {
     });
     expect(parseTeamRequest('/fr/national-team/morocco-31/matches')).toMatchObject({
       locale: 'fr',
+      kind: 'national',
+      slug: 'morocco-31',
+      tab: 'matches',
+      alias: false,
+    });
+    expect(parseTeamRequest('/ar/national-team/morocco-31/المباريات')).toMatchObject({
+      locale: 'ar',
       kind: 'national',
       slug: 'morocco-31',
       tab: 'matches',

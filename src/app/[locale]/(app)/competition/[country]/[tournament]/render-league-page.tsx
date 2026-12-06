@@ -1,7 +1,11 @@
 import { BOTOLA_COMPETITION_HUB } from '@/lib/seo/botola-calendar-urls';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
-import { competitionAlternates, competitionEditionPath } from '@/lib/seo/competition-canonical';
+import {
+  canonicalCompetitionPath,
+  competitionAlternates,
+  competitionEditionPath,
+} from '@/lib/seo/competition-canonical';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
 import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
@@ -52,7 +56,7 @@ import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBr
 import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
-async function getCachedLeagueOverview(
+export async function getCachedLeagueOverview(
   competitionId: number,
   seasonYear: number,
   finishedSeason: boolean,
@@ -76,7 +80,7 @@ interface LeagueEdition {
   finishedSeason: boolean;
 }
 
-async function getCachedLeagueStats({
+export async function getCachedLeagueStats({
   competitionId,
   seasonYear,
   locale,
@@ -109,7 +113,7 @@ async function getCachedLeagueTeamOfWeek({
   return getLeagueXIOverview(db, competitionId, seasonYear, fixtures, currentRound, locale);
 }
 
-async function LeagueStats({ edition }: { edition: LeagueEdition }) {
+export async function LeagueStats({ edition }: { edition: LeagueEdition }) {
   const { topScorers, topAssists, cleanSheets, statsMeta } = await getCachedLeagueStats(edition);
   const throughLabel = statsMeta.throughAt
     ? new Intl.DateTimeFormat(INTL_LOCALE[edition.locale], {
@@ -162,8 +166,6 @@ export async function renderLeaguePage(
   entry: MegaMenuEntry,
   locale: Locale,
   rawLocale: string,
-  rawCountry: string,
-  rawTournament: string,
   seasonParam?: string,
   roundSlug?: string,
 ) {
@@ -192,7 +194,7 @@ export async function renderLeaguePage(
   const invertLogo = DARK_LOGOS.has(competition.id);
   const flag = countryFlagSrc(competition.countryCode);
   const countryName = getLeagueCountryName(competition.countryCode, locale);
-  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
+  const basePath = canonicalCompetitionPath(entry, locale);
 
   if (!seasonYear) {
     const name = competitionHubDisplayName(
@@ -275,16 +277,13 @@ export async function renderLeaguePage(
         ]),
       )
     : undefined;
-  const pageUrl =
-    isBotola || isBotola2
-      ? competitionAlternates(
-          entry,
-          locale,
-          seasonYear,
-          currentSeasonYear,
-          requestedRound == null ? '' : `/round/${requestedRound}`,
-        ).canonical
-      : `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
+  const pageUrl = competitionAlternates(
+    entry,
+    locale,
+    seasonYear,
+    currentSeasonYear,
+    requestedRound == null ? '' : `/round/${requestedRound}`,
+  ).canonical;
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -327,6 +326,12 @@ export async function renderLeaguePage(
             hashes={hashes}
             seasonLinks={seasonLinks}
             trackerHref={leagueTrackerHref(basePath, seasonYear)}
+            sectionHrefs={{
+              overview: editionPath,
+              fixtures: `${editionPath}/fixtures`,
+              standings: `${editionPath}/standings`,
+              stats: `${editionPath}/stats`,
+            }}
             fixtures={fixtures}
             standings={standings}
             rounds={rounds}

@@ -6,7 +6,7 @@ import {
   formatShortMatchDate,
   moroccoOffsetLabel,
 } from '@/lib/match/key-facts';
-import { buildMatchMeta } from '@/lib/seo/match-metadata';
+import { buildMatchH1, buildMatchMeta, getMatchContentState } from '@/lib/seo/match-metadata';
 
 const ko = new Date('2026-11-20T19:45:00Z');
 
@@ -116,15 +116,40 @@ describe('match titles carry the date', () => {
   });
 
   it('still works without a date', () => {
-    expect(buildMatchMeta({ ...m, locale: 'fr' }).title).toBe(
-      'Raja – Wydad : compo probable, heure & face-à-face',
-    );
+    expect(buildMatchMeta({ ...m, locale: 'fr' }).title).toBe('Raja – Wydad : heure du match');
   });
 
-  it('promises head-to-head (shown in the top facts row), not stats, for upcoming matches', () => {
-    expect(buildMatchMeta({ ...m, locale: 'fr' }).title).not.toContain('stats');
-    expect(buildMatchMeta({ ...m, locale: 'en' }).title).toContain('head-to-head');
-    expect(buildMatchMeta({ ...m, locale: 'ar' }).title).toContain('المواجهات المباشرة');
+  it('describes the scheduled match without promising unconfirmed lineups', () => {
+    expect(buildMatchMeta({ ...m, locale: 'fr' }).description).not.toContain('compo probable');
+    expect(buildMatchMeta({ ...m, locale: 'en' }).title).toContain('kickoff time');
+    expect(buildMatchMeta({ ...m, locale: 'ar' }).title).toContain('موعد المباراة');
+  });
+
+  it('describes score updates without promising a live stream', () => {
+    const meta = buildMatchMeta({ ...m, locale: 'ar', state: getMatchContentState('HT') });
+    expect(meta.title).toContain('النتيجة المباشرة');
+    expect(meta.title).not.toContain('بث مباشر');
+    expect(meta.description).not.toContain('0–0');
+  });
+
+  it.each([
+    ['PST', 'postponed', 'Match postponed'],
+    ['Canc', 'cancelled', 'Match cancelled'],
+    ['SUSP', 'suspended', 'Match suspended'],
+    ['TBD', 'tbd', 'Kickoff to be confirmed'],
+  ])('keeps %s metadata and headings on the recorded status', (status, expected, label) => {
+    const state = getMatchContentState(status);
+    expect(state).toBe(expected);
+    const input = { ...m, locale: 'en', state, dateLabel: '20 Nov' };
+    expect(buildMatchMeta(input).title).toContain(label);
+    expect(buildMatchMeta(input).description).not.toContain('20 Nov');
+    expect(buildMatchH1(input)).toContain(label);
+  });
+
+  it('uses a finished status when the provider has yet to publish a result', () => {
+    const input = { ...m, locale: 'en', state: getMatchContentState('FT') };
+    expect(buildMatchMeta(input).title).toBe('Raja vs Wydad: match ended');
+    expect(buildMatchMeta(input).description).toContain('The final score is unavailable');
   });
 
   it('puts the year in finished descriptions but keeps titles short', () => {

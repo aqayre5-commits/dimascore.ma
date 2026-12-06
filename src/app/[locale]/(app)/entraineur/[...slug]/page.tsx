@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { slugify } from '@/lib/ingestion/slug';
+import { parseTrailingId } from '@/lib/seo/entity-slug';
+import { coachSlug, personHref } from '@/lib/seo/person-paths';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
@@ -19,18 +20,12 @@ interface PageProps {
   params: Promise<{ locale: string; slug: string[] }>;
 }
 
-/** Extract numeric ID from the last slug segment (e.g. "a-conte-2425" → 2425) */
-function extractIdFromSlug(slug: string): number | null {
-  const match = slug.match(/-(\d+)$/);
-  return match ? Number(match[1]) : null;
-}
-
 // ── Metadata ──
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, slug: rawSlug } = await params;
   const lastSegment = rawSlug.map(decodeURIComponent).pop() ?? '';
-  const coachId = extractIdFromSlug(lastSegment);
+  const coachId = parseTrailingId(lastSegment);
 
   // Unknown coach → noindex (thin/fake entity URLs stay out of the index; body still notFound()s
   // for the branded 404 UI — a true 404 status isn't reachable under cacheComponents here).
@@ -47,8 +42,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description = `${displayName} — ${t('careerHistory')}.`;
   // Canonical uses the computed canonical slug (slugify(name)-id), not the requested one, so a
   // soft-rendered variant still declares the true URL (matches the self-heal redirect target).
-  const slugPath = `${slugify(coach.name)}-${coachId}`;
-  const canonical = `${BASE_URL}/${locale}/entraineur/${slugPath}`;
+  const slugPath = coachSlug(coach.name, coachId);
+  const canonical = `${BASE_URL}${personHref(locale, 'coach', slugPath)}`;
 
   return {
     title,
@@ -56,8 +51,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: {
       canonical,
       languages: {
-        ...Object.fromEntries(locales.map((l) => [l, `${BASE_URL}/${l}/entraineur/${slugPath}`])),
-        'x-default': `${BASE_URL}/${defaultLocale}/entraineur/${slugPath}`,
+        ...Object.fromEntries(
+          locales.map((l) => [l, `${BASE_URL}${personHref(l, 'coach', slugPath)}`]),
+        ),
+        'x-default': `${BASE_URL}${personHref(defaultLocale, 'coach', slugPath)}`,
       },
     },
     openGraph: {
@@ -83,7 +80,7 @@ export default async function CoachPage({ params }: PageProps) {
   const { locale, slug: rawSlug } = await params;
   const typedLocale = locale as Locale;
   const lastSegment = rawSlug.map(decodeURIComponent).pop() ?? '';
-  const coachId = extractIdFromSlug(lastSegment);
+  const coachId = parseTrailingId(lastSegment);
 
   if (!coachId) notFound();
 
@@ -91,11 +88,12 @@ export default async function CoachPage({ params }: PageProps) {
   if (!coach) notFound();
   // Coaches have no stored slug; the canonical name-part is slugify(name). 301 any variant so the
   // ID-resolved page doesn't serve duplicate URLs (matches the link format in TeamPageHeader).
-  const canonicalSlug = `${slugify(coach.name)}-${coachId}`;
+  const canonicalSlug = coachSlug(coach.name, coachId);
   if (canonicalSlug !== lastSegment) {
-    permanentRedirect(`/${locale}/entraineur/${canonicalSlug}`);
+    permanentRedirect(personHref(locale, 'coach', canonicalSlug));
   }
 
+  const pageUrl = `${BASE_URL}${personHref(typedLocale, 'coach', canonicalSlug)}`;
   const tBc = await getTranslations({ locale, namespace: 'breadcrumb' });
   const displayName =
     coach.firstname && coach.lastname ? `${coach.firstname} ${coach.lastname}` : coach.name;
@@ -113,7 +111,7 @@ export default async function CoachPage({ params }: PageProps) {
       <JsonLd
         graph={buildGraph(
           buildWebPage({
-            url: `${BASE_URL}/${typedLocale}/entraineur/${rawSlug.map(decodeURIComponent).join('/')}`,
+            url: pageUrl,
             name: displayName,
             locale: typedLocale,
             baseUrl: BASE_URL,
@@ -121,17 +119,13 @@ export default async function CoachPage({ params }: PageProps) {
             primaryImage: coach.photoUrl,
           }),
           buildPerson({
-            url: `${BASE_URL}/${typedLocale}/entraineur/${rawSlug.map(decodeURIComponent).join('/')}`,
+            url: pageUrl,
             name: displayName,
             nationality,
             image: coach.photoUrl,
             affiliation: coach.currentTeam ? teamLabel(coach.currentTeam, typedLocale) : null,
           }),
-          buildBreadcrumbList(
-            breadcrumbs,
-            `${BASE_URL}/${typedLocale}/entraineur/${rawSlug.map(decodeURIComponent).join('/')}`,
-            BASE_URL,
-          ),
+          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />
       <CoachPageHeader coach={coach} locale={typedLocale} />

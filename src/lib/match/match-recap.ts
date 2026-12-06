@@ -49,7 +49,7 @@ function playerName(event: MatchEvent, locale: string) {
 }
 
 /** Only use a goal sequence that accounts for the entire official score. */
-function confirmedGoals(events: MatchEvent[], homeId: number, official: [number, number]) {
+export function confirmedGoals(events: MatchEvent[], homeId: number, official: [number, number]) {
   const running: [number, number] = [0, 0];
   const goals: Goal[] = [];
   for (const event of events) {

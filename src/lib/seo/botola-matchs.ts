@@ -1,3 +1,4 @@
+import { botolaSectionPath, parseBotolaSectionPath } from './botola-section-urls';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { BOTOLA_COMPETITION_TAB_HASH } from '@/lib/seo/botola-season-opener';
 
@@ -28,7 +29,7 @@ export function botolaMatchsSlug(locale: Locale): string {
 }
 
 export function botolaMatchsPath(locale: Locale): string {
-  return `/${locale}/${BOTOLA_MATCHS_SLUGS[locale]}`;
+  return botolaSectionPath(locale, 'fixtures');
 }
 
 export function isBotolaMatchsSlug(slug: string | undefined): boolean {
@@ -40,10 +41,9 @@ export function isBotolaMatchsSlug(slug: string | undefined): boolean {
  * target locale's canonical path.
  */
 export function rewriteBotolaMatchsPath(pathname: string, newLocale: Locale): string | null {
-  const segments = pathname.split('/');
-  const slug = segments[2];
-  if (!isBotolaMatchsSlug(slug)) return null;
-  return botolaMatchsPath(newLocale);
+  return parseBotolaSectionPath(pathname.replace(/^\/(?:ar|fr|en)(?=\/)/, '')) === 'fixtures'
+    ? botolaMatchsPath(newLocale)
+    : null;
 }
 
 export function botolaMatchsHreflang(baseUrl: string): Record<string, string> {

@@ -21,6 +21,8 @@ export function Topbar() {
   const intent = isCountryDirectoryPath(pathname);
   const DestinationLink = intent ? IntentLink : Link;
   const home = pathname === `/${locale}` || pathname === `/${locale}/`;
+  const lionsHref = `/${locale}/lions-abroad`;
+  const tournamentsHref = `/${locale}/tournaments`;
   const currentSection = navigationSection(pathname);
 
   return (
@@ -36,25 +38,43 @@ export function Topbar() {
           >
             {t('home')}
           </DestinationLink>
-          {primarySections.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className="ds-topbar-link"
-              aria-haspopup="dialog"
-              aria-expanded={section === item}
-              aria-current={!section && item === currentSection ? 'location' : undefined}
-              onPointerEnter={(event) => {
-                if (event.pointerType === 'mouse') openFlyout(item, event.currentTarget, false);
-              }}
-              onPointerLeave={(event) => {
-                if (event.pointerType === 'mouse') deferFlyoutClose();
-              }}
-              onClick={(event) => openFlyout(item, event.currentTarget, true)}
-            >
-              {t(item)}
-            </button>
-          ))}
+          {primarySections.map((item) =>
+            item === 'tournaments' ? (
+              <DestinationLink
+                key={item}
+                href={tournamentsHref}
+                className="ds-topbar-link"
+                aria-current={pathname === tournamentsHref ? 'page' : undefined}
+              >
+                {t(item)}
+              </DestinationLink>
+            ) : (
+              <button
+                key={item}
+                type="button"
+                className="ds-topbar-link"
+                aria-haspopup="dialog"
+                aria-expanded={section === item}
+                aria-current={!section && item === currentSection ? 'location' : undefined}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === 'mouse') openFlyout(item, event.currentTarget, false);
+                }}
+                onPointerLeave={(event) => {
+                  if (event.pointerType === 'mouse') deferFlyoutClose();
+                }}
+                onClick={(event) => openFlyout(item, event.currentTarget, true)}
+              >
+                {t(item)}
+              </button>
+            ),
+          )}
+          <DestinationLink
+            href={lionsHref}
+            className="ds-topbar-link"
+            aria-current={pathname === lionsHref ? 'page' : undefined}
+          >
+            {t('lionsAbroad')}
+          </DestinationLink>
         </div>
 
         <div className="ds-topbar-mobile">

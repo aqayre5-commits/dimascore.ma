@@ -1,5 +1,9 @@
 import data from '@/lib/seo/botola-fixture-url-data.json';
-import { botolaFixturePath, switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
+import {
+  botolaFixturePath,
+  botolaFixtureRenderPath,
+  switchBotolaFixtureLocale,
+} from '@/lib/seo/botola-fixture-pilot';
 import { describe, expect, it, vi } from 'vitest';
 import { parseEntityPath } from '@/lib/seo/entity-http';
 import { createCachedSlugLookup, resolveMatchDocument } from '@/lib/seo/match-redirect';
@@ -19,18 +23,30 @@ describe('resolveMatchDocument', () => {
   });
 
   it('consolidates Arabic pilot aliases on the same stable fixture ID', async () => {
-    const canonical = encodeURI('/ar/مباراة/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759');
+    const canonical = '/ar/match/wydad-ac-v-maghreb-fes-1651759';
     const lookup = async () => 'wydad-ac-maghreb-fes-1651759';
+    const publishedArabic = '/ar/مباراة/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759';
     for (const path of [
       '/ar/match/1651759',
       '/ar/match/wydad-ac-maghreb-fes-1651759',
       '/ar/match/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759',
+      encodeURI(publishedArabic),
+      encodeURI(publishedArabic).toLowerCase(),
+      canonical,
     ]) {
-      expect(await resolveMatchDocument(parseEntityPath(path)!, lookup)).toEqual({ canonical });
+      expect(
+        await resolveMatchDocument(parseEntityPath(botolaFixtureRenderPath(path))!, lookup),
+      ).toEqual({ canonical });
     }
-    expect(await resolveMatchDocument(parseEntityPath('/fr/match/1651759')!, lookup)).toEqual({
-      canonical: '/fr/match/wydad-ac-contre-maghreb-fes-1651759',
-    });
+    for (const path of [
+      '/fr/match/1651759',
+      '/fr/match/wydad-ac-contre-maghreb-fes-1651759',
+      '/fr/match/wydad-ac-v-maghreb-fes-1651759',
+    ]) {
+      expect(await resolveMatchDocument(parseEntityPath(path)!, lookup)).toEqual({
+        canonical: '/fr/match/wydad-ac-v-maghreb-fes-1651759',
+      });
+    }
   });
 
   it('uses a localized bare ID when the feed has no team slugs', async () => {
@@ -63,7 +79,8 @@ it('redirects every migrated snapshot fixture directly to its own language and s
     locales.map(async (locale) => {
       const lookup = async () => `former-home-former-away-${id}`;
       const canonical = botolaFixturePath(Number(id), locale);
-      expect(canonical).toMatch(new RegExp(`^/${locale}/[^/]+/[^/]+-${id}$`));
+      expect(canonical).toMatch(new RegExp(`^/${locale}/match/[a-z0-9-]+-v-[a-z0-9-]+-${id}$`));
+      expect(canonical?.slice(3)).toBe(botolaFixturePath(Number(id), 'en')?.slice(3));
       expect(
         await resolveMatchDocument(parseEntityPath(`/${locale}/match/${id}`)!, lookup),
       ).toEqual({ canonical });
@@ -98,11 +115,13 @@ it('switches the round-nine fixture to the correct same-ID URL in each language'
     '/en/match/moghreb-tetouan-v-uts-rabat-1651751',
   );
   expect(switchBotolaFixtureLocale(match, 'fr')).toBe(
-    '/fr/match/moghreb-tetouan-contre-uts-rabat-1651751',
+    '/fr/match/moghreb-tetouan-v-uts-rabat-1651751',
   );
-  expect(switchBotolaFixtureLocale('/en/match/1651751', 'ar')).toBe(encodeURI(match));
+  expect(switchBotolaFixtureLocale('/en/match/1651751', 'ar')).toBe(
+    '/ar/match/moghreb-tetouan-v-uts-rabat-1651751',
+  );
   expect(switchBotolaFixtureLocale('/ar/match/1651748', 'ar')).toBe(
-    encodeURI('/ar/مباراة/اتحاد-طنجة-ضد-حسنية-أكادير-1651748'),
+    '/ar/match/ittihad-tanger-v-hassania-agadir-1651748',
   );
   expect(switchBotolaFixtureLocale('/ar/match/42', 'ar')).toBeNull();
 });

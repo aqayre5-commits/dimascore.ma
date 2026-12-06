@@ -41,7 +41,7 @@ const LIVE = new Set<string>(LIVE_CODES_ARRAY);
 const FINAL = new Set<string>(FINISHED_CODES_ARRAY);
 const INTERRUPTED = new Set<string>(INTERRUPTED_CODES_ARRAY);
 
-const PATH = /^\/(?:en|fr|ar)\/(joueur|match)\/[^/]+\/?$/;
+const PATH = /^\/(?:en|fr|ar)\/(player|match)\/[^/]+\/?$/;
 
 const BOTOLA_HUB_PATHS = new Set(
   Object.values(BOTOLA_COMPETITION_HUB).map((path) => encodeURI(path)),
@@ -52,7 +52,7 @@ export function edgeHtmlKind(pathname: string, search = ''): EdgeHtmlKind | null
   if (pathname.startsWith(BOTOLA_AR_MATCH_PREFIX)) return 'match';
   const m = PATH.exec(pathname);
   if (!m) return null;
-  return m[1] === 'joueur' ? 'player' : 'match';
+  return m[1] === 'player' ? 'player' : 'match';
 }
 
 /** TTL in seconds from the fixture status and kick-off (epoch seconds). 0 = do not cache. */

@@ -12,6 +12,20 @@ import { AR_COMPETITIONS_BY_EN } from './feed-labels-ar';
 const ARABIC = /[\u0600-\u06FF]/;
 const arabic = (v: string | null | undefined) => (v && ARABIC.test(v) ? v : null);
 
+export function playerProfileName(
+  player: {
+    firstname: string | null;
+    lastname: string | null;
+    name: Record<string, string>;
+  },
+  locale: string,
+  fallback = '—',
+): string {
+  const nativeName = locale === 'ar' ? arabic(player.name.ar) : null;
+  const fullName = [player.firstname, player.lastname].filter(Boolean).join(' ');
+  return nativeName || fullName || player.name[locale] || player.name.en || fallback;
+}
+
 type TeamNameSource =
   | {
       id?: number | string | null;

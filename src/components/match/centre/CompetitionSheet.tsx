@@ -2,7 +2,8 @@
 
 import { Suspense, use, useEffect, useId, useRef, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { NavigationTeamList } from '@/components/chrome/NavigationTeamList';
 import {
@@ -53,6 +54,7 @@ export function CompetitionSheet({
   rail,
 }: CompetitionSheetProps) {
   const t = useTranslations('topbar');
+  const locale = useLocale();
   const tRail = useTranslations('matchCentre.rail');
   const selectRef = useRef<HTMLSelectElement>(null);
   const titleId = useId();
@@ -137,6 +139,16 @@ export function CompetitionSheet({
           }
         }}
       >
+        {modal && (
+          <div className="flex flex-wrap gap-x-4 gap-y-2 border-b border-border-subtle px-4 py-3 text-sm font-semibold text-text-primary">
+            <Link href={`/${locale}/tournaments`} className="hover:underline">
+              {t('tournaments')}
+            </Link>
+            <Link href={`/${locale}/lions-abroad`} className="hover:underline">
+              {t('lionsAbroad')}
+            </Link>
+          </div>
+        )}
         {section === 'teams' || section === 'nationalTeams' ? (
           <NavigationTeamList key={section} national={section === 'nationalTeams'} />
         ) : (

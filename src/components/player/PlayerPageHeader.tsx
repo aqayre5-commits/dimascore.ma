@@ -7,7 +7,7 @@ import { TeamMark } from '@/components/shared/TeamMark';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import type { PlayerDetail } from '@/lib/db/queries/player';
 import type { Locale } from '@/lib/i18n/config';
-import { teamLabel } from '@/lib/i18n/localized-names';
+import { playerProfileName, teamLabel } from '@/lib/i18n/localized-names';
 import { teamHref } from '@/lib/team/hub-paths';
 import { isUnderage } from '@/lib/utils/age';
 import type { verifiedPlayerProfile } from '@/lib/player/profile-facts';
@@ -30,11 +30,7 @@ const positionKeys = {
 export function PlayerPageHeader({ player, locale, profile }: PlayerPageHeaderProps) {
   const t = useTranslations('matchCentre.lineups');
   const tPlayer = useTranslations('playerPage');
-  const name =
-    [player.firstname, player.lastname].filter(Boolean).join(' ') ||
-    player.name[locale] ||
-    player.name.en ||
-    '—';
+  const name = playerProfileName(player, locale);
   const underage = isUnderage(player.birthDate);
   const nationalityName = getLocalizedCountryName(player.nationalityCode, locale);
   const team = player.currentClub;

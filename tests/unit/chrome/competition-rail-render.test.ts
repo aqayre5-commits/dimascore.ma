@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
 const botola = {
   id: 200,
   label: 'Botola Pro',
-  href: '/en/competition/morocco/botola-pro',
+  href: '/en/leagues/botola-pro',
   logo: null,
   searchTerms: [],
 };
@@ -46,7 +46,7 @@ const premier = {
 const confederationCup = {
   id: 20,
   label: 'CAF Confederation Cup',
-  href: '/en/competition/caf/caf-confederation-cup',
+  href: '/en/competitions/caf-confederation-cup',
   logo: '/competitions/rail/20-light.png',
   darkLogo: '/competitions/rail/20-dark.png',
   searchTerms: [],
@@ -157,9 +157,9 @@ describe('standalone favourites', () => {
     savedPlayers.push({ id: 9, t: 1, n: 'Achraf Hakimi', slug: 'a-hakimi-9' }, { id: 10, t: 2 });
     const saved = renderWithIntl(createElement(CompetitionFavourites, { groups: props.groups }));
     expect(saved).toContain('>Players</h2>');
-    expect(saved).toContain('href="/en/joueur/a-hakimi-9"');
+    expect(saved).toContain('href="/en/player/a-hakimi-9"');
     expect(saved).toContain('>Achraf Hakimi</bdi>');
-    expect(saved).toContain('href="/en/joueur/10"');
+    expect(saved).toContain('href="/en/player/10"');
     expect(saved).not.toContain('No saved competitions or players');
   });
 

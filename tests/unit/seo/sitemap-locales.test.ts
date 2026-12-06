@@ -31,21 +31,16 @@ describe('sitemap locales', () => {
 
   it('keeps each locale on its own path and does not invent lastmod', () => {
     const rows = entry(
-      (locale) =>
-        locale === 'en'
-          ? '/en/competition/morocco/botola-pro'
-          : `/${locale}/competition/maroc/botola-pro`,
+      (locale) => (locale === 'en' ? '/en/leagues/botola-pro' : `/${locale}/leagues/botola-pro`),
       { priority: 0.9, changeFrequency: 'daily' },
     );
     expect(rows.map((row) => row.url)).toEqual([
-      `${BASE_URL}/fr/competition/maroc/botola-pro`,
-      `${BASE_URL}/en/competition/morocco/botola-pro`,
-      `${BASE_URL}/ar/competition/maroc/botola-pro`,
+      `${BASE_URL}/fr/leagues/botola-pro`,
+      `${BASE_URL}/en/leagues/botola-pro`,
+      `${BASE_URL}/ar/leagues/botola-pro`,
     ]);
     expect(rows.every((row) => row.lastModified == null)).toBe(true);
-    expect(rows[2].alternates?.languages?.['x-default']).toBe(
-      `${BASE_URL}/en/competition/morocco/botola-pro`,
-    );
+    expect(rows[2].alternates?.languages?.['x-default']).toBe(`${BASE_URL}/en/leagues/botola-pro`);
   });
 
   it('stays under Google’s 50,000 loc cap once each page is listed per language', () => {

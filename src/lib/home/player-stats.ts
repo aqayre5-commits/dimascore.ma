@@ -10,3 +10,9 @@ export interface HomePlayerStat {
   teamLogo: string | null;
   value: number;
 }
+
+export interface HomePlayerStatsSnapshot {
+  competitionId: number;
+  season: number;
+  players: HomePlayerStat[];
+}

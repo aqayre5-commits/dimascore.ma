@@ -1,3 +1,4 @@
+import { playerHref } from '@/lib/seo/person-paths';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { PlayerPhotoCircle } from '@/components/shared/PlayerPhotoCircle';
@@ -48,7 +49,7 @@ export function RankedPlayersList({ players, locale, stat }: Props) {
             <PlayerPhotoCircle src={p.playerPhoto} name={p.playerName} />
             <div className="min-w-0 flex-1">
               <Link
-                href={`/${locale}/joueur/${p.playerSlug}`}
+                href={playerHref(locale, p.playerSlug)}
                 className="block truncate text-xs font-medium text-text-primary hover:text-accent hover:underline"
               >
                 {p.playerName}

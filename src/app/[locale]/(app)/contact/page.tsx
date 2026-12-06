@@ -28,8 +28,8 @@ export default async function ContactPage({ params }: PageProps) {
           href={`mailto:${CONTACT_EMAIL}`}
           className="inline-flex items-center gap-2 rounded-lg bg-accent-azure px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-azure/90"
         >
-          <Mail className="size-4" />
-          {CONTACT_EMAIL}
+          <Mail className="size-4" aria-hidden="true" />
+          <bdi dir="ltr">{CONTACT_EMAIL}</bdi>
         </a>
       </div>
     </StaticPage>

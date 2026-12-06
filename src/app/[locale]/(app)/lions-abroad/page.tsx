@@ -9,8 +9,9 @@ import { BASE_URL } from '@/lib/constants/site';
 import { SeoBreadcrumb } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildFaqPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
-import { getLionsAbroadHubData } from '@/lib/db/queries/lions-abroad';
+import { getLionsAbroadHubData, getLionsAbroadSeasonLeaders } from '@/lib/db/queries/lions-abroad';
 import { LionsAbroadFixtures } from '@/components/lions-abroad/LionsAbroadFixtures';
+import { LionsAbroadSeasonTable } from '@/components/lions-abroad/LionsAbroadSeasonTable';
 import { HomeLionsAbroad } from '@/components/homepage/HomeLionsAbroad';
 import { MoroccoHubLinks } from '@/components/hubs/MoroccoHubLinks';
 import {
@@ -26,17 +27,17 @@ const META: Record<Locale, { title: string; description: string }> = {
   fr: {
     title: "Lions à l'étranger — Marocains en club | DimaScore",
     description:
-      "Matchs, buts et passes des joueurs marocains à l'étranger : ce soir, ce week-end, et les 7 derniers jours. Sans cotes.",
+      "Matchs du jour, performances récentes et classement de la saison des joueurs marocains à l'étranger.",
   },
   en: {
-    title: 'Lions Abroad — Moroccan players in Europe | DimaScore',
+    title: 'Lions Abroad — Moroccan players at foreign clubs | DimaScore',
     description:
-      'Fixtures, goals and assists from Moroccan players abroad: tonight, this weekend, and the last 7 days. No odds.',
+      'Follow today’s fixtures, recent performances and season leaders for Moroccan footballers at clubs abroad.',
   },
   ar: {
     title: 'أسود الأطلس بالخارج — المحترفون المغاربة | ديماسكور',
     description:
-      'مباريات وأهداف وتمريرات اللاعبين المغاربة في الخارج: الليلة، نهاية الأسبوع، وآخر 7 أيام. بدون نسب رهان.',
+      'تابع مباريات اليوم وأحدث أداء وترتيب المحترفين المغاربة في الأندية خارج المغرب هذا الموسم.',
   },
 };
 
@@ -76,9 +77,12 @@ export default async function LionsAbroadPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const typedLocale = locale as Locale;
-  const t = await getTranslations({ locale, namespace: 'lionsAbroadPage' });
-  const tHome = await getTranslations({ locale, namespace: 'homepage' });
-  const { fixtures, performances } = await getLionsAbroadHubData(locale);
+  const [t, tHome, { fixtures, performances, observedAt }, leaders] = await Promise.all([
+    getTranslations({ locale, namespace: 'lionsAbroadPage' }),
+    getTranslations({ locale, namespace: 'homepage' }),
+    getLionsAbroadHubData(locale),
+    getLionsAbroadSeasonLeaders(locale).catch(() => null),
+  ]);
 
   const botola = findEntryByCompetitionId(200);
   const botolaHref = botola ? buildCompetitionHref(botola, typedLocale) : `/${locale}`;
@@ -101,17 +105,49 @@ export default async function LionsAbroadPage({ params }: PageProps) {
       <div className="mt-6">
         <LionsAbroadFixtures
           fixtures={fixtures}
+          observedAt={observedAt}
           locale={typedLocale}
           labels={{
             live: t('liveStrip'),
-            tonight: t('tonight'),
+            today: t('today'),
             weekend: t('weekend'),
             upcoming: t('upcoming'),
             emptyFixtures: t('emptyFixtures'),
             vs: t('vs'),
+            minutes: t('minutes'),
+            goals: t('goals'),
+            assists: t('assists'),
+            rating: t('rating'),
           }}
         />
       </div>
+
+      <section className="mt-8" aria-labelledby="lions-season-title">
+        <h2 id="lions-season-title" className="text-lg font-semibold text-text-primary">
+          {t('seasonTitle')}
+        </h2>
+        <p className="mt-1 mb-3 text-sm text-text-secondary">{t('seasonScope')}</p>
+        {leaders?.length ? (
+          <LionsAbroadSeasonTable
+            rows={leaders}
+            locale={typedLocale}
+            labels={{
+              title: t('seasonTitle'),
+              player: t('player'),
+              club: t('club'),
+              appearances: t('appearances'),
+              minutes: t('minutes'),
+              goals: t('goals'),
+              assists: t('assists'),
+              rating: t('averageRating'),
+            }}
+          />
+        ) : (
+          <p className="text-sm text-text-tertiary">
+            {leaders ? t('emptySeason') : t('seasonUnavailable')}
+          </p>
+        )}
+      </section>
 
       <section className="mt-8">
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-tertiary">
@@ -124,12 +160,9 @@ export default async function LionsAbroadPage({ params }: PageProps) {
             performances={performances}
             locale={typedLocale}
             labels={{
-              lionsAbroad: tHome('lionsAbroad'),
-              last48h: tHome('last48h'),
               goal: tHome('goal'),
               assist: tHome('assist'),
               cleanSheet: tHome('cleanSheet'),
-              viewAll: tHome('viewAll'),
             }}
           />
         )}

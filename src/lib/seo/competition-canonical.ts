@@ -3,11 +3,7 @@
  * another locale's country or tournament slug (for example /en/.../maroc/botola-pro).
  */
 
-import {
-  BOTOLA_AR_HUB_PATH,
-  BOTOLA_AR_RENDER_HUB,
-  BOTOLA_COMPETITION_HUB,
-} from './botola-calendar-urls';
+import { BOTOLA_LEGACY_AR_HUB } from './botola-calendar-urls';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from './botola-round-urls';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
@@ -21,11 +17,8 @@ export function canonicalCompetitionPath(entry: MegaMenuEntry, locale: Locale): 
   return buildCompetitionHref(entry, locale);
 }
 
-/** An edition with its own localized hub always uses that slug. Other past editions add a year. */
-export function competitionRouteBase(entry: MegaMenuEntry, locale: Locale): string {
-  return locale === 'ar' && entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1
-    ? BOTOLA_AR_RENDER_HUB
-    : canonicalCompetitionPath(entry, locale);
+export function competitionRendererPath(entry: MegaMenuEntry, locale: Locale): string {
+  return `/${locale}/competition/${getCountrySlug(entry.countryKey, 'en')}/${entry.slugs.en}`;
 }
 
 export function competitionEditionPath(
@@ -38,7 +31,7 @@ export function competitionEditionPath(
   if (year == null) return base;
   const dedicated = getCupContentForSeason(entry.competitionId, year);
   if (dedicated) return new URL(dedicated.urls[locale]).pathname;
-  return year === currentYear ? base : `${competitionRouteBase(entry, locale)}/${year}`;
+  return year === currentYear ? base : `${base}/${year}`;
 }
 
 export function competitionAlternates(
@@ -67,25 +60,26 @@ export function competitionAlternates(
   return { canonical: languages[locale], languages };
 }
 
-const COMPETITION_PATH_RE = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
+const LEGACY_COMPETITION = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
+const PUBLIC_COMPETITION = /^\/(fr|en|ar)\/(?:leagues|competitions)\/([^/]+)(\/.*)?$/;
 
 export function parseCompetitionPath(pathname: string) {
   const path = new URL(pathname, BASE_URL).pathname;
-  const nativePath = path === BOTOLA_AR_HUB_PATH ? BOTOLA_AR_RENDER_HUB : pathname;
-  const match = COMPETITION_PATH_RE.exec(nativePath);
-  if (!match) return null;
-  const [, locale, rawCountry, rawTournament, suffix = ''] = match;
+  const legacy = LEGACY_COMPETITION.exec(
+    path === encodeURI(BOTOLA_LEGACY_AR_HUB) ? '/ar/competition/maroc/botola-pro' : path,
+  );
+  const current = PUBLIC_COMPETITION.exec(path);
+  if (!legacy && !current) return null;
+
+  const locale = (legacy?.[1] ?? current?.[1]) as Locale;
   try {
-    const country = decodeURIComponent(rawCountry);
-    const tournament = decodeURIComponent(rawTournament);
+    const tournament = decodeURIComponent(legacy?.[3] ?? current?.[2] ?? '');
+    const entry = resolveCompetitionEntry(tournament);
+    const country = legacy
+      ? decodeURIComponent(legacy[2])
+      : getCountrySlug(entry?.countryKey ?? '', 'en');
     if (country.includes('/') || tournament.includes('/')) return null;
-    return {
-      locale: locale as Locale,
-      country,
-      tournament,
-      suffix,
-      entry: resolveCompetitionEntry(tournament),
-    };
+    return { locale, country, tournament, suffix: legacy?.[4] ?? current?.[3] ?? '', entry };
   } catch {
     return null;
   }
@@ -93,11 +87,8 @@ export function parseCompetitionPath(pathname: string) {
 
 export function rewriteCompetitionPath(pathname: string, locale: Locale): string | null {
   const route = parseCompetitionPath(pathname);
-  if (!route?.entry) return null;
-  const base = route.suffix
-    ? competitionRouteBase(route.entry, locale)
-    : canonicalCompetitionPath(route.entry, locale);
-  return `${base}${route.suffix}`;
+  if (!route?.entry || !isCompetitionCountryAlias(route.entry, route.country)) return null;
+  return `${canonicalCompetitionPath(route.entry, locale)}${route.suffix}`;
 }
 
 export function isCompetitionCountryAlias(entry: MegaMenuEntry, requested: string): boolean {
@@ -109,10 +100,8 @@ export function isCompetitionCountryAlias(entry: MegaMenuEntry, requested: strin
 export function canonicalCompetitionRedirect(pathname: string): string | null {
   const route = parseCompetitionPath(pathname);
   if (!route?.entry) return null;
-  const target = rewriteCompetitionPath(pathname, route.locale)!;
-  const source =
-    new URL(pathname, BASE_URL).pathname === BOTOLA_AR_HUB_PATH
-      ? BOTOLA_COMPETITION_HUB.ar
-      : `/${route.locale}/competition/${route.country}/${route.tournament}${route.suffix}`;
-  return target === source ? null : target;
+  const target = rewriteCompetitionPath(pathname, route.locale);
+  return target && new URL(target, BASE_URL).pathname !== new URL(pathname, BASE_URL).pathname
+    ? target
+    : null;
 }

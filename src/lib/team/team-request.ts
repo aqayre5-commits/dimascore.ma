@@ -10,7 +10,14 @@ import {
 } from '@/lib/db/queries/team-page';
 import { getTeamSquad, getTeamTournamentSquad } from '@/lib/db/queries/team';
 import { createExistenceCache, entityLookupKey, type Existence } from '@/lib/seo/entity-http';
-import { hubPath, type PathTab, type TeamRequest } from './hub-paths';
+import {
+  hubPath,
+  publicTeamSlug,
+  requestedTeamSlug,
+  teamHubRenderPath,
+  type PathTab,
+  type TeamRequest,
+} from './hub-paths';
 import { buildTallies, hubName, teamFixtureScope } from './page-model';
 
 type RoutedTeam = { id: number; slug: string; isNational: boolean | null };
@@ -85,11 +92,15 @@ async function hasSection(team: RoutedTeam, tab: PathTab): Promise<boolean> {
 
 export async function resolveTeamRequest(
   ref: TeamRequest,
-): Promise<{ status: Existence; destination?: string }> {
+): Promise<{ status: Existence; destination?: string; renderer?: string }> {
   if (!ref.tab || !ref.slug) return { status: 'missing' };
   const tab = ref.tab;
   try {
-    const team = await findTeam(entityLookupKey({ ...ref, kind: 'team' }), ref.slug);
+    const lookupSlug = requestedTeamSlug(ref.slug);
+    const team = await findTeam(
+      entityLookupKey({ ...ref, kind: 'team', slug: lookupSlug }),
+      lookupSlug,
+    );
     if (!team) return { status: 'missing' };
     if (tab !== 'overview') {
       const status = await sectionExists(`team:${team.id}:${tab}`, async () =>
@@ -98,9 +109,11 @@ export async function resolveTeamRequest(
       if (status !== 'found') return { status };
     }
     const kind = team.isNational ? 'national' : 'club';
-    if (ref.alias || ref.slug !== team.slug || ref.kind !== kind)
-      return { status: 'found', destination: hubPath(ref.locale, kind, team.slug, tab) };
-    return { status: 'found' };
+    const canonical = hubPath(ref.locale, kind, team.slug, tab);
+    if (ref.alias || ref.slug !== publicTeamSlug(kind, team.slug) || ref.kind !== kind)
+      return { status: 'found', destination: canonical };
+    const renderer = teamHubRenderPath(ref.locale, kind, team.slug, tab);
+    return { status: 'found', ...(renderer !== canonical && { renderer }) };
   } catch {
     return { status: 'unavailable' };
   }

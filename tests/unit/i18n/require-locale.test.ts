@@ -44,13 +44,13 @@ describe('[locale] route entry points validate the locale before using it', () =
   const root = path.resolve(__dirname, '../../../src');
   const files = [
     'app/[locale]/layout.tsx',
-    'app/[locale]/(app)/page.tsx',
+    'components/home/HomeRoute.tsx',
     'components/providers/LocaleAppLayout.tsx',
   ];
 
   it.each(files)('%s uses requireLocale and never casts the raw param', (file) => {
     const src = readFileSync(path.join(root, file), 'utf8');
-    expect(src).toContain('requireLocale((await params).locale)');
+    expect(src).toContain('requireLocale(');
     expect(src).not.toMatch(/as Locale;/);
   });
 

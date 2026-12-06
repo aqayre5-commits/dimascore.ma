@@ -31,13 +31,16 @@ export interface EntityHttpResponse {
 const SEGMENT_TO_KIND = {
   match: 'match',
   equipe: 'team',
+  player: 'player',
   joueur: 'player',
+  coach: 'coach',
   entraineur: 'coach',
 } as const;
 
 /** Entity URLs, including coaches and a locale-less `/match/…` (default locale). */
-const ENTITY_PATH_RE = /^\/(?:(fr|en|ar)\/)?(match|equipe|joueur|entraineur)\/([^/]+)\/?$/;
-const DOCUMENT_FAMILY_RE = /^\/(?:(fr|en|ar)\/)?(match|joueur|entraineur)(?=\/|$)/;
+const ENTITY_PATH_RE =
+  /^\/(?:(fr|en|ar)\/)?(match|equipe|player|joueur|coach|entraineur)\/([^/]+)\/?$/;
+const DOCUMENT_FAMILY_RE = /^\/(?:(fr|en|ar)\/)?(match|player|joueur|coach|entraineur)(?=\/|$)/;
 
 /** API-Football ids fit in a Postgres integer. Anything else cannot be a real row. */
 const MAX_ENTITY_ID = 2_000_000_000;
@@ -83,7 +86,7 @@ const UNAVAILABLE_COPY: Record<Locale, { heading: string; body: string; cta: str
 };
 
 export function parseEntityPath(pathname: string): EntityRef | null {
-  // Localised team pages: /en/club/arsenal-42/squad, /ar/منتخب/المغرب-31.
+  // Team pages also carry an optional tab segment.
   const hub = parseHubPath(pathname);
   if (hub) {
     const slug = hub.slug;

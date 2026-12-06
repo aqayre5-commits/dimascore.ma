@@ -11,6 +11,7 @@ import {
   getMatchEvents,
   getMatchLineups,
   getMatchStatistics,
+  getHeadToHead,
 } from '@/lib/db/queries/match-detail';
 import {
   getCompetitionResults,
@@ -18,8 +19,9 @@ import {
 } from '@/lib/db/queries/match-centre';
 import { getStandings } from '@/lib/db/queries';
 import { getMatchRelated } from '@/lib/top-matches/cached';
-import { getMatchState, LIVE_CODES_ARRAY, matchDisplayPhase } from '@/lib/match-status';
-import { buildMatchMeta, buildMatchH1 } from '@/lib/seo/match-metadata';
+import { LIVE_CODES_ARRAY, matchDisplayPhase } from '@/lib/match-status';
+import { buildMatchMeta, buildMatchH1, getMatchContentState } from '@/lib/seo/match-metadata';
+import { summarizeH2H } from '@/lib/seo/match-narrative';
 import { isMatchIndexable } from '@/lib/seo/indexable';
 import { qk } from '@/lib/query-keys';
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
@@ -110,18 +112,20 @@ async function getCachedPanels(
   seasonYear: number,
   homeTeamId: number,
   awayTeamId: number,
+  kickoffIso: string,
   started: boolean,
 ) {
   'use cache';
   cacheLife('match');
   const hasTeams = homeTeamId > 0 && awayTeamId > 0;
-  const [teamStats, standings, upcoming, results] = await Promise.all([
+  const [teamStats, standings, upcoming, results, meetings] = await Promise.all([
     started ? getMatchStatistics(db, fixtureId) : null,
     hasTeams ? getStandings(db, competitionId, seasonYear) : [],
     hasTeams
       ? getMatchRelated(fixtureId, competitionId, homeTeamId, awayTeamId)
       : getUpcomingCompetitionFixtures(db, competitionId, fixtureId),
     hasTeams ? getCompetitionResults(db, competitionId, seasonYear) : [],
+    hasTeams ? getHeadToHead(db, homeTeamId, awayTeamId, fixtureId, new Date(kickoffIso)) : [],
   ]);
 
   const group = standings.find(
@@ -147,6 +151,7 @@ async function getCachedPanels(
         }
       : null,
     teamStats,
+    h2h: summarizeH2H(meetings, homeTeamId, awayTeamId),
   };
 }
 
@@ -168,13 +173,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     locale,
   );
 
-  const matchState = getMatchState(match.statusCode, match.kickoffAt);
   const { title, description } = buildMatchMeta({
     home,
     away,
     competition: compName,
     locale,
-    state: matchState === 'live' ? 'live' : matchState === 'finished' ? 'finished' : 'upcoming',
+    state: getMatchContentState(match.statusCode, match.homeScore, match.awayScore),
     homeScore: match.homeScore,
     awayScore: match.awayScore,
     dateLabel: formatShortMatchDate(match.kickoffAt, locale as Locale),
@@ -248,7 +252,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
 
   const homeTeamId = match.homeTeam?.id ?? -1;
   const awayTeamId = match.awayTeam?.id ?? -1;
-  const matchState = getMatchState(match.statusCode, match.kickoffAt, new Date(data.asOf));
   const isLive = LIVE_CODES.has(match.statusCode);
   const nowMs = data.asOf;
   const bcp = typedLocale === 'ar' ? 'ar-MA' : typedLocale === 'en' ? 'en-GB' : 'fr-MA';
@@ -352,7 +355,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
     away,
     competition: compName,
     locale: typedLocale,
-    state: matchState === 'live' ? 'live' : matchState === 'finished' ? 'finished' : 'upcoming',
+    state: getMatchContentState(match.statusCode, match.homeScore, match.awayScore),
     homeScore: match.homeScore,
     awayScore: match.awayScore,
   });
@@ -498,6 +501,7 @@ async function MatchPanels({ match }: { match: McMatch }) {
     match.seasonYear,
     match.home.id,
     match.away.id,
+    match.kickoffIso,
     match.phase !== 'upcoming',
   );
   const typedLocale = match.locale;
@@ -545,7 +549,13 @@ async function MatchPanels({ match }: { match: McMatch }) {
   }
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <MatchCentre match={match} upcoming={upcoming} table={table} headerAlreadyRendered />
+      <MatchCentre
+        match={match}
+        upcoming={upcoming}
+        table={table}
+        h2h={data.h2h}
+        headerAlreadyRendered
+      />
     </HydrationBoundary>
   );
 }

@@ -57,9 +57,9 @@ const WC_2026: CupContent = {
   },
   slugs: ['coupe-du-monde-2026', 'world-cup-2026', 'كأس-العالم-2026'],
   urls: {
-    fr: `${baseUrl}/fr/competition/fifa/coupe-du-monde-2026`,
-    en: `${baseUrl}/en/competition/fifa/world-cup-2026`,
-    ar: `${baseUrl}/ar/competition/فيفا/كأس-العالم-2026`,
+    fr: `${baseUrl}/fr/competitions/world-cup-2026`,
+    en: `${baseUrl}/en/competitions/world-cup-2026`,
+    ar: `${baseUrl}/ar/competitions/world-cup-2026`,
   },
   tabHashes: {
     fr: {
@@ -150,9 +150,9 @@ const AFCON_2025: CupContent = {
   },
   slugs: ['can-2025', 'afcon-2025', 'كأس-أمم-إفريقيا-2025'],
   urls: {
-    fr: `${baseUrl}/fr/competition/caf/can-2025`,
-    en: `${baseUrl}/en/competition/caf/afcon-2025`,
-    ar: `${baseUrl}/ar/competition/كاف/كأس-أمم-إفريقيا-2025`,
+    fr: `${baseUrl}/fr/competitions/afcon-2025`,
+    en: `${baseUrl}/en/competitions/afcon-2025`,
+    ar: `${baseUrl}/ar/competitions/afcon-2025`,
   },
   tabHashes: {
     fr: {
@@ -237,9 +237,9 @@ const WAFCON_2024: CupContent = {
   },
   slugs: ['can-feminine-2024', 'wafcon-2024', 'كأس-أمم-إفريقيا-للسيدات-2024'],
   urls: {
-    fr: `${baseUrl}/fr/competition/caf/can-feminine-2024`,
-    en: `${baseUrl}/en/competition/caf/wafcon-2024`,
-    ar: `${baseUrl}/ar/competition/كاف/كأس-أمم-إفريقيا-للسيدات-2024`,
+    fr: `${baseUrl}/fr/competitions/wafcon-2024`,
+    en: `${baseUrl}/en/competitions/wafcon-2024`,
+    ar: `${baseUrl}/ar/competitions/wafcon-2024`,
   },
   tabHashes: {
     fr: {
@@ -353,9 +353,9 @@ const WAFCON_2026: CupContent = {
   },
   slugs: ['can-feminine-2026', 'wafcon-2026', 'كأس-أمم-إفريقيا-للسيدات-2026'],
   urls: {
-    fr: `${baseUrl}/fr/competition/caf/can-feminine-2026`,
-    en: `${baseUrl}/en/competition/caf/wafcon-2026`,
-    ar: `${baseUrl}/ar/competition/كاف/كأس-أمم-إفريقيا-للسيدات-2026`,
+    fr: `${baseUrl}/fr/competitions/wafcon-2026`,
+    en: `${baseUrl}/en/competitions/wafcon-2026`,
+    ar: `${baseUrl}/ar/competitions/wafcon-2026`,
   },
   tabHashes: {
     fr: {

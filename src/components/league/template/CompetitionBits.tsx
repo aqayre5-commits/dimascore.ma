@@ -1,5 +1,6 @@
 'use client';
 
+import { playerHref } from '@/lib/seo/person-paths';
 import { teamHref } from '@/lib/team/hub-paths';
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -1257,7 +1258,7 @@ export function PlayerRanking({
             <tr key={`${p.id}-${p.team}-${i}`}>
               <td className="stand-pos">{i + 1}</td>
               <td>
-                <IntentLink className="player-cell" href={`/${locale}/joueur/${p.slug}`}>
+                <IntentLink className="player-cell" href={playerHref(locale, p.slug)}>
                   <Crest compact src={p.teamLogo} name={p.team} />
                   <bdi>{p.name}</bdi>
                 </IntentLink>
