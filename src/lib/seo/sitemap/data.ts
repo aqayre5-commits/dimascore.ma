@@ -210,18 +210,22 @@ async function staticEntries(): Promise<Entry[]> {
         competition_id: number | string;
         year: number;
         current: boolean | null;
+        start_date: string | null;
+        end_date: string | null;
         type: string;
         round: string | null;
         round_number: number | null;
         fixture_count: string | number;
         lm: string | Date | null;
       }>(sql`
-      SELECT s.competition_id, s.year, s.is_current AS current, c.type, f.round, f.round_number,
+      SELECT s.competition_id, s.year, s.is_current AS current,
+        s.start_date::text AS start_date, s.end_date::text AS end_date, c.type, f.round, f.round_number,
         COUNT(f.id) AS fixture_count, MAX(LEAST(GREATEST(f.updated_at, COALESCE(f.details_synced_at, f.updated_at)), NOW())) AS lm
       FROM seasons s
       JOIN competitions c ON c.id = s.competition_id
       LEFT JOIN fixtures f ON f.competition_id = s.competition_id AND f.season_year = s.year
-      GROUP BY s.competition_id, s.year, s.is_current, c.type, f.round, f.round_number
+      GROUP BY s.competition_id, s.year, s.is_current, s.start_date, s.end_date,
+        c.type, f.round, f.round_number
       ORDER BY s.year DESC`),
       rows<{ competition_id: number | string; year: number }>(indexableCompetitionEditions),
       rows<{ competition_id: number | string; season_year: number }>(sql`
@@ -299,6 +303,8 @@ async function staticEntries(): Promise<Entry[]> {
     const seasonOptions = Array.from(seasons, ([year, list]) => ({
       year,
       isCurrent: list[0].current === true,
+      startDate: list[0].start_date,
+      endDate: list[0].end_date,
       fixtureCount: list.reduce((n, row) => n + Number(row.fixture_count), 0),
     }));
     const seasonYear =
