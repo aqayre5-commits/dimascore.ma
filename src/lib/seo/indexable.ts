@@ -3,6 +3,9 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '@/lib/db/schema';
 import { FINISHED_CODES_ARRAY } from '@/lib/match-status';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
+import type { Locale } from '@/lib/i18n/config';
+import type { HubTab } from '@/lib/team/hub-paths';
 import { indexableCompetitionEditions } from './competition-season-indexability';
 
 type DB = NeonHttpDatabase<typeof schema>;
@@ -75,6 +78,21 @@ export const teamIndexableSitemapCondition = sql`(
   OR EXISTS (SELECT 1 FROM squad_members sm WHERE sm.team_id = ${schema.teams.id})
   OR EXISTS (SELECT 1 FROM standings st WHERE st.team_id = ${schema.teams.id})
 )`;
+
+export const MOROCCO_MATCHES_INDEX_LOCALE = 'ar' satisfies Locale;
+
+export function isMoroccoMatchesIndexingTarget(
+  team: { id: number; isNational: boolean | null },
+  locale: Locale,
+  tab: HubTab,
+): boolean {
+  return (
+    team.id === TEAM_IDS.MOROCCO_MEN &&
+    team.isNational === true &&
+    locale === MOROCCO_MATCHES_INDEX_LOCALE &&
+    tab === 'matches'
+  );
+}
 
 export const isTeamIndexable = cache(async function isTeamIndexable(
   db: DB,

@@ -7,6 +7,8 @@ import {
   playerIndexableSitemapCondition,
   teamIndexableSitemapCondition,
   matchIndexableSitemapCondition,
+  isMoroccoMatchesIndexingTarget,
+  MOROCCO_MATCHES_INDEX_LOCALE,
 } from '@/lib/seo/indexable';
 import { locales, type Locale } from '@/lib/i18n/config';
 import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
@@ -19,7 +21,8 @@ import { pathSlot } from '@/lib/competitions/group-stage';
 import { BASE_URL } from '@/lib/constants/site';
 import { getDirectoryCountries } from '@/lib/directory/country';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
-import { teamHref } from '@/lib/team/hub-paths';
+import { hubPath, teamHref } from '@/lib/team/hub-paths';
+import { resolveTeamRequest } from '@/lib/team/team-request';
 import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
   botolaSeasonOpenerPath,
@@ -388,13 +391,38 @@ async function teamEntries(page: number): Promise<Entry[]> {
       LIMIT ${CHUNK_SIZE} OFFSET ${page * CHUNK_SIZE}`),
     getTeamLastmodMap(),
   ]);
-  return list.flatMap((t) =>
+  const out = list.flatMap((t) =>
     entry((l) => teamHref(l, { slug: t.slug, isNational: t.is_national }), {
       priority: Number(t.id) === FEATURED_TEAM_ID ? 0.95 : 0.7,
       changeFrequency: 'weekly',
       lastModified: lastmod.get(Number(t.id)),
     }),
   );
+  const locale = MOROCCO_MATCHES_INDEX_LOCALE;
+  const matches = list.find((team) =>
+    isMoroccoMatchesIndexingTarget(
+      { id: Number(team.id), isNational: team.is_national },
+      locale,
+      'matches',
+    ),
+  );
+  if (matches) {
+    const route = await resolveTeamRequest({
+      locale,
+      kind: 'national',
+      slug: matches.slug,
+      tab: 'matches',
+      alias: false,
+    });
+    if (route.status === 'found' && !route.destination) {
+      out.push({
+        url: `${baseUrl}${hubPath(locale, 'national', matches.slug, 'matches')}`,
+        changeFrequency: 'daily',
+        lastModified: lastmod.get(Number(matches.id)),
+      });
+    }
+  }
+  return out;
 }
 
 async function playerEntries(page: number): Promise<Entry[]> {

@@ -5,7 +5,7 @@ import { cacheLife } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { buildTeamMeta } from '@/lib/seo/hub-metadata';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
-import { isTeamIndexable } from '@/lib/seo/indexable';
+import { isMoroccoMatchesIndexingTarget, isTeamIndexable } from '@/lib/seo/indexable';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -67,7 +67,9 @@ export async function teamHubMetadata(
   // Data-gate: only index teams with real data (fixtures / squad / standings). Mirrors
   // teamIndexableSitemapCondition so the page and sitemap agree.
   const { tab } = route;
-  const indexable = tab === 'overview' && (await isTeamIndexable(db, team.id));
+  const indexable =
+    (tab === 'overview' || isMoroccoMatchesIndexingTarget(team, typedLocale, tab)) &&
+    (await isTeamIndexable(db, team.id));
   const meta = buildTeamMeta({ team: name, locale });
   const { description } = meta;
   const tTab = await getTranslations({ locale, namespace: 'teamHub' });
