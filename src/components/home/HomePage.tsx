@@ -249,9 +249,11 @@ export function HomePage({
     finished: labels.finished,
   };
 
+  const FixtureHeading = locale === 'fr' ? 'h1' : 'h2';
+
   return (
     <div className="pl ds-home">
-      <h1 className="ds-home-vh">{labels.heading}</h1>
+      {locale !== 'fr' && <h1 className="ds-home-vh">{labels.heading}</h1>}
       <div
         className={`overall ${hero ? 'has-feature' : 'no-feature'} ${coming.length ? 'has-coming' : 'no-coming'}`}
       >
@@ -285,7 +287,9 @@ export function HomePage({
         ) : null}
         <section className="matches" aria-labelledby="home-matches-title">
           <div className="sectionhead">
-            <h2 id="home-matches-title">{labels.todaysMatches}</h2>
+            <FixtureHeading id="home-matches-title">
+              {locale === 'fr' ? labels.heading : labels.todaysMatches}
+            </FixtureHeading>
             <StagePicker
               label={labels.chooseDay}
               current={day}
