@@ -25,6 +25,7 @@ import {
   pickCompetitionOverview,
   PREMIER_LEAGUE_ID,
 } from '@/lib/competitions/premier-league-featured';
+import { RECENT_COMPETITION_EDITION_LIMIT } from '@/lib/competitions/league-season';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import type { TopPlayerRow } from '@/lib/db/queries/league';
@@ -277,6 +278,28 @@ export function CompetitionIdentity({
     );
   }
 
+  function seasonLink(s: { year: number }) {
+    return (
+      <Link
+        key={s.year}
+        href={seasonHref(s.year)}
+        prefetch={false}
+        aria-current={s.year === seasonYear ? 'page' : undefined}
+        onClick={(e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          if (window.location.hash) {
+            e.preventDefault();
+            router.push(`${seasonHref(s.year)}${window.location.hash}`);
+          }
+          const details = e.currentTarget.closest<HTMLDetailsElement>('.edition-menu');
+          if (details) details.open = false;
+        }}
+      >
+        <bdi>{editionLabel(s.year)}</bdi>
+      </Link>
+    );
+  }
+
   return (
     <div className="pl-identity">
       <Crest src={logoSrc} invert={invertLogo} name={name} variant="competition" priority />
@@ -300,25 +323,16 @@ export function CompetitionIdentity({
           </summary>
           <div className="edition-options">
             <strong>{t('seasonLabel')}</strong>
-            {shown.map((s) => (
-              <Link
-                key={s.year}
-                href={seasonHref(s.year)}
-                prefetch={false}
-                aria-current={s.year === seasonYear ? 'page' : undefined}
-                onClick={(e) => {
-                  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                  if (window.location.hash) {
-                    e.preventDefault();
-                    router.push(`${seasonHref(s.year)}${window.location.hash}`);
-                  }
-                  const details = e.currentTarget.closest('details') as HTMLDetailsElement | null;
-                  if (details) details.open = false;
-                }}
-              >
-                <bdi>{editionLabel(s.year)}</bdi>
-              </Link>
-            ))}
+            {shown.slice(0, RECENT_COMPETITION_EDITION_LIMIT).map(seasonLink)}
+            {shown.length > RECENT_COMPETITION_EDITION_LIMIT && (
+              <details className="edition-archive">
+                <summary>
+                  {t('olderSeasons')}
+                  <Chevron />
+                </summary>
+                {shown.slice(RECENT_COMPETITION_EDITION_LIMIT).map(seasonLink)}
+              </details>
+            )}
           </div>
         </details>
       )}

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { cacheLife } from 'next/cache';
 import { db } from '@/lib/db/client';
 
-const MAX_INDEXABLE_EDITIONS = 3;
+import { RECENT_COMPETITION_EDITION_LIMIT } from '@/lib/competitions/league-season';
 
 /**
  * Three most recent editions that have begun and have fixture data. The provider's
@@ -28,7 +28,7 @@ export const indexableCompetitionEditions = sql`
         )
     )
   ) editions
-  WHERE edition_rank <= ${MAX_INDEXABLE_EDITIONS}
+  WHERE edition_rank <= ${RECENT_COMPETITION_EDITION_LIMIT}
 `;
 
 export async function isCompetitionEditionIndexable(
