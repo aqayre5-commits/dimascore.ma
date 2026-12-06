@@ -295,9 +295,11 @@ export async function renderLeaguePage(
   );
 
   const navigationRound = requestedRound ?? currentRound ?? 1;
-  const linkedRounds = showRoundNavigation
-    ? rounds.filter(({ roundNumber }) => Math.abs(roundNumber - navigationRound) <= 1)
-    : [];
+  const linkedRounds = isBotola2
+    ? rounds.filter(({ roundNumber }) => roundNumber > 0)
+    : isBotolaPilot
+      ? rounds.filter(({ roundNumber }) => Math.abs(roundNumber - navigationRound) <= 1)
+      : [];
   const calendarLabel = isBotolaPilot
     ? (await getTranslations({ locale, namespace: 'botolaClassement' }))('ctaCalendar')
     : '';
@@ -352,7 +354,11 @@ export async function renderLeaguePage(
               <summary className="cursor-pointer">{tL('fixturesHeading')}</summary>
               <nav
                 aria-label={tL('fixturesHeading')}
-                className="grid justify-items-start gap-2 pt-2"
+                className={
+                  isBotola2
+                    ? 'grid grid-cols-2 justify-items-start gap-2 pt-2 sm:grid-cols-3'
+                    : 'grid justify-items-start gap-2 pt-2'
+                }
               >
                 {isBotolaPilot && (
                   <Link href={botolaSeasonOpenerPath(locale)} className="underline">
