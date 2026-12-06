@@ -31,7 +31,7 @@ it('caches only canonical Botola hub HTML without a query', () => {
   for (const path of [
     '/en/competition/morocco/botola-pro',
     '/fr/competition/maroc/botola-pro',
-    '/ar/competition/maroc/botola-pro',
+    encodeURI('/ar/بطولة/المغرب/البطولة-الاحترافية'),
   ]) {
     expect(edgeHtmlKind(path)).toBe('botola-hub');
     expect(edgeHtmlKind(path, '?season=2025')).toBeNull();
@@ -39,6 +39,10 @@ it('caches only canonical Botola hub HTML without a query', () => {
     expect(edgeHtmlKind(path + '/round/10')).toBeNull();
   }
   expect(edgeHtmlKind('/ar/competition/morocco/botola-pro')).toBeNull();
+  expect(edgeHtmlKind('/ar/competition/maroc/botola-pro')).toBeNull();
+  expect(edgeHtmlKind(encodeURI('/ar/مباراة/المغرب-التطواني-ضد-اتحاد-تواركة-1651751'))).toBe(
+    'match',
+  );
   expect(edgeHtmlTtl('botola-hub', null, NOW)).toBe(BOTOLA_HUB_TTL);
   expect(BOTOLA_HUB_TTL).toBe(30);
 });

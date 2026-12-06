@@ -44,6 +44,20 @@ describe('competition routing before streaming', () => {
     expect(await resolve(path)).toEqual({ kind: 'missing' });
   });
 
+  it('sends the previous Botola hub to the localized URL and preserves historic seasons', async () => {
+    const legacy = '/ar/competition/maroc/botola-pro';
+    const localized = '/ar/بطولة/المغرب/البطولة-الاحترافية';
+    expect(await resolve(legacy)).toEqual({
+      kind: 'redirect',
+      pathname: localized,
+      dropSeasonQuery: false,
+      status: 308,
+    });
+    expect(await resolve(encodeURI(localized))).toBeNull();
+    expect(await resolve(`${legacy}/2024`)).toBeNull();
+    expect(rewriteCompetitionPath(encodeURI(localized), 'en')).toBe(BOTOLA);
+  });
+
   it('validates the archive and keeps the explicit current edition available across its rollover', async () => {
     expect(await resolve(`${BOTOLA}/2024/round/9`)).toBeNull();
     expect(await resolve(`${BOTOLA}/2026`)).toBeNull();

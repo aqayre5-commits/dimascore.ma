@@ -1,4 +1,4 @@
-import { arabicBotolaFixtureSlug } from './botola-fixture-pilot';
+import { botolaFixturePath } from './botola-fixture-pilot';
 
 /**
  * Slug+ID URLs for match pages: `/{locale}/match/{home}-{away}-{id}` (Phase 15, Task D).
@@ -43,6 +43,9 @@ export function matchHref(
 }
 
 export function matchPathFromSlug(locale: string, id: number, latinSlug: string): string {
-  const slug = locale === 'ar' ? (arabicBotolaFixtureSlug(id) ?? latinSlug) : latinSlug;
-  return `/${locale}/match/${encodeURIComponent(slug)}`;
+  const pilot =
+    locale === 'ar' || locale === 'fr' || locale === 'en'
+      ? botolaFixturePath(id, locale)
+      : undefined;
+  return pilot ?? `/${locale}/match/${encodeURIComponent(latinSlug)}`;
 }

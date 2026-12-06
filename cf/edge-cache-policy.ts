@@ -6,6 +6,7 @@
  * locale is part of each key. Botola season filters and redirect aliases go
  * through the app instead of sharing the hub's edge entry.
  */
+import { BOTOLA_AR_MATCH_PREFIX } from '../src/lib/seo/botola-fixture-pilot';
 import { BOTOLA_COMPETITION_HUB } from '../src/lib/seo/botola-calendar-urls';
 import {
   FINISHED_CODES_ARRAY,
@@ -42,10 +43,13 @@ const INTERRUPTED = new Set<string>(INTERRUPTED_CODES_ARRAY);
 
 const PATH = /^\/(?:en|fr|ar)\/(joueur|match)\/[^/]+\/?$/;
 
-const BOTOLA_HUB_PATHS = new Set(Object.values(BOTOLA_COMPETITION_HUB));
+const BOTOLA_HUB_PATHS = new Set(
+  Object.values(BOTOLA_COMPETITION_HUB).map((path) => encodeURI(path)),
+);
 
 export function edgeHtmlKind(pathname: string, search = ''): EdgeHtmlKind | null {
   if (BOTOLA_HUB_PATHS.has(pathname)) return search ? null : 'botola-hub';
+  if (pathname.startsWith(BOTOLA_AR_MATCH_PREFIX)) return 'match';
   const m = PATH.exec(pathname);
   if (!m) return null;
   return m[1] === 'joueur' ? 'player' : 'match';

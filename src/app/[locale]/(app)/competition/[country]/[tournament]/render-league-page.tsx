@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { competitionAlternates, competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
 import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
@@ -253,7 +254,24 @@ export async function renderLeaguePage(
   clubs.sort(
     (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
   );
-  const pageUrl = `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
+  const isBotola = competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID;
+  const seasonLinks = isBotola
+    ? Object.fromEntries(
+        availableSeasons.map(({ year }) => [
+          year,
+          competitionEditionPath(entry, locale, year, currentSeasonYear),
+        ]),
+      )
+    : undefined;
+  const pageUrl = isBotola
+    ? competitionAlternates(
+        entry,
+        locale,
+        seasonYear,
+        currentSeasonYear,
+        requestedRound == null ? '' : `/round/${requestedRound}`,
+      ).canonical
+    : `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -263,8 +281,7 @@ export async function renderLeaguePage(
     snapshotTime,
   );
 
-  const isBotolaPilot =
-    competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID && seasonYear === BOTOLA_URL_SEASON;
+  const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
   const navigationRound = requestedRound ?? currentRound ?? 1;
   const linkedRounds = isBotolaPilot
     ? rounds.filter(({ roundNumber }) => Math.abs(roundNumber - navigationRound) <= 1)
@@ -308,6 +325,7 @@ export async function renderLeaguePage(
             currentSeasonYear={currentSeasonYear}
             basePath={basePath}
             hashes={hashes}
+            seasonLinks={seasonLinks}
             trackerHref={leagueTrackerHref(basePath, seasonYear)}
             fixtures={fixtures}
             standings={standings}

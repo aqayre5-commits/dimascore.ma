@@ -75,6 +75,7 @@ export interface CompetitionPageProps {
   availableSeasons: { year: number; isCurrent: boolean }[];
   currentSeasonYear?: number | null;
   basePath: string;
+  seasonLinks?: Readonly<Record<number, string>>;
   hashes: CompetitionTabHashes;
   trackerHref?: string;
   fixtures: FixtureWithTeams[];
@@ -142,6 +143,7 @@ export function CompetitionPage({
   availableSeasons,
   currentSeasonYear,
   basePath,
+  seasonLinks,
   hashes,
   trackerHref,
   fixtures,
@@ -272,6 +274,7 @@ export function CompetitionPage({
         currentSeasonYear={currentSeasonYear}
         locale={locale}
         basePath={basePath}
+        seasonLinks={seasonLinks}
       />
 
       <div ref={rootRef} className="pl-panels" data-tab={tab} data-pl-tabs suppressHydrationWarning>

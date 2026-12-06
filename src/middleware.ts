@@ -1,5 +1,10 @@
 import { parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
-import { BOTOLA_CALENDAR_PATHS, isBotolaCalendarPath } from '@/lib/seo/botola-calendar-urls';
+import {
+  BOTOLA_AR_HUB_PATH,
+  BOTOLA_AR_RENDER_HUB,
+  BOTOLA_CALENDAR_PATHS,
+  isBotolaCalendarPath,
+} from '@/lib/seo/botola-calendar-urls';
 import { type NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { routing } from '@/lib/i18n/routing';
@@ -9,6 +14,7 @@ import { lookupCanonicalSlug } from '@/lib/seo/slug-redirect-lookup';
 import { parseSlugRedirect, slugRedirectPath } from '@/lib/seo/slug-redirect';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
+import { BOTOLA_AR_MATCH_PREFIX, switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
 import { resolveMatchDocument } from '@/lib/seo/match-redirect';
 import { lookupMatchSlug } from '@/lib/seo/match-slug-lookup';
 import {
@@ -41,6 +47,14 @@ const RATE_LIMITED_API = /^\/api\/v1\/(match|search|media)(\/|$)/;
 function routeError(locale: Locale, existence: Exclude<Existence, 'found'>) {
   const http = entityHttpResponse({ locale }, existence)!;
   return new NextResponse(http.body, { status: http.status, headers: http.headers });
+}
+
+function rewriteArabicPage(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  const headers = new Headers(request.headers);
+  headers.set('X-NEXT-INTL-LOCALE', 'ar');
+  return NextResponse.rewrite(url, { request: { headers } });
 }
 
 export async function middleware(request: NextRequest) {
@@ -81,10 +95,17 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  const malformedLocale = malformedEntityLocale(pathname);
+  const localizedMatch = pathname.startsWith(BOTOLA_AR_MATCH_PREFIX);
+  if (localizedMatch && !switchBotolaFixtureLocale(pathname, 'ar')) {
+    return routeError('ar', 'missing');
+  }
+  const matchRenderer = localizedMatch
+    ? '/ar/match/' + pathname.slice(BOTOLA_AR_MATCH_PREFIX.length)
+    : pathname;
+  const malformedLocale = malformedEntityLocale(matchRenderer);
   if (malformedLocale) return routeError(malformedLocale, 'missing');
 
-  const entity = team ? null : parseEntityPath(pathname);
+  const entity = team ? null : parseEntityPath(matchRenderer);
   if (entity) {
     if (entity.kind === 'match') {
       const result = await resolveMatchDocument(entity, lookupMatchSlug);
@@ -94,6 +115,7 @@ export async function middleware(request: NextRequest) {
         url.pathname = result.canonical;
         return NextResponse.redirect(url, 308);
       }
+      if (localizedMatch) return rewriteArabicPage(request, matchRenderer);
     } else {
       const existence = await resolveExistence(entityCacheKey(entity), () => lookupEntity(entity));
       if (existence !== 'found') return routeError(entity.locale, existence);
@@ -132,16 +154,16 @@ export async function middleware(request: NextRequest) {
   }
 
   const pilotRound = parseBotolaRoundPath(pathname);
+  if (pathname === BOTOLA_AR_HUB_PATH) return rewriteArabicPage(request, BOTOLA_AR_RENDER_HUB);
   if (arabicCalendar || pilotRound?.locale === 'ar') {
     // Next's build cannot prerender a route with a literal Arabic folder. Keep the
     // renderer private and expose the Arabic URL through the request router.
-    const url = request.nextUrl.clone();
-    url.pathname = arabicCalendar
-      ? '/ar/botola-2026-render/calendar'
-      : `/ar/botola-2026-render/round/${pilotRound?.round}`;
-    const headers = new Headers(request.headers);
-    headers.set('X-NEXT-INTL-LOCALE', 'ar');
-    return NextResponse.rewrite(url, { request: { headers } });
+    return rewriteArabicPage(
+      request,
+      arabicCalendar
+        ? '/ar/botola-2026-render/calendar'
+        : `/ar/botola-2026-render/round/${pilotRound?.round}`,
+    );
   }
 
   // Public JSON API: per-IP rate limit on enumeration-prone routes (429 + Retry-After, fail-open).

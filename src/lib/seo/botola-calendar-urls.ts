@@ -1,11 +1,15 @@
 import type { Locale } from '../i18n/config';
 
 /** Current canonical hub URLs, shared by application links and edge caching. */
+export const BOTOLA_AR_RENDER_HUB = '/ar/competition/maroc/botola-pro';
+
 export const BOTOLA_COMPETITION_HUB: Record<Locale, string> = {
   fr: '/fr/competition/maroc/botola-pro',
   en: '/en/competition/morocco/botola-pro',
-  ar: '/ar/competition/maroc/botola-pro',
+  ar: '/ar/بطولة/المغرب/البطولة-الاحترافية',
 };
+
+export const BOTOLA_AR_HUB_PATH = encodeURI(BOTOLA_COMPETITION_HUB.ar);
 
 export const BOTOLA_CALENDAR_PATHS = {
   en: '/en/competition/morocco/botola-pro/2026/calendar',

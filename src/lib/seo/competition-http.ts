@@ -1,3 +1,4 @@
+import { BOTOLA_AR_HUB_PATH } from './botola-calendar-urls';
 import { BOTOLA_URL_SEASON, botolaRoundPath, parseBotolaRoundPath } from './botola-round-urls';
 import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from './botola-season-opener';
 import { type Locale } from '@/lib/i18n/config';
@@ -17,6 +18,7 @@ import { resolveRedirectRoundSlug } from '@/lib/competitions/round-redirect';
 import {
   canonicalCompetitionPath,
   competitionEditionPath,
+  competitionRouteBase,
   isCompetitionCountryAlias,
   parseCompetitionPath,
 } from './competition-canonical';
@@ -66,7 +68,9 @@ export async function resolveCompetitionRequest(
   loadRounds: typeof lookupCompetitionRounds = lookupCompetitionRounds,
 ): Promise<Resolution | null> {
   const botolaRound = parseBotolaRoundPath(pathname);
-  if (!botolaRound && !COMPETITION_PREFIX.test(pathname)) return null;
+  if (!botolaRound && !COMPETITION_PREFIX.test(pathname) && pathname !== BOTOLA_AR_HUB_PATH) {
+    return null;
+  }
   const competitionPath = botolaRound
     ? `/${botolaRound.locale}/competition/maroc/botola-pro/${BOTOLA_URL_SEASON}/round/${botolaRound.round}`
     : pathname;
@@ -85,10 +89,11 @@ export async function resolveCompetitionRequest(
       : null;
 
   const isOldTab = COMPETITION_TAB_WORDS.some((tab) => suffix === `/${tab}`);
-  if (OPEN_GRAPH_IMAGE.test(suffix)) return redirect(`${base}${suffix}`);
+  const routeBase = competitionRouteBase(entry, locale);
+  if (OPEN_GRAPH_IMAGE.test(suffix)) return redirect(`${routeBase}${suffix}`);
   if (suffix === '/tracker') {
     return supportsLeagueStandingsTracker(competitionId)
-      ? redirect(`${base}/tracker`, false, 301)
+      ? redirect(`${routeBase}/tracker`, false, 301)
       : MISSING;
   }
   const leaf = LEAF.exec(isOldTab ? '' : suffix);
@@ -102,7 +107,8 @@ export async function resolveCompetitionRequest(
   const querySeason = canTakeQuerySeason ? query.get('season') : null;
   if (querySeason != null && !/^\d{4}$/.test(querySeason)) return MISSING;
   const explicit = seasonPath ?? querySeason;
-  if (!explicit && !section) return redirect(base, false, 301);
+  if (!explicit && !section)
+    return redirect(base, false, isOldTab || routeBase === base ? 301 : 308);
 
   let round: string | undefined;
   try {
@@ -152,7 +158,10 @@ export async function resolveCompetitionRequest(
     // Keep a bookmarked annual year URL routable through a season rollover. Its rendered
     // canonical points to the equivalent base during the current season.
     const stableYear = seasonPath && !dedicated && season === currentYear ? null : currentYear;
-    const canonicalBase = competitionEditionPath(entry, locale as Locale, season, stableYear);
+    const canonicalBase =
+      canonicalSection && season === stableYear && routeBase !== base && !dedicated
+        ? routeBase
+        : competitionEditionPath(entry, locale, season, stableYear);
     return redirect(`${canonicalBase}${canonicalSection}`, querySeason != null);
   } catch {
     // A failed data check cannot establish a real 404.

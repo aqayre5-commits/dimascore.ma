@@ -85,7 +85,7 @@ describe('botola matchs hubs', () => {
   it('cross-links classement, calendrier, competition Matchs, and Botola 2 see-also', () => {
     expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/competition/maroc/botola-pro');
     expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/competition/morocco/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/competition/maroc/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/بطولة/المغرب/البطولة-الاحترافية');
     expect(botolaClassementPath('fr')).toBe('/fr/classement-botola-pro');
     expect(botolaSeasonOpenerPath('fr')).toBe('/fr/competition/maroc/botola-pro/2026/calendrier');
     expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/competition/maroc/botola-2#matchs');

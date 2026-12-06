@@ -146,6 +146,10 @@ const worker = {
       // Cached HTML points at this build's scripts. A new Worker must never serve older markup.
       key.searchParams.set('__cf_html_build', htmlCacheBuild.buildId);
     }
+    // A URL migration publishes changed sitemap documents under their established public URLs.
+    if (/^\/(?:sitemap(?:-index)?\.xml|sitemaps\/sitemap\/[^/]+\.xml)$/.test(pathname)) {
+      key.searchParams.set('__cf_sitemap_build', htmlCacheBuild.buildId);
+    }
     for (const name of VARY) {
       const value = request.headers.get(name);
       if (value !== null) key.searchParams.append(`__cfv_${name}`, value);

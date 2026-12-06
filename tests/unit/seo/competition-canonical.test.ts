@@ -20,11 +20,9 @@ describe('canonicalCompetitionRedirect', () => {
     );
   });
 
-  it('301s the Arabic-script Botola URL to the Latin hub the hreflang cluster uses', () => {
-    const target = canonicalCompetitionRedirect(
-      '/ar/competition/المغرب/البطولة-الاحترافية',
-    );
-    expect(target).toBe('/ar/competition/maroc/botola-pro');
+  it('redirects the earlier Arabic Botola URL to the localized hub', () => {
+    const target = canonicalCompetitionRedirect('/ar/competition/المغرب/البطولة-الاحترافية');
+    expect(target).toBe('/ar/بطولة/المغرب/البطولة-الاحترافية');
     const languages = botolaProCompetitionHreflang('https://dimascore.ma');
     for (const locale of locales) {
       const entry = resolveCompetitionEntry('botola-pro');

@@ -69,12 +69,14 @@ describe('botola season opener hubs', () => {
   it('CTAs point at the brief competition hubs + Matchs/Classement hashes', () => {
     expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/competition/maroc/botola-pro');
     expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/competition/morocco/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/competition/maroc/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/بطولة/المغرب/البطولة-الاحترافية');
     expect(botolaCompetitionFixturesHref('fr')).toBe('/fr/competition/maroc/botola-pro#matchs');
     expect(botolaCompetitionStandingsHref('en')).toBe(
       '/en/competition/morocco/botola-pro#standings',
     );
-    expect(botolaCompetitionFixturesHref('ar')).toBe('/ar/competition/maroc/botola-pro#المباريات');
+    expect(botolaCompetitionFixturesHref('ar')).toBe(
+      '/ar/بطولة/المغرب/البطولة-الاحترافية#المباريات',
+    );
   });
 });
 
