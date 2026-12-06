@@ -1,4 +1,5 @@
-import { switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
+import data from '@/lib/seo/botola-fixture-url-data.json';
+import { botolaFixturePath, switchBotolaFixtureLocale } from '@/lib/seo/botola-fixture-pilot';
 import { describe, expect, it, vi } from 'vitest';
 import { parseEntityPath } from '@/lib/seo/entity-http';
 import { createCachedSlugLookup, resolveMatchDocument } from '@/lib/seo/match-redirect';
@@ -56,6 +57,24 @@ describe('resolveMatchDocument', () => {
   });
 });
 
+it('redirects every migrated snapshot fixture directly to its own language and stable ID', async () => {
+  const locales = ['en', 'fr', 'ar'] as const;
+  const tests = Object.keys(data.fixtures).flatMap((id) =>
+    locales.map(async (locale) => {
+      const lookup = async () => `former-home-former-away-${id}`;
+      const canonical = botolaFixturePath(Number(id), locale);
+      expect(canonical).toMatch(new RegExp(`^/${locale}/[^/]+/[^/]+-${id}$`));
+      expect(
+        await resolveMatchDocument(parseEntityPath(`/${locale}/match/${id}`)!, lookup),
+      ).toEqual({ canonical });
+      expect(
+        await resolveMatchDocument(parseEntityPath(`/${locale}/match/former-name-${id}`)!, lookup),
+      ).toEqual({ canonical });
+    }),
+  );
+  await Promise.all(tests);
+});
+
 describe('createCachedSlugLookup', () => {
   it('caches hits and expires misses sooner', async () => {
     let t = 0;
@@ -82,5 +101,8 @@ it('switches the round-nine fixture to the correct same-ID URL in each language'
     '/fr/match/moghreb-tetouan-contre-uts-rabat-1651751',
   );
   expect(switchBotolaFixtureLocale('/en/match/1651751', 'ar')).toBe(encodeURI(match));
-  expect(switchBotolaFixtureLocale('/ar/match/1651748', 'ar')).toBeNull();
+  expect(switchBotolaFixtureLocale('/ar/match/1651748', 'ar')).toBe(
+    encodeURI('/ar/مباراة/اتحاد-طنجة-ضد-حسنية-أكادير-1651748'),
+  );
+  expect(switchBotolaFixtureLocale('/ar/match/42', 'ar')).toBeNull();
 });

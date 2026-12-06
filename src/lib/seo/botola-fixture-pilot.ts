@@ -1,8 +1,9 @@
 import type { Locale } from '../i18n/config';
+import data from './botola-fixture-url-data.json';
 
 export const BOTOLA_AR_MATCH_PREFIX = encodeURI('/ar/مباراة/');
 
-// Botola Pro 2026/27 matchweeks 9–10. Preserve the published slugs if names change.
+// Retain the exact paths published by the matchweek 9–10 pilot.
 const fixtures: Partial<Record<number, readonly [string, string, string]>> = {
   1651749: ['hassania-agadir', 'widad-temara', 'حسنية-أكادير-ضد-وداد-تمارة'],
   1651750: ['cr-khemis-zemamra', 'wydad-ac', 'نهضة-الزمامرة-ضد-الوداد-الرياضي'],
@@ -18,8 +19,23 @@ const fixtures: Partial<Record<number, readonly [string, string, string]>> = {
   1651760: ['uts-rabat', 'far-rabat', 'اتحاد-تواركة-ضد-الجيش-الملكي'],
 };
 
+// The migration snapshot covers existing Botola Pro fixtures by ID. Team names are
+// stored once, keeping the data small for match links rendered in the browser.
+const fixtureTeams = data.fixtures as Partial<Record<number, readonly number[]>>;
+const teamSlugs = data.teams as Partial<Record<number, readonly string[]>>;
+
+function snapshotSlugs(id: number): [string, string, string] | undefined {
+  const pair = fixtureTeams[id];
+  if (!pair) return;
+  const [homeId, awayId] = pair;
+  const home = teamSlugs[homeId];
+  const away = teamSlugs[awayId];
+  if (!home || !away) return;
+  return [home[0], away[0], `${home[1]}-ضد-${away[1]}`];
+}
+
 export function botolaFixturePath(id: number, locale: Locale): string | undefined {
-  const fixture = fixtures[id];
+  const fixture = fixtures[id] ?? snapshotSlugs(id);
   if (!fixture) return;
   const [home, away, arabic] = fixture;
   if (locale === 'ar') return `${BOTOLA_AR_MATCH_PREFIX}${encodeURIComponent(arabic)}-${id}`;
