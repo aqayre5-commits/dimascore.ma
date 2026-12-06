@@ -19,7 +19,7 @@ import { useMounted } from '@/hooks/useMounted';
 import type { Locale } from '@/lib/i18n/config';
 import type { FixtureStatus } from '@/lib/data/types';
 import { formatLiveMinute } from '@/lib/match-status';
-import { localizeMatchStatus } from '@/lib/i18n/feed-labels';
+import { localizeMatchStatus, matchupLabel } from '@/lib/i18n/feed-labels';
 
 // Scored results the strip keeps as result cells (final score + FT/AET/PEN badge).
 const RESULT_CODES = new Set(['FT', 'AET', 'PEN']);
@@ -166,7 +166,11 @@ function TickerItemContent({ fixture, locale }: { fixture: TickerFixture; locale
       })}
       preview={previewFromTickerFixture(fixture)}
       dir={dir}
-      ariaLabel={`${getTeamDisplayName(fixture.homeTeam, locale)} vs ${getTeamDisplayName(fixture.awayTeam, locale)}`}
+      ariaLabel={matchupLabel(
+        getTeamDisplayName(fixture.homeTeam, locale),
+        getTeamDisplayName(fixture.awayTeam, locale),
+        locale,
+      )}
       className="flex shrink-0 items-center gap-2 px-4 py-1 transition-colors hover:bg-white/5"
     >
       {/* Home team */}

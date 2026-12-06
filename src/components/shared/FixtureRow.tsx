@@ -10,6 +10,7 @@ import { MatchLink } from '@/components/shared/MatchLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import type { Locale } from '@/lib/i18n/config';
 import { matchHref } from '@/lib/seo/match-slug';
+import { matchupLabel } from '@/lib/i18n/feed-labels';
 
 interface FixtureTeam {
   id?: number | null;
@@ -104,7 +105,7 @@ export function FixtureRow({
         awaySlug: awayTeam?.slug,
       })}
       preview={preview}
-      ariaLabel={`${homeName} vs ${awayName}`}
+      ariaLabel={matchupLabel(homeName, awayName, locale)}
       className="block rounded-md text-base transition-colors hover:bg-bg-surface-2"
     >
       {/* ── Single layout (all breakpoints): competition header (multi-comp lists only) + teams · divider · meta ── */}

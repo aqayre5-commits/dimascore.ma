@@ -699,7 +699,11 @@ export function HomeFeaturedMatch({
       )}
     </strong>
   );
-  const names = `${teamName(fixture.homeTeam, locale)} v ${teamName(fixture.awayTeam, locale)}`;
+  const names = matchupLabel(
+    teamName(fixture.homeTeam, locale),
+    teamName(fixture.awayTeam, locale),
+    locale,
+  );
   const round =
     roundLabel ??
     (homeLayout ? featuredRound(fixture.round, locale) : localizeRound(fixture.round, locale));
