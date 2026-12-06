@@ -8,6 +8,7 @@ import type { RoundInfo, TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
+import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
 import { LeagueNavigation } from './LeagueNavigation';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
@@ -85,6 +86,8 @@ export interface CompetitionPageProps {
   defaultRound: number;
   sectionHrefs?: Partial<Record<TabKey, string>>;
   initialTab?: 'overview' | 'fixtures';
+  section?: CompetitionTab;
+  sectionAnchors?: readonly string[];
   clubs: CompetitionClub[];
   tableCaption?: string;
   homeCards: CompetitionHomeCards;
@@ -154,6 +157,8 @@ export function CompetitionPage({
   defaultRound,
   sectionHrefs,
   initialTab = 'overview',
+  section,
+  sectionAnchors = [],
   clubs,
   tableCaption,
   homeCards,
@@ -229,6 +234,7 @@ export function CompetitionPage({
   );
 
   useEffect(() => {
+    if (section) return;
     function apply() {
       const key = hashToKey(hashes, window.location.hash.slice(1));
       if (key) {
@@ -239,7 +245,7 @@ export function CompetitionPage({
     apply();
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, [hashes]);
+  }, [hashes, section]);
 
   const select = useCallback(
     (key: TabKey) => {
@@ -288,184 +294,212 @@ export function CompetitionPage({
         seasonLinks={seasonLinks}
       />
 
-      <div ref={rootRef} className="pl-panels" data-tab={tab} data-pl-tabs suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: initScript(hashes) }} />
+      <div
+        ref={rootRef}
+        className="pl-panels"
+        data-tab={section ?? tab}
+        data-pl-tabs
+        suppressHydrationWarning
+      >
+        {!section && <script dangerouslySetInnerHTML={{ __html: initScript(hashes) }} />}
         <LeagueNavigation
           locale={locale}
           name={competitionName}
           hashes={hashes}
-          active={tab}
+          active={section ?? tab}
           includeTeams={clubs.length > 0 || isPremierLeague}
           trackerHref={trackerHref}
           sectionHrefs={sectionHrefs}
-          onSelect={select}
+          leagueHref={section ? sectionHrefs?.overview : undefined}
+          onSelect={section ? undefined : select}
         />
 
-        <div data-pl-panel="overview" className="pl-league-overview">
-          <div className="pl-layout pl-overview">
-            <section className="pl-feature">
-              {featured ? (
-                <HomeFeaturedMatch
-                  fixture={featured}
-                  locale={locale}
-                  competitionName={competitionName}
-                  labels={homeCards}
-                  now={cardTime}
-                  homeLayout
-                />
-              ) : (
-                <p className="pl-empty">{t('noFixturesAvailable')}</p>
-              )}
-            </section>
-            {rail}
-            <div className="pl-main">
-              <section className="pl-schedule">
-                <div className="pl-head">
-                  <h2 id="pl-day-heading">{t('fixtures')}</h2>
-                  {days.length > 0 && (
-                    <PeriodSelect
-                      labelledBy="pl-day-heading"
-                      value={selectedDay}
-                      onChange={setDay}
-                      display={formatDateLabel(selectedDay, locale, '', timeZone)}
-                    >
-                      {days.map((d) => (
-                        <option key={d} value={d}>
-                          {formatDateLabel(d, locale, '', timeZone)}
-                        </option>
-                      ))}
-                    </PeriodSelect>
-                  )}
-                </div>
-                {dayFixtures.length === 0 ? (
-                  <p className="pl-empty">{t('noFixturesOnDay')}</p>
-                ) : (
-                  dayFixtures.map((f) => (
-                    <CompetitionMatchRow key={f.id} fixture={f} locale={locale} minute={f.minute} />
-                  ))
-                )}
-              </section>
-            </div>
-            <div className="pl-side">
-              <section className="pl-summary">
-                <div className="pl-head">
-                  <h2>{t('standings')}</h2>
-                </div>
-                {standings.length > 0 ? (
-                  <StandingsTable
-                    standings={standings}
-                    fixtures={patched}
+        {!section && (
+          <div data-pl-panel="overview" className="pl-league-overview">
+            <div className="pl-layout pl-overview">
+              <section className="pl-feature">
+                {featured ? (
+                  <HomeFeaturedMatch
+                    fixture={featured}
                     locale={locale}
-                    split="overall"
-                    caption={tableCaption}
-                    showProvisionalNote={showProvisionalNote}
-                    plain
-                    rowLimit={6}
+                    competitionName={competitionName}
+                    labels={homeCards}
+                    now={cardTime}
+                    homeLayout
                   />
                 ) : (
-                  <p className="pl-empty">{t('comingSoon')}</p>
+                  <p className="pl-empty">{t('noFixturesAvailable')}</p>
                 )}
               </section>
-              {teamOfWeek}
-            </div>
-          </div>
-        </div>
-
-        <div data-pl-panel="fixtures">
-          <div className="pl-mobile-top">{rail}</div>
-          <div className="pl-layout">
-            <div className="pl-main">
-              <div
-                className={
-                  isBotola
-                    ? 'ds-fixture-toolbar ds-fixture-toolbar--round-label'
-                    : 'ds-fixture-toolbar'
-                }
-              >
-                <CompetitionFixtureFilters value={filter} onChange={setFilter} />
-                {currentWeek && (
-                  <PeriodSelect
-                    value={String(currentWeek.roundNumber)}
-                    onChange={(v) => setRound(Number(v))}
-                    display={
-                      (isBotola ? selectedRoundLabel : currentWeek.rangeLabel) ||
-                      currentWeek.openLabel
-                    }
-                  >
-                    {matchweeks.map((w) => (
-                      <option key={w.roundNumber} value={w.roundNumber}>
-                        {w.openLabel}
-                      </option>
-                    ))}
-                  </PeriodSelect>
-                )}
-              </div>
-              {weekGroups.length === 0 ? (
-                <p className="pl-empty">{t('noFixtures')}</p>
-              ) : (
-                weekGroups.map((g) => (
-                  <div key={g.key}>
-                    <h3 className="ghead">{formatDateLabel(g.key, locale, '', timeZone)}</h3>
-                    {g.fixtures.map((f) => (
+              {rail}
+              <div className="pl-main">
+                <section className="pl-schedule">
+                  <div className="pl-head">
+                    <h2 id="pl-day-heading">{t('fixtures')}</h2>
+                    {days.length > 0 && (
+                      <PeriodSelect
+                        labelledBy="pl-day-heading"
+                        value={selectedDay}
+                        onChange={setDay}
+                        display={formatDateLabel(selectedDay, locale, '', timeZone)}
+                      >
+                        {days.map((d) => (
+                          <option key={d} value={d}>
+                            {formatDateLabel(d, locale, '', timeZone)}
+                          </option>
+                        ))}
+                      </PeriodSelect>
+                    )}
+                  </div>
+                  {dayFixtures.length === 0 ? (
+                    <p className="pl-empty">{t('noFixturesOnDay')}</p>
+                  ) : (
+                    dayFixtures.map((f) => (
                       <CompetitionMatchRow
                         key={f.id}
                         fixture={f}
                         locale={locale}
                         minute={f.minute}
                       />
-                    ))}
-                  </div>
-                ))
-              )}
-            </div>
-            <aside className="pl-side pl-aux-desktop">{rail}</aside>
-          </div>
-        </div>
-
-        <div data-pl-panel="standings">
-          <div className="pl-mobile-top">{rail}</div>
-          <div className="pl-layout">
-            <div className="pl-main">
-              <div className="pl-controls" role="group" aria-label={t('standings')}>
-                {(['overall', 'home', 'away'] as const).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={split === key}
-                    onClick={() => setSplit(key)}
-                  >
-                    {t(key === 'overall' ? 'overall' : key)}
-                  </button>
-                ))}
+                    ))
+                  )}
+                </section>
               </div>
-              {standings.length > 0 ? (
-                <StandingsTable
-                  standings={standings}
-                  fixtures={patched}
-                  locale={locale}
-                  split={split}
-                  caption={tableCaption}
-                  showProvisionalNote={showProvisionalNote}
-                />
-              ) : (
-                <p className="pl-empty">{t('comingSoon')}</p>
-              )}
+              <div className="pl-side">
+                <section className="pl-summary">
+                  <div className="pl-head">
+                    <h2>{t('standings')}</h2>
+                  </div>
+                  {standings.length > 0 ? (
+                    <StandingsTable
+                      standings={standings}
+                      fixtures={patched}
+                      locale={locale}
+                      split="overall"
+                      caption={tableCaption}
+                      showProvisionalNote={showProvisionalNote}
+                      plain
+                      rowLimit={6}
+                    />
+                  ) : (
+                    <p className="pl-empty">{t('comingSoon')}</p>
+                  )}
+                </section>
+                {teamOfWeek}
+              </div>
             </div>
-            <aside className="pl-side pl-aux-desktop">{rail}</aside>
           </div>
-        </div>
+        )}
 
-        <div data-pl-panel="stats">
-          <div className="pl-mobile-top">{rail}</div>
-          <div className="pl-layout">
-            <div className="pl-main pl-stats-boards">{stats}</div>
-            <aside className="pl-side pl-aux-desktop">{rail}</aside>
+        {(!section || section === 'fixtures') && (
+          <div data-pl-panel="fixtures">
+            {sectionAnchors.map((anchor) => (
+              <span id={anchor} key={anchor} aria-hidden />
+            ))}
+            <div className="pl-mobile-top">{rail}</div>
+            <div className="pl-layout">
+              <div className="pl-main">
+                <div
+                  className={
+                    isBotola
+                      ? 'ds-fixture-toolbar ds-fixture-toolbar--round-label'
+                      : 'ds-fixture-toolbar'
+                  }
+                >
+                  <CompetitionFixtureFilters value={filter} onChange={setFilter} />
+                  {currentWeek && (
+                    <PeriodSelect
+                      value={String(currentWeek.roundNumber)}
+                      onChange={(v) => setRound(Number(v))}
+                      display={
+                        (isBotola ? selectedRoundLabel : currentWeek.rangeLabel) ||
+                        currentWeek.openLabel
+                      }
+                    >
+                      {matchweeks.map((w) => (
+                        <option key={w.roundNumber} value={w.roundNumber}>
+                          {w.openLabel}
+                        </option>
+                      ))}
+                    </PeriodSelect>
+                  )}
+                </div>
+                {weekGroups.length === 0 ? (
+                  <p className="pl-empty">{t('noFixtures')}</p>
+                ) : (
+                  weekGroups.map((g) => (
+                    <div key={g.key}>
+                      <h3 className="ghead">{formatDateLabel(g.key, locale, '', timeZone)}</h3>
+                      {g.fixtures.map((f) => (
+                        <CompetitionMatchRow
+                          key={f.id}
+                          fixture={f}
+                          locale={locale}
+                          minute={f.minute}
+                        />
+                      ))}
+                    </div>
+                  ))
+                )}
+              </div>
+              <aside className="pl-side pl-aux-desktop">{rail}</aside>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div data-pl-panel="teams">
-          <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
-        </div>
+        {(!section || section === 'standings') && (
+          <div data-pl-panel="standings">
+            {sectionAnchors.map((anchor) => (
+              <span id={anchor} key={anchor} aria-hidden />
+            ))}
+            <div className="pl-mobile-top">{rail}</div>
+            <div className="pl-layout">
+              <div className="pl-main">
+                <div className="pl-controls" role="group" aria-label={t('standings')}>
+                  {(['overall', 'home', 'away'] as const).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={split === key}
+                      onClick={() => setSplit(key)}
+                    >
+                      {t(key === 'overall' ? 'overall' : key)}
+                    </button>
+                  ))}
+                </div>
+                {standings.length > 0 ? (
+                  <StandingsTable
+                    standings={standings}
+                    fixtures={patched}
+                    locale={locale}
+                    split={split}
+                    caption={tableCaption}
+                    showProvisionalNote={showProvisionalNote}
+                  />
+                ) : (
+                  <p className="pl-empty">{t('comingSoon')}</p>
+                )}
+              </div>
+              <aside className="pl-side pl-aux-desktop">{rail}</aside>
+            </div>
+          </div>
+        )}
+
+        {(!section || section === 'stats') && (
+          <div data-pl-panel="stats">
+            <div className="pl-mobile-top">{rail}</div>
+            <div className="pl-layout">
+              <div className="pl-main pl-stats-boards">{stats}</div>
+              <aside className="pl-side pl-aux-desktop">{rail}</aside>
+            </div>
+          </div>
+        )}
+
+        {!section && (
+          <div data-pl-panel="teams">
+            <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -4,12 +4,14 @@ import { permanentRedirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
-import { BotolaMatchsPage } from '@/components/seo/BotolaMatchsPage';
-import { MoroccoHubLinks } from '@/components/hubs/MoroccoHubLinks';
+import { renderBotolaLeagueSection } from '@/lib/competitions/render-botola-league-section';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
   BOTOLA_MATCHS_SLUGS,
   botolaMatchsPath,
   botolaMatchsHreflang,
+  botolaMatchsEmbedHash,
+  botolaMatchsEmbedHashAliases,
 } from '@/lib/seo/botola-matchs';
 
 const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA' };
@@ -52,10 +54,8 @@ export async function renderBotolaMatchsRoute(locale: string, routeSlug: string)
     permanentRedirect(botolaMatchsPath(typed));
   }
   setRequestLocale(locale);
-  return (
-    <>
-      <BotolaMatchsPage locale={typed} />
-      <MoroccoHubLinks locale={typed} current={null} />
-    </>
-  );
+  return renderBotolaLeagueSection(LEAGUE_IDS.BOTOLA_PRO_1, typed, 'fixtures', [
+    botolaMatchsEmbedHash(typed),
+    ...botolaMatchsEmbedHashAliases(typed),
+  ]);
 }

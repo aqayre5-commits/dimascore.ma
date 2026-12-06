@@ -1,33 +1,26 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import {
-  CompetitionMatchRow,
-  PlayerRanking,
-  StandingsTable,
-} from '@/components/league/template/CompetitionBits';
-import { LeagueNavigation } from '@/components/league/template/LeagueNavigation';
-import { SeoBreadcrumb } from '@/components/chrome/SeoBreadcrumb';
-import { LEAGUE_TAB_HASHES } from '@/lib/competitions/league-navigation';
+import { CompetitionMatchRow, PlayerRanking } from '@/components/league/template/CompetitionBits';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
-import { competitionAlternates, competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { parseLeagueSection, type CompetitionTab } from '@/lib/seo/competition-tab-redirects';
 import { getHomePlayerStats } from '@/lib/home/player-stats.server';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import type { Locale } from '@/lib/i18n/config';
-import { INTL_LOCALE, SITE_TZ, toSiteDateKey } from '@/lib/utils/date';
+import { INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
+import { groupFixturesByDay } from '@/lib/competitions/template-model';
 import {
   getCachedLeagueOverview,
   getCachedLeagueStats,
-  LeagueStats,
+  renderLeaguePage,
 } from '@/app/[locale]/(app)/competition/[country]/[tournament]/render-league-page';
 import '@/components/league/competition-page.css';
 
@@ -72,7 +65,6 @@ const load = cache(
     );
     const seasonLabel = formatSeasonLabel(seasonYear);
     const heading = `${name} ${seasonLabel} · ${label}`;
-    const hub = competitionEditionPath(entry, locale, seasonYear, currentYear);
     const [overview, stats, seasonIndexable, cards] = await Promise.all([
       tab === 'stats'
         ? null
@@ -98,14 +90,12 @@ const load = cache(
     );
     return {
       t,
-      name,
       heading,
-      label,
-      hub,
-      edition,
+      competition,
+      entry,
+      seasonYear,
       cards,
-      fixtures: overview?.fixtures ?? [],
-      standings: overview?.standings ?? [],
+      fixtures: tab === 'fixtures' ? (overview?.fixtures ?? []) : [],
       indexable: seasonIndexable && hasRecords,
       alternates: competitionAlternates(entry, locale, seasonYear, currentYear, `/${tab}`),
     };
@@ -137,84 +127,35 @@ export default async function LeagueViewPage({ params }: Props) {
   const locale = requireLocale((await params).locale);
   setRequestLocale(locale);
   const { tab, data } = await route(params);
-  const groups = new Map<string, typeof data.fixtures>();
-  if (tab === 'fixtures') {
-    const ordered = [...data.fixtures].sort(
-      (first, second) => new Date(first.kickoffAt).getTime() - new Date(second.kickoffAt).getTime(),
-    );
-    for (const fixture of ordered) {
-      const day = toSiteDateKey(new Date(fixture.kickoffAt));
-      const group = groups.get(day);
-      if (group) group.push(fixture);
-      else groups.set(day, [fixture]);
-    }
-  }
+  const statsExtras = data.cards?.map((players, index) => {
+    const title = data.t(index === 0 ? 'yellowCards' : 'redCards');
+    return <PlayerRanking key={title} title={title} players={players} locale={locale} />;
+  });
   const dateLabel = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     dateStyle: 'full',
     timeZone: SITE_TZ,
   });
-
-  return (
-    <main className="pl pl-page mx-auto max-w-screen-xl px-4 py-3">
-      <SeoBreadcrumb
-        compact
-        wrap
-        segments={[{ label: data.name, href: data.hub }, { label: data.label }]}
-      />
-      <h1 className="mt-2 mb-3 text-2xl font-semibold">{data.heading}</h1>
-      <LeagueNavigation
-        locale={locale}
-        name={data.name}
-        hashes={LEAGUE_TAB_HASHES[locale]}
-        active={tab}
-        includeTeams={false}
-        leagueHref={data.hub}
-        sectionHrefs={{
-          overview: data.hub,
-          fixtures: `${data.hub}/fixtures`,
-          standings: `${data.hub}/standings`,
-          stats: `${data.hub}/stats`,
-        }}
-      />
-      <div className="mt-4">
-        {tab === 'fixtures' &&
-          (groups.size ? (
-            [...groups].map(([day, fixtures]) => (
-              <section key={day} className="mb-4">
-                <h2 className="ghead">{dateLabel.format(new Date(day + 'T12:00:00Z'))}</h2>
-                {fixtures.map((fixture) => (
-                  <CompetitionMatchRow key={fixture.id} fixture={fixture} locale={locale} />
-                ))}
-              </section>
-            ))
-          ) : (
-            <p>{data.t('noFixtures')}</p>
+  const fixtureDays = groupFixturesByDay(data.fixtures);
+  const fixtureList = fixtureDays.length ? (
+    <details className="pl px-4 py-2 text-sm">
+      <summary className="cursor-pointer">{data.t('seasonFixtures')}</summary>
+      {fixtureDays.map(({ key, fixtures }) => (
+        <section key={key} className="mb-4">
+          <h2 className="ghead">{dateLabel.format(new Date(key + 'T12:00:00Z'))}</h2>
+          {fixtures.map((fixture) => (
+            <CompetitionMatchRow key={fixture.id} fixture={fixture} locale={locale} />
           ))}
-        {tab === 'standings' &&
-          (data.standings.length ? (
-            <StandingsTable
-              standings={data.standings}
-              fixtures={data.fixtures}
-              locale={locale}
-              split="overall"
-              caption={data.heading}
-            />
-          ) : (
-            <p>{data.t('comingSoon')}</p>
-          ))}
-        {tab === 'stats' && (
-          <>
-            <LeagueStats edition={data.edition} />
-            {data.cards?.map((players, index) => {
-              const title = data.t(index === 0 ? 'yellowCards' : 'redCards');
-              return <PlayerRanking key={title} title={title} players={players} locale={locale} />;
-            })}
-          </>
-        )}
-      </div>
-      <Link href={data.hub} className="mt-4 inline-block underline">
-        {data.name}
-      </Link>
-    </main>
+        </section>
+      ))}
+    </details>
+  ) : null;
+  return renderLeaguePage(
+    data.competition,
+    data.entry,
+    locale,
+    locale,
+    String(data.seasonYear),
+    undefined,
+    { section: tab, statsExtras, fixtureList },
   );
 }

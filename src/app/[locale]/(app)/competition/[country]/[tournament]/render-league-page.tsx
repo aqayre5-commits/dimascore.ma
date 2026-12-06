@@ -11,7 +11,7 @@ import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
   botolaSeasonOpenerPath,
 } from '@/lib/seo/botola-season-opener';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
@@ -55,6 +55,7 @@ import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { mcFont } from '@/components/match/centre/font';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
@@ -170,7 +171,14 @@ export async function renderLeaguePage(
   rawLocale: string,
   seasonParam?: string,
   roundSlug?: string,
+  view?: {
+    section: CompetitionTab;
+    anchors?: readonly string[];
+    statsExtras?: ReactNode;
+    fixtureList?: ReactNode;
+  },
 ) {
+  const section = view?.section;
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   const roundMatch = /^(?:round-|matchday-)?(\d+)$/.exec(roundSlug ?? '');
   const requestedRound = roundMatch ? Number(roundMatch[1]) : null;
@@ -251,12 +259,25 @@ export async function renderLeaguePage(
             : { label: countryName },
         ]
       : []),
-    ...(showRoundNavigation && requestedRound != null
+    ...(section
       ? [
           { label: competitionName, href: editionPath },
-          { label: tL('roundNumber', { n: requestedRound }) },
+          {
+            label: tL(
+              section === 'fixtures'
+                ? 'viewFixtures'
+                : section === 'standings'
+                  ? 'tableTab'
+                  : 'stats',
+            ),
+          },
         ]
-      : [{ label: competitionName }]),
+      : showRoundNavigation && requestedRound != null
+        ? [
+            { label: competitionName, href: editionPath },
+            { label: tL('roundNumber', { n: requestedRound }) },
+          ]
+        : [{ label: competitionName }]),
   ];
 
   const hashes = LEAGUE_TAB_HASHES[locale];
@@ -271,20 +292,21 @@ export async function renderLeaguePage(
   clubs.sort(
     (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
   );
-  const seasonLinks = isBotola
-    ? Object.fromEntries(
-        availableSeasons.map(({ year }) => [
-          year,
-          competitionEditionPath(entry, locale, year, currentSeasonYear),
-        ]),
-      )
-    : undefined;
+  const seasonLinks =
+    isBotola || section
+      ? Object.fromEntries(
+          availableSeasons.map(({ year }) => [
+            year,
+            `${competitionEditionPath(entry, locale, year, currentSeasonYear)}${section ? `/${section}` : ''}`,
+          ]),
+        )
+      : undefined;
   const pageUrl = competitionAlternates(
     entry,
     locale,
     seasonYear,
     currentSeasonYear,
-    requestedRound == null ? '' : `/round/${requestedRound}`,
+    section ? `/${section}` : requestedRound == null ? '' : `/round/${requestedRound}`,
   ).canonical;
   const homeCards = competitionHomeCards(
     homeCardLabels,
@@ -309,10 +331,11 @@ export async function renderLeaguePage(
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          {showRoundNavigation && (
+          {(showRoundNavigation || section) && (
             <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           )}
           <CompetitionPage
+            key={pageUrl}
             locale={locale}
             competitionId={competition.id}
             competitionName={competitionName}
@@ -339,6 +362,8 @@ export async function renderLeaguePage(
             rounds={rounds}
             defaultRound={requestedRound ?? currentRound ?? 1}
             initialTab={requestedRound == null ? 'overview' : 'fixtures'}
+            section={section}
+            sectionAnchors={view?.anchors}
             clubs={clubs}
             tableCaption={tL('tableCaption', {
               competition: competitionName,
@@ -346,19 +371,25 @@ export async function renderLeaguePage(
             })}
             homeCards={homeCards}
             stats={
-              <Suspense fallback={<div aria-busy="true" />}>
-                <LeagueStats edition={edition} />
-              </Suspense>
+              !section || section === 'stats' ? (
+                <Suspense fallback={<div aria-busy="true" />}>
+                  <LeagueStats edition={edition} />
+                  {view?.statsExtras}
+                </Suspense>
+              ) : null
             }
             teamOfWeek={
-              <Suspense fallback={<div aria-busy="true" />}>
-                <LeagueTeamOfWeek edition={edition} fixtures={fixtures} />
-              </Suspense>
+              !section ? (
+                <Suspense fallback={<div aria-busy="true" />}>
+                  <LeagueTeamOfWeek edition={edition} fixtures={fixtures} />
+                </Suspense>
+              ) : null
             }
           />
           {requestedRound == null && (
             <TvListings locale={locale} listings={verifiedLeagueTv(competition.id, seasonYear)} />
           )}
+          {view?.fixtureList}
           {showRoundNavigation && (linkedRounds.length > 0 || isBotolaPilot) && (
             <details className="px-4 py-2 text-sm">
               <summary className="cursor-pointer">{tL('fixturesHeading')}</summary>
@@ -401,7 +432,7 @@ export async function renderLeaguePage(
             name: competitionHeading(competitionName, seasonLabel),
             locale,
             baseUrl: BASE_URL,
-            type: 'CollectionPage',
+            type: section ? 'WebPage' : 'CollectionPage',
             hasBreadcrumb: true,
           }),
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),

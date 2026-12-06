@@ -4,12 +4,14 @@ import { permanentRedirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
-import { BotolaClassementPage } from '@/components/seo/BotolaClassementPage';
-import { MoroccoHubLinks } from '@/components/hubs/MoroccoHubLinks';
+import { renderBotolaLeagueSection } from '@/lib/competitions/render-botola-league-section';
 import {
   BOTOLA_CLASSEMENT_SLUGS,
   botolaClassementPath,
   botolaClassementHreflang,
+  BOTOLA_PRO_COMPETITION_ID,
+  botolaClassementTableHash,
+  botolaClassementTableHashAliases,
 } from '@/lib/seo/botola-classement';
 
 const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA' };
@@ -52,10 +54,8 @@ export async function renderBotolaClassementRoute(locale: string, routeSlug: str
     permanentRedirect(botolaClassementPath(typed));
   }
   setRequestLocale(locale);
-  return (
-    <>
-      <BotolaClassementPage locale={typed} />
-      <MoroccoHubLinks locale={typed} current="botolaStandings" />
-    </>
-  );
+  return renderBotolaLeagueSection(BOTOLA_PRO_COMPETITION_ID, typed, 'standings', [
+    botolaClassementTableHash(typed),
+    ...botolaClassementTableHashAliases(typed),
+  ]);
 }

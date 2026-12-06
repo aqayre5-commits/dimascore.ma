@@ -4,7 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
-import { Botola2ClassementPage } from '@/components/seo/Botola2ClassementPage';
+import { renderBotolaLeagueSection } from '@/lib/competitions/render-botola-league-section';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import {
   BOTOLA_2_CLASSEMENT_SLUGS,
@@ -12,6 +12,8 @@ import {
   botola2ClassementPath,
   botola2ClassementHreflang,
   botola2SeasonLabel,
+  botola2ClassementTableHash,
+  botola2ClassementTableHashAliases,
 } from '@/lib/seo/botola-2-classement';
 
 const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA' };
@@ -54,5 +56,8 @@ export async function renderBotola2ClassementRoute(locale: string, routeSlug: st
     permanentRedirect(botola2ClassementPath(typed));
   }
   setRequestLocale(locale);
-  return <Botola2ClassementPage locale={typed} />;
+  return renderBotolaLeagueSection(BOTOLA_2_COMPETITION_ID, typed, 'standings', [
+    botola2ClassementTableHash(typed),
+    ...botola2ClassementTableHashAliases(typed),
+  ]);
 }
