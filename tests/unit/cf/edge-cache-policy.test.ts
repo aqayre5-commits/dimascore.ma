@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOTOLA_HUB_TTL,
   MATCH_TTL,
   PLAYER_TTL,
   edgeHtmlKind,
@@ -13,7 +14,7 @@ const html = (status: string, ko: number) =>
   `<div class="mc x" data-edge-status="${status}" data-edge-ko="${ko}"><p>score</p></div>`;
 
 describe('edgeHtmlKind', () => {
-  it('matches locale-prefixed player and match pages only', () => {
+  it('matches locale-prefixed player and match pages', () => {
     for (const l of ['en', 'fr', 'ar']) {
       expect(edgeHtmlKind(`/${l}/joueur/m-hitz-2`)).toBe('player');
       expect(edgeHtmlKind(`/${l}/match/levante-racing-santander-1570468`)).toBe('match');
@@ -24,6 +25,22 @@ describe('edgeHtmlKind', () => {
     expect(edgeHtmlKind('/api/v1/match/1')).toBeNull();
     expect(edgeHtmlKind('/en/match/a/b')).toBeNull();
   });
+});
+
+it('caches only canonical Botola hub HTML without a query', () => {
+  for (const path of [
+    '/en/competition/morocco/botola-pro',
+    '/fr/competition/maroc/botola-pro',
+    '/ar/competition/maroc/botola-pro',
+  ]) {
+    expect(edgeHtmlKind(path)).toBe('botola-hub');
+    expect(edgeHtmlKind(path, '?season=2025')).toBeNull();
+    expect(edgeHtmlKind(path, '?_rsc=abc')).toBeNull();
+    expect(edgeHtmlKind(path + '/round/10')).toBeNull();
+  }
+  expect(edgeHtmlKind('/ar/competition/morocco/botola-pro')).toBeNull();
+  expect(edgeHtmlTtl('botola-hub', null, NOW)).toBe(BOTOLA_HUB_TTL);
+  expect(BOTOLA_HUB_TTL).toBe(30);
 });
 
 describe('matchTtl', () => {

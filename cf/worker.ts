@@ -7,8 +7,8 @@
  *    Values come from the build's routes-manifest, so the CSP has the same realtime host.
  * 3. Per-data-centre response cache (Workers Cache API, $0) for 200 GETs with s-maxage>0 and no
  *    Set-Cookie, kept for that s-maxage (e.g. /api/v1/live's short shared cache). Locale-prefixed
- *    player and match HTML is also cached there, for a TTL from cf/edge-cache-policy.ts (status-aware
- *    for matches); its key drops the query string and carries the locale path and Next build ID.
+ *    player and match HTML and the canonical Botola hubs also use this cache.
+ *    HTML keys carry the locale path and Next build ID.
  * 4. scheduled(): the configured ingestion jobs called in-process with Bearer CRON_SECRET.
  *    Runs when the hosted Worker has Cron Triggers. The checked-in preview registers none.
  */
@@ -133,7 +133,14 @@ const worker = {
     }
 
     const key = new URL(request.url);
-    const htmlKind = edgeHtmlKind(pathname);
+    const pageKind = edgeHtmlKind(pathname, url.search);
+    const htmlKind =
+      pageKind === 'botola-hub' &&
+      (request.headers.has('authorization') ||
+        request.headers.has('cookie') ||
+        VARY.some((name) => request.headers.has(name)))
+        ? null
+        : pageKind;
     if (htmlKind) {
       key.search = '';
       // Cached HTML points at this build's scripts. A new Worker must never serve older markup.

@@ -1,6 +1,8 @@
-import { BOTOLA_CALENDAR_PATHS } from './botola-calendar-urls';
+import { BOTOLA_CALENDAR_PATHS, BOTOLA_COMPETITION_HUB } from './botola-calendar-urls';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
+
+export { BOTOLA_COMPETITION_HUB } from './botola-calendar-urls';
 
 /** Botola Pro Inwi 2026/27 — API-Football / site season year. */
 export const BOTOLA_SEASON_OPENER_YEAR = 2026;
@@ -9,13 +11,6 @@ export const BOTOLA_SEASON_OPENER_YEAR = 2026;
 export const BOTOLA_SEASON_OPENER_START_ISO = '2026-09-24';
 
 export const BOTOLA_SEASON_OPENER_COMPETITION_ID = LEAGUE_IDS.BOTOLA_PRO_1;
-
-/** Competition hub paths from the IMP-006 brief (AR Latin slugs, IMP-001). */
-export const BOTOLA_COMPETITION_HUB: Record<Locale, string> = {
-  fr: '/fr/competition/maroc/botola-pro',
-  en: '/en/competition/morocco/botola-pro',
-  ar: '/ar/competition/maroc/botola-pro',
-};
 
 /** Hash fragments for Matchs / Classement on the competition page. */
 export const BOTOLA_COMPETITION_TAB_HASH: Record<Locale, { fixtures: string; standings: string }> =

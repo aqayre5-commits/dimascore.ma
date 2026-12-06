@@ -1,5 +1,12 @@
 import type { Locale } from '../i18n/config';
 
+/** Current canonical hub URLs, shared by application links and edge caching. */
+export const BOTOLA_COMPETITION_HUB: Record<Locale, string> = {
+  fr: '/fr/competition/maroc/botola-pro',
+  en: '/en/competition/morocco/botola-pro',
+  ar: '/ar/competition/maroc/botola-pro',
+};
+
 export const BOTOLA_CALENDAR_PATHS = {
   en: '/en/competition/morocco/botola-pro/2026/calendar',
   fr: '/fr/competition/maroc/botola-pro/2026/calendrier',

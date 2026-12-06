@@ -2,17 +2,20 @@
  * Edge HTML cache policy for the Worker's per-colo Cache API (see cf/worker.ts). Pure: no Worker
  * globals, so it is unit-tested (tests/unit/cf/edge-cache-policy.test.ts).
  *
- * Only locale-prefixed player and match HTML. The cache key is the full URL path, so en/fr/ar stay
- * separate; those pages read no cookies, headers or searchParams and next-intl's locale cookie is off
- * (src/lib/i18n/routing.ts), so nothing per-user or per-language-header can leak between visitors.
+ * Covers public player/match HTML and the three canonical Botola hubs. The
+ * locale is part of each key. Botola season filters and redirect aliases go
+ * through the app instead of sharing the hub's edge entry.
  */
+import { BOTOLA_COMPETITION_HUB } from '../src/lib/seo/botola-calendar-urls';
 import {
   FINISHED_CODES_ARRAY,
   INTERRUPTED_CODES_ARRAY,
   LIVE_CODES_ARRAY,
 } from '../src/lib/match-status';
 
-export type EdgeHtmlKind = 'player' | 'match';
+export type EdgeHtmlKind = 'player' | 'match' | 'botola-hub';
+
+export const BOTOLA_HUB_TTL = 30;
 
 /** Player pages change at most after a match; 10 min keeps bot floods off the origin. */
 export const PLAYER_TTL = 600;
@@ -39,7 +42,10 @@ const INTERRUPTED = new Set<string>(INTERRUPTED_CODES_ARRAY);
 
 const PATH = /^\/(?:en|fr|ar)\/(joueur|match)\/[^/]+\/?$/;
 
-export function edgeHtmlKind(pathname: string): EdgeHtmlKind | null {
+const BOTOLA_HUB_PATHS = new Set(Object.values(BOTOLA_COMPETITION_HUB));
+
+export function edgeHtmlKind(pathname: string, search = ''): EdgeHtmlKind | null {
+  if (BOTOLA_HUB_PATHS.has(pathname)) return search ? null : 'botola-hub';
   const m = PATH.exec(pathname);
   if (!m) return null;
   return m[1] === 'joueur' ? 'player' : 'match';
@@ -74,6 +80,7 @@ export function readMatchMarker(html: string): { status: string; ko: number } | 
 
 export function edgeHtmlTtl(kind: EdgeHtmlKind, html: string | null, nowSec: number): number {
   if (kind === 'player') return PLAYER_TTL;
+  if (kind === 'botola-hub') return BOTOLA_HUB_TTL;
   const marker = html == null ? null : readMatchMarker(html);
   return marker ? matchTtl(marker.status, marker.ko, nowSec) : 0;
 }
