@@ -1,17 +1,26 @@
 import type { Metadata } from 'next';
+import { isCompetitionEditionIndexable } from './competition-season-indexability';
+import { BOTOLA_URL_SEASON } from './botola-round-urls';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { BotolaSeasonOpenerPage } from '@/components/seo/BotolaSeasonOpenerPage';
-import { botolaSeasonOpenerPath, botolaSeasonOpenerHreflang } from '@/lib/seo/botola-season-opener';
+import {
+  BOTOLA_SEASON_OPENER_COMPETITION_ID,
+  botolaSeasonOpenerPath,
+  botolaSeasonOpenerHreflang,
+} from '@/lib/seo/botola-season-opener';
 
 const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA' };
 
 export async function generateBotolaSeasonOpenerMetadata(locale: string): Promise<Metadata> {
   const typed = locale as Locale;
-  const t = await getTranslations({ locale, namespace: 'botolaSeasonOpener' });
+  const [t, indexable] = await Promise.all([
+    getTranslations({ locale, namespace: 'botolaSeasonOpener' }),
+    isCompetitionEditionIndexable(BOTOLA_SEASON_OPENER_COMPETITION_ID, BOTOLA_URL_SEASON),
+  ]);
   const pageUrl = `${BASE_URL}${botolaSeasonOpenerPath(typed)}`;
   const languages = botolaSeasonOpenerHreflang(BASE_URL);
 
@@ -21,7 +30,7 @@ export async function generateBotolaSeasonOpenerMetadata(locale: string): Promis
     title: t('metaTitle'),
     description: t('metaDescription'),
     alternates: { canonical: pageUrl, languages },
-    robots: { index: true, follow: true },
+    robots: { index: indexable, follow: true },
     openGraph: {
       title: t('metaTitle'),
       description: t('metaDescription'),

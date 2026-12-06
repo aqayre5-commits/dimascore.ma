@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { locales, type Locale } from '@/lib/i18n/config';
-import { findCupContentBySlug } from '@/lib/constants/cup-content';
+import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { ALL_ENTRIES, TOP_NAV_COMPETITION_IDS } from '@/lib/constants/competitions-mega-menu';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
@@ -62,12 +63,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (cupContent) {
     const meta = cupContent.meta[typedLocale];
     const pageUrl = alternates.canonical;
+    const namedEdition = findEditionYearBySlug(entry.competitionId, entry.slugs.en);
+    const indexable =
+      namedEdition === undefined ||
+      (await isCompetitionEditionIndexable(entry.competitionId, namedEdition));
 
     return {
       title: meta.title,
       description: meta.description,
       alternates,
-      robots: { index: true, follow: true },
+      robots: { index: indexable, follow: true },
       openGraph: {
         title: meta.title,
         description: meta.description,

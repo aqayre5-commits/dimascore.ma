@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
@@ -35,10 +36,11 @@ export async function competitionBracketMetadata(
     explicitYear ?? namedYear ?? null,
   );
   if (seasonYear == null || requestedOutOfWindow) notFound();
-  const [tCup, tMenu, snapshot] = await Promise.all([
+  const [tCup, tMenu, snapshot, editionIndexable] = await Promise.all([
     getTranslations({ locale, namespace: 'tournament' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
     getCompetitionRouteRounds(competitionId, seasonYear),
+    isCompetitionEditionIndexable(competitionId, seasonYear),
   ]);
   const edition = SINGLE_YEAR_EDITION_IDS.has(competitionId)
     ? editionYearLabel(competitionId, seasonYear)
@@ -55,7 +57,10 @@ export async function competitionBracketMetadata(
   return {
     title,
     alternates,
-    robots: { index: Array.from(indexable).some((slug) => pathSlot(slug) != null), follow: true },
+    robots: {
+      index: editionIndexable && Array.from(indexable).some((slug) => pathSlot(slug) != null),
+      follow: true,
+    },
     openGraph: { title, url: alternates.canonical, type: 'website' },
   };
 }

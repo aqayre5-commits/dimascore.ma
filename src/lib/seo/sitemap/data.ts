@@ -10,8 +10,9 @@ import {
 } from '@/lib/seo/indexable';
 import { locales, type Locale } from '@/lib/i18n/config';
 import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
-import { findCupContentBySlug } from '@/lib/constants/cup-content';
+import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { indexableCompetitionEditions } from '@/lib/seo/competition-season-indexability';
 import { competitionPublicSeasons } from '@/lib/seo/competition-http';
 import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import { pathSlot } from '@/lib/competitions/group-stage';
@@ -178,7 +179,7 @@ export async function getSitemapIndexEntries(): Promise<{ id: string; lastModifi
 // ── Chunk bodies ──
 
 async function staticEntries(): Promise<Entry[]> {
-  const [compLm, globalLm, editionRounds] = await Promise.all([
+  const [compLm, globalLm, editionRounds, eligibleEditions] = await Promise.all([
     rows<{ competition_id: number | string; lm: string | Date | null }>(sql`
       SELECT competition_id, MAX(${FIXTURE_LASTMOD}) AS lm
       FROM fixtures WHERE kickoff_at <= NOW() AND competition_id IS NOT NULL
@@ -203,7 +204,9 @@ async function staticEntries(): Promise<Entry[]> {
       LEFT JOIN fixtures f ON f.competition_id = s.competition_id AND f.season_year = s.year
       GROUP BY s.competition_id, s.year, s.is_current, c.type, f.round, f.round_number
       ORDER BY s.year DESC`),
+    rows<{ competition_id: number | string; year: number }>(indexableCompetitionEditions),
   ]);
+  const eligible = new Set(eligibleEditions.map((row) => `${row.competition_id}:${row.year}`));
   const comp = new Map(compLm.map((r) => [Number(r.competition_id), toDate(r.lm)]));
   const global = toDate(globalLm[0]?.lm);
   const botolaPro = comp.get(200) ?? global;
@@ -266,6 +269,8 @@ async function staticEntries(): Promise<Entry[]> {
       availableSeasons: seasonOptions,
     });
     for (const e of entries) {
+      const namedEdition = findEditionYearBySlug(id, e.slugs.en);
+      if (namedEdition !== undefined && !eligible.has(`${id}:${namedEdition}`)) continue;
       const currentHasFixtures = seasonOptions.some(
         (s) => s.year === currentYear && s.fixtureCount > 0,
       );
@@ -277,6 +282,7 @@ async function staticEntries(): Promise<Entry[]> {
       });
     }
     for (const year of years) {
+      if (!eligible.has(`${id}:${year}`)) continue;
       const seasonRows = seasons.get(year) ?? [];
       const stored = seasonRows.filter((row) => Number(row.fixture_count) > 0);
       if (!stored.length) continue;
@@ -340,11 +346,13 @@ async function staticEntries(): Promise<Entry[]> {
     );
   }
   out.push(
-    ...entry((l) => botolaSeasonOpenerPath(l), {
-      priority: 0.9,
-      changeFrequency: 'daily',
-      lastModified: botolaPro,
-    }),
+    ...(eligible.has(`${BOTOLA_SEASON_OPENER_COMPETITION_ID}:${BOTOLA_URL_SEASON}`)
+      ? entry((l) => botolaSeasonOpenerPath(l), {
+          priority: 0.9,
+          changeFrequency: 'daily',
+          lastModified: botolaPro,
+        })
+      : []),
     ...entry((l) => botolaClassementPath(l), {
       priority: 0.9,
       changeFrequency: 'hourly',

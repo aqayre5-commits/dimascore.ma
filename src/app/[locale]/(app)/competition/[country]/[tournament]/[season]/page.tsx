@@ -18,6 +18,7 @@ import {
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
+import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { requirePublicEdition } from '@/lib/competitions/season-redirect';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { CompetitionContent, resolveEntry } from '../competition-content';
@@ -44,10 +45,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!entry) notFound();
 
   // Verify the archive before deriving edition-specific metadata.
-  const [{ currentSeasonYear }, competition, tMenu] = await Promise.all([
+  const [{ currentSeasonYear }, competition, tMenu, indexable] = await Promise.all([
     requirePublicEdition(entry.competitionId, seasonYear),
     getCachedCompetition(entry.competitionId),
     getTranslations({ locale, namespace: 'megaMenu' }),
+    isCompetitionEditionIndexable(entry.competitionId, seasonYear),
   ]);
   const displayName = competitionHubDisplayName(
     entry.competitionId,
@@ -87,7 +89,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates,
-    robots: { index: true, follow: true },
+    robots: { index: indexable, follow: true },
     openGraph: {
       title,
       description,

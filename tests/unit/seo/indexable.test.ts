@@ -29,6 +29,19 @@ function fakeDb(indexable: boolean) {
 describe('match index policy SQL', () => {
   const q = render(matchIndexableSitemapCondition);
 
+  it('applies the started-edition cap before all match rules', () => {
+    const query = dialect.sqlToQuery(matchIndexableSitemapCondition);
+    expect(query.params[0]).toBe(3);
+    expect(q).toContain('("fixtures"."competition_id", "fixtures"."season_year") IN (');
+    expect(q).toContain(
+      'row_number() OVER (PARTITION BY season.competition_id ORDER BY season.year DESC)',
+    );
+    expect(q).toContain('edition_fixture.season_year = season.year');
+    expect(q).toContain('season.start_date <=');
+    expect(q).toContain('edition_rank <=');
+    expect(q.indexOf('edition_rank <=')).toBeLessThan(q.indexOf('AND ( (NOT'));
+  });
+
   it('keeps the featured-competition branch for matches that are not old and finished', () => {
     expect(FEATURED_COMPETITION_IDS).toEqual([1, 6, 922, 200, 201, 822]);
     expect(q).toContain('"fixtures"."competition_id" IN (1, 6, 922, 200, 201, 822)');
@@ -142,9 +155,7 @@ describe('old finished match allow-list', () => {
     expect(q).toContain(
       `"fixtures"."status_code" IN ('FT', 'AET', 'PEN', 'WO', 'AWD', 'CANC', 'ABD')`,
     );
-    expect(q).toContain(
-      `"fixtures"."kickoff_at" < NOW() - (12 * INTERVAL '1 month')`,
-    );
+    expect(q).toContain(`"fixtures"."kickoff_at" < NOW() - (12 * INTERVAL '1 month')`);
     expect(q).toContain('EXISTS (SELECT 1 FROM fixture_events fe');
     expect(q).toContain('EXISTS (SELECT 1 FROM fixture_lineups fl');
   });

@@ -10,6 +10,7 @@ import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { competitionAlternates } from './competition-canonical';
+import { isCompetitionEditionIndexable } from './competition-season-indexability';
 import { competitionRoundSlugs } from './competition-rounds';
 import { lookupCompetitionRounds } from './competition-season-lookup';
 
@@ -34,10 +35,11 @@ export async function competitionRoundMetadata(
     requestedYear ?? namedYear ?? null,
   );
   if (seasonYear == null || requestedOutOfWindow) notFound();
-  const [snapshot, tCup, tMenu] = await Promise.all([
+  const [snapshot, tCup, tMenu, editionIndexable] = await Promise.all([
     getCompetitionRouteRounds(competitionId, seasonYear),
     getTranslations({ locale, namespace: 'domesticCup' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
+    isCompetitionEditionIndexable(competitionId, seasonYear),
   ]);
   const { available, indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
   if (!available.has(round)) notFound();
@@ -56,6 +58,6 @@ export async function competitionRoundMetadata(
       currentSeasonYear,
       `/round/${round}`,
     ),
-    robots: { index: indexable.has(round), follow: true },
+    robots: { index: editionIndexable && indexable.has(round), follow: true },
   };
 }

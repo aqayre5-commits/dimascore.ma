@@ -3,6 +3,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '@/lib/db/schema';
 import { FINISHED_CODES_ARRAY } from '@/lib/match-status';
+import { indexableCompetitionEditions } from './competition-season-indexability';
 
 type DB = NeonHttpDatabase<typeof schema>;
 
@@ -253,19 +254,14 @@ export const oldMatchAllowList = sql`(
 )`;
 
 /**
- * Shared by robots.index and the sitemap. A finished match older than
- * FINISHED_MATCH_MAX_AGE_MONTHS is noindex unless it is on `oldMatchAllowList`
- * and has events or lineups. The page still returns 200 either way.
+ * Search indexing requires an eligible competition edition and the existing match
+ * quality and recency checks. An archive remains available at its match URL.
  */
 export const matchIndexableSitemapCondition = sql`(
-  (
-    NOT ${finishedAndOlderThanCutoff}
-    AND ${recentMatchPolicy}
-  )
-  OR (
-    ${finishedAndOlderThanCutoff}
-    AND ${oldMatchAllowList}
-    AND ${hasEventsOrLineups}
+  (${schema.fixtures.competitionId}, ${schema.fixtures.seasonYear}) IN (${indexableCompetitionEditions})
+  AND (
+    (NOT ${finishedAndOlderThanCutoff} AND ${recentMatchPolicy})
+    OR (${finishedAndOlderThanCutoff} AND ${oldMatchAllowList} AND ${hasEventsOrLineups})
   )
 )`;
 
