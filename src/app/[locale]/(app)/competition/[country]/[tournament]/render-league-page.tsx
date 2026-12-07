@@ -1,4 +1,3 @@
-import { BOTOLA_COMPETITION_HUB } from '@/lib/seo/botola-calendar-urls';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import {
@@ -271,9 +270,7 @@ export async function renderLeaguePage(
       : storedRound && matchweekNumber(storedRound) == null
         ? localizeRound(storedRound, locale)
         : tL('roundNumber', { n: requestedRound });
-  const editionPath = isBotolaPilot
-    ? BOTOLA_COMPETITION_HUB[locale]
-    : competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
+  const editionPath = competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName ? [{ label: countryName, href: countryHref }] : []),

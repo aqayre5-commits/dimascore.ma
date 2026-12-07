@@ -359,6 +359,58 @@ describe('competition routing before streaming', () => {
     expect(await resolve(target, 'utm=archive')).toBeNull();
   });
 
+  it.each(['ar', 'fr', 'en'])(
+    'keeps a shared Fixtures matchweek on its season in %s',
+    async (locale) => {
+      const base = `/${locale}/competition/england/premier-league`;
+      const current = `${base}/2026/fixtures`;
+      const archived = `${base}/2025/fixtures`;
+      const query = 'matchweek=19&utm=share';
+
+      expect(await resolve(current, query)).toBeNull();
+      expect(await resolve(archived, query)).toBeNull();
+      expect(await resolve(`${base}/fixtures`, `season=2026&${query}`)).toEqual({
+        kind: 'redirect',
+        pathname: current,
+        dropSeasonQuery: true,
+        status: 307,
+      });
+      expect(
+        await resolve(`/${locale}/leagues/england/premier-league/2026/fixtures`, query),
+      ).toEqual({
+        kind: 'redirect',
+        pathname: current,
+        dropSeasonQuery: false,
+        status: 307,
+      });
+
+      const afterRollover = async () => ({
+        currentSeasonYear: 2027,
+        availableSeasons: [year(2025), year(2026), year(2027, true)],
+      });
+      expect(
+        await resolveCompetitionRequest(
+          current,
+          new URLSearchParams(query),
+          afterRollover,
+          loadRounds,
+        ),
+      ).toBeNull();
+    },
+  );
+
+  it.each(['', 'matchweek=0', 'matchweek=01', 'matchweek=1&matchweek=2'])(
+    'flattens a current dated Fixtures path without a valid matchweek (%s)',
+    async (query) => {
+      expect(await resolve('/en/competition/england/premier-league/2026/fixtures', query)).toEqual({
+        kind: 'redirect',
+        pathname: '/en/competition/england/premier-league/fixtures',
+        dropSeasonQuery: false,
+        status: 307,
+      });
+    },
+  );
+
   it('resolves all parts of a compound alias directly to the locale and edition destination', async () => {
     expect(
       await resolve('/ar/competition/المغرب/البطولة-الاحترافية/2024/round/matchday-09'),

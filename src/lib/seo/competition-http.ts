@@ -14,6 +14,10 @@ import {
 } from '@/lib/competitions/group-stage';
 import { resolveRedirectRoundSlug } from '@/lib/competitions/round-redirect';
 import {
+  MATCHWEEK_QUERY_PARAM,
+  parseMatchweekQueryValue,
+} from '@/lib/competitions/matchweek-query';
+import {
   canonicalCompetitionPath,
   competitionEditionPath,
   isCompetitionCountryAlias,
@@ -98,7 +102,18 @@ export async function resolveCompetitionRequest(
       );
       const year = Number(selected);
       if (!years.includes(year)) return MISSING;
-      const edition = competitionEditionPath(entry, locale, year, currentYear);
+      const [matchweek, repeatedMatchweek] = query.getAll(MATCHWEEK_QUERY_PARAM);
+      // Shared fixture selections use a dated path so the week survives season rollover.
+      const seasonPinned =
+        leagueSection.tab === 'fixtures' &&
+        repeatedMatchweek === undefined &&
+        parseMatchweekQueryValue(matchweek) !== undefined;
+      const edition = competitionEditionPath(
+        entry,
+        locale,
+        year,
+        seasonPinned ? null : currentYear,
+      );
       return redirect(
         `${edition}/${leagueSection.tab}`,
         query.has('season'),
