@@ -175,39 +175,25 @@ describe('Morocco directory matches', () => {
     expect(html).toMatch(/<time[^>]*><bdi>22:05<\/bdi><\/time>/);
   });
 
-  it('puts the verified broadcaster beside the match link and suppresses rescheduled listings', () => {
-    const confirmed = {
-      ...fixture,
-      id: 1651752,
-      kickoffAt: new Date('2026-12-06T20:00:00Z'),
-      statusCode: 'FT',
-    };
-    const render = (row: CountryDirectoryFixture) =>
-      renderToStaticMarkup(
-        createElement(
-          QueryClientProvider,
-          { client: new QueryClient() },
-          createElement(CountryDirectoryMatchCard, {
-            locale: 'en',
-            fixture: row,
-            broadcastLabels: {
-              market: 'Morocco',
-              source: 'Official source',
-              unconfirmed: 'No confirmed listing yet',
-              tv: 'TV',
-              stream: 'Stream',
-            },
-            showBroadcastAvailability: true,
-          }),
-        ),
-      );
-    const verified = render(confirmed);
-    expect(verified).toContain('</a><a class="country-match-broadcast"');
-    expect(verified).toContain('https://www.youtube.com/watch?v=Rx0Hw-pRpwU');
-    expect(verified).toContain('data-verified-broadcast="2026-12-07"');
-    expect(render({ ...confirmed, statusCode: 'PST' })).not.toContain('data-verified-broadcast');
-    const moved = render({ ...confirmed, kickoffAt: new Date('2026-12-06T21:00:00Z') });
-    expect(moved).not.toContain('data-verified-broadcast');
-    expect(moved).toContain('No confirmed listing yet');
+  it('renders the standard match card for a fixture previously listed in the TV guide', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(CountryDirectoryMatchCard, {
+          locale: 'en',
+          fixture: {
+            ...fixture,
+            id: 1651752,
+            kickoffAt: new Date('2026-12-06T20:00:00Z'),
+            statusCode: 'FT',
+          },
+        }),
+      ),
+    );
+    expect(html).toContain('class="country-match-card"');
+    expect(html).toContain('href="/en/match/fus-rabat-vs-ittihad-tanger-1651752"');
+    expect(html).toContain('class="country-match-chevron"');
+    expect(html.match(/<a\b/g)).toHaveLength(1);
   });
 });

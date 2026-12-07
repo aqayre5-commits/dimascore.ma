@@ -43,7 +43,6 @@ import { flagImageSrc } from '@/lib/logos/flag-src';
 import { hubPath, registeredCountrySquadIds, teamHubKind } from '@/lib/team/hub-paths';
 import { SITE_TZ, toSiteDateKey } from '@/lib/utils/date';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
-import { countryBroadcastFixtureIds } from './country-broadcasts';
 import { countryHighlightCandidates } from './country-highlights';
 
 const MOROCCO = 'MA';
@@ -394,8 +393,7 @@ async function getFixtureWindow(countryCode: string, day?: string, domestic = fa
       .limit(limit);
 
   // Past and future caps are independent, so a packed future schedule cannot hide recent scores.
-  const broadcastIds = countryBroadcastFixtureIds(countryCode);
-  const [recent, upcoming, requested, televised] = await Promise.all([
+  const [recent, upcoming, requested] = await Promise.all([
     select(
       and(lte(fixtures.kickoffAt, now), gte(fixtures.kickoffAt, recentCutoff)),
       desc,
@@ -410,7 +408,6 @@ async function getFixtureWindow(countryCode: string, day?: string, domestic = fa
           DAY_LIMIT,
         )
       : [],
-    broadcastIds.length ? select(inArray(fixtures.id, broadcastIds), asc, broadcastIds.length) : [],
   ]);
 
   const scoredStatuses = new Set<string>(SCORED_STATUSES_ARRAY);
@@ -431,10 +428,7 @@ async function getFixtureWindow(countryCode: string, day?: string, domestic = fa
       );
   const rows = [
     ...new Map(
-      [...recent, ...upcoming, ...requested, ...televised, ...fallback].map((row) => [
-        row.match.id,
-        row,
-      ]),
+      [...recent, ...upcoming, ...requested, ...fallback].map((row) => [row.match.id, row]),
     ).values(),
   ];
   rows.sort(

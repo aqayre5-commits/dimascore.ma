@@ -30,8 +30,6 @@ import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
-import { TvListings } from '@/components/shared/TvListings';
-import { verifiedFixtureTv } from '@/lib/constants/verified-tv-listings';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
   buildGraph,
@@ -366,7 +364,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
   };
 
   const competitionSameAs = sameAsForCompetition(match.competition.id);
-  const tvListings = verifiedFixtureTv(match.id, match.kickoffAt, match.statusCode);
   const pageContent = (
     <>
       <JsonLd
@@ -416,7 +413,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
           <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           <div className="mc-page">
             <MatchBoard match={view} />
-            <TvListings locale={typedLocale} listings={tvListings} />
           </div>
           <Suspense fallback={null}>
             <MatchPanels match={view} />

@@ -17,8 +17,6 @@ import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { TvListings } from '@/components/shared/TvListings';
-import { verifiedLeagueTv } from '@/lib/constants/verified-tv-listings';
 import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
 import { isDomesticLeague, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
@@ -178,7 +176,6 @@ export async function renderLeaguePage(
   },
 ) {
   const section = view?.section;
-  const isFixturesPage = section === 'fixtures';
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   const roundMatch = /^(?:round-|matchday-)?(\d+)$/.exec(roundSlug ?? '');
   const requestedRound = roundMatch ? Number(roundMatch[1]) : null;
@@ -380,11 +377,6 @@ export async function renderLeaguePage(
               ) : null
             }
           />
-          {requestedRound == null && !isFixturesPage && (
-            <div className="pl-tv-listings">
-              <TvListings locale={locale} listings={verifiedLeagueTv(competition.id, seasonYear)} />
-            </div>
-          )}
         </div>
       </div>
       <JsonLd

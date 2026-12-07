@@ -14,7 +14,6 @@ import {
   CountryCompetitionLine,
   CountryDirectoryMatchCard,
   countryMatchLocale,
-  type CountryBroadcastLabels,
 } from './CountryMatchCard';
 
 interface HighlightsLabels {
@@ -54,14 +53,12 @@ export function CountryHighlights({
   locale,
   now,
   labels,
-  broadcastLabels,
   basePath,
 }: {
   fixtures: CountryDirectoryFixture[];
   locale: Locale;
   now: number;
   labels: HighlightsLabels;
-  broadcastLabels: CountryBroadcastLabels;
   basePath: string;
 }) {
   const patches = useLiveFixtures(fixtures.length > 0);
@@ -104,12 +101,7 @@ export function CountryHighlights({
               <CountryCompetitionLine locale={locale} fixture={first} compact />
             </div>
             {[first, ...rest].map((fixture) => (
-              <CountryDirectoryMatchCard
-                key={fixture.id}
-                locale={locale}
-                fixture={fixture}
-                broadcastLabels={broadcastLabels}
-              />
+              <CountryDirectoryMatchCard key={fixture.id} locale={locale} fixture={fixture} />
             ))}
           </div>
         ))}

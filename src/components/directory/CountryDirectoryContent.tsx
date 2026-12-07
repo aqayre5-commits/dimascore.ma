@@ -3,7 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { ChevronRight, Globe2, Trophy } from 'lucide-react';
 import { editionYearLabel } from '@/lib/competitions/group-stage';
-import { countryBroadcastFixtureIds } from '@/lib/directory/country-broadcasts';
 import {
   countryRanking,
   loadCountryDirectory,
@@ -28,27 +27,15 @@ import {
 } from '@/lib/seo/country-directory-url';
 import { CountryFollow } from './CountryFollow';
 import { CountryHighlights } from './CountryHighlights';
-import type { CountryBroadcastLabels } from './CountryMatchCard';
 import { CountryTeamRow } from './CountryTeamRow';
 import { CountryMatches } from './LazyCountryMatches';
-import { CountryTvGuide } from './CountryTvGuide';
 
 type Labels = Awaited<ReturnType<typeof getTranslations<'countryDirectory'>>>;
-const tabs = ['overview', 'matches', 'teams', 'tv'] as const;
+const tabs = ['overview', 'matches', 'teams'] as const;
 const officialRankings = {
   men: 'https://inside.fifa.com/fifa-rankings/world-ranking/men',
   women: 'https://inside.fifa.com/fifa-rankings/world-ranking/women',
 } as const;
-
-function broadcastLabels(t: Labels): CountryBroadcastLabels {
-  return {
-    market: t('broadcastMarket'),
-    source: t('broadcastSource'),
-    unconfirmed: t('broadcastUnconfirmed'),
-    tv: t('broadcastTv'),
-    stream: t('broadcastStream'),
-  };
-}
 
 function Rows({ children }: { children: React.ReactNode }) {
   return <ul className="country-panel country-list">{children}</ul>;
@@ -361,45 +348,41 @@ function DirectoryTabs({
   basePath,
   country,
   t,
-  tvAvailable,
 }: {
   view: CountryDirectoryView;
   selection: CountryDirectorySelection;
   basePath: string;
   country: DirectoryCountry;
   t: Labels;
-  tvAvailable: boolean;
 }) {
   return (
     <nav className="pl-tabs country-tabs" aria-label={t('sections', { country: country.name })}>
-      {tabs
-        .filter((tab) => tab !== 'tv' || tvAvailable)
-        .map((tab) => (
-          <Link
-            key={tab}
-            className="pl-tab"
-            href={countryDirectoryHref(
-              basePath,
-              tab,
-              tab === 'matches' && view === tab ? selection : undefined,
-            )}
-            prefetch={false}
-            scroll={false}
-            aria-current={
-              tab === view || (tab === 'teams' && view === 'competitions') ? 'page' : undefined
-            }
-            data-country-view={tab}
-          >
-            {tab === 'teams' ? (
-              <>
-                <span className="country-tab-wide">{t('teamsAndCompetitions')}</span>
-                <span className="country-tab-short">{t('directoryTab')}</span>
-              </>
-            ) : (
-              t(tab === 'tv' ? 'tvGuide' : tab)
-            )}
-          </Link>
-        ))}
+      {tabs.map((tab) => (
+        <Link
+          key={tab}
+          className="pl-tab"
+          href={countryDirectoryHref(
+            basePath,
+            tab,
+            tab === 'matches' && view === tab ? selection : undefined,
+          )}
+          prefetch={false}
+          scroll={false}
+          aria-current={
+            tab === view || (tab === 'teams' && view === 'competitions') ? 'page' : undefined
+          }
+          data-country-view={tab}
+        >
+          {tab === 'teams' ? (
+            <>
+              <span className="country-tab-wide">{t('teamsAndCompetitions')}</span>
+              <span className="country-tab-short">{t('directoryTab')}</span>
+            </>
+          ) : (
+            t(tab)
+          )}
+        </Link>
+      ))}
     </nav>
   );
 }
@@ -419,7 +402,6 @@ export async function CountryDirectoryContent({
   const basePath = countryDirectoryPath(locale, country.code);
   const teamsHref = countryDirectoryHref(basePath, 'teams');
   const competitionsHref = countryDirectoryHref(basePath, 'competitions');
-  const tvAvailable = country.code === 'MA' || countryBroadcastFixtureIds(country.code).length > 0;
   const translations = getTranslations({ locale, namespace: 'countryDirectory' });
 
   if (view === 'overview') {
@@ -445,7 +427,6 @@ export async function CountryDirectoryContent({
         noFixtures: t('noFixtures'),
         localTime: t(country.code === 'MA' ? 'localTime' : 'utcTime'),
       },
-      broadcastLabels: broadcastLabels(t),
       locale,
       basePath,
     }));
@@ -463,7 +444,6 @@ export async function CountryDirectoryContent({
           basePath={basePath}
           country={country}
           t={t}
-          tvAvailable={tvAvailable}
         />
         <div className="country-layout country-overview">
           <div className="country-column">
@@ -505,7 +485,7 @@ export async function CountryDirectoryContent({
       country,
       locale,
       view === 'matches' ? selection.day : undefined,
-      view === 'matches' || view === 'tv',
+      view === 'matches',
     ),
     translations,
   ]);
@@ -523,7 +503,6 @@ export async function CountryDirectoryContent({
         basePath={basePath}
         country={country}
         t={t}
-        tvAvailable={tvAvailable}
       />
       {view === 'matches' && (
         <div className="country-layout">
@@ -535,7 +514,6 @@ export async function CountryDirectoryContent({
             now={now}
             basePath={basePath}
             timeZoneLabel={localTime}
-            broadcastLabels={broadcastLabels(t)}
           />
           {domestic}
         </div>
@@ -561,15 +539,6 @@ export async function CountryDirectoryContent({
             <Rankings country={country} teams={teams} ranking={ranking} locale={locale} t={t} />
           </div>
         </div>
-      )}
-      {view === 'tv' && (
-        <CountryTvGuide
-          fixtures={fixtures}
-          locale={locale}
-          now={now}
-          t={t}
-          broadcastLabels={broadcastLabels(t)}
-        />
       )}
     </>
   );

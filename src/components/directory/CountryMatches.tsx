@@ -20,7 +20,6 @@ import {
   CountryDirectoryMatchCard,
   CountryMatchChevron,
   countryMatchLocale,
-  type CountryBroadcastLabels,
 } from './CountryMatchCard';
 import './country-matches.css';
 
@@ -129,7 +128,6 @@ export function CountryMatches({
   now: serverNow,
   basePath,
   timeZoneLabel,
-  broadcastLabels,
 }: {
   locale: Locale;
   fixtures: CountryDirectoryFixture[];
@@ -138,7 +136,6 @@ export function CountryMatches({
   now: number;
   basePath: string;
   timeZoneLabel: string;
-  broadcastLabels: CountryBroadcastLabels;
 }) {
   const text = TEXT[locale];
   const query = useSearchParams();
@@ -283,12 +280,7 @@ export function CountryMatches({
                   squadLabel={squadLabel(group)}
                 />
                 {group.matches.map((fixture) => (
-                  <CountryDirectoryMatchCard
-                    key={fixture.id}
-                    fixture={fixture}
-                    locale={locale}
-                    broadcastLabels={broadcastLabels}
-                  />
+                  <CountryDirectoryMatchCard key={fixture.id} fixture={fixture} locale={locale} />
                 ))}
               </div>
             ))}

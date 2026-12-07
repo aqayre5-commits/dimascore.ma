@@ -43,7 +43,7 @@ const COUNTRY_ASSOCIATIONS = new Map([
   ['TUR', 'TR'],
 ]);
 
-export type CountryDirectoryView = 'overview' | 'matches' | 'teams' | 'competitions' | 'tv';
+export type CountryDirectoryView = 'overview' | 'matches' | 'teams' | 'competitions';
 export type CountryDirectoryStatus = 'upcoming' | 'results' | 'live';
 export interface CountryDirectorySelection {
   status: CountryDirectoryStatus;
@@ -127,16 +127,11 @@ function matchStatus(tab: CountryDirectoryQuery['tab']): CountryDirectoryStatus 
 }
 
 export function countryDirectoryView(query: CountryDirectoryQuery): CountryDirectoryView {
-  if (
-    query.view === 'matches' ||
-    query.view === 'teams' ||
-    query.view === 'competitions' ||
-    query.view === 'tv'
-  ) {
+  if (query.view === 'matches' || query.view === 'teams' || query.view === 'competitions') {
     return query.view;
   }
-  // Keep the original tab-only links working on the Morocco edition.
-  return matchStatus(query.tab) ? 'matches' : 'overview';
+  // Keep former TV guide bookmarks and the original Morocco tab-only links working.
+  return query.view === 'tv' || matchStatus(query.tab) ? 'matches' : 'overview';
 }
 
 export function countryDirectorySelection(query: CountryDirectoryQuery): CountryDirectorySelection {

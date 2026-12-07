@@ -145,7 +145,8 @@ describe('botola matchs copy', () => {
     expect(packs.en.metaDescription).toMatch(/LIVE/);
     expect(packs.ar.metaDescription).toMatch(/اليوم/);
     expect(packs.ar.metaDescription).toMatch(/القادمة/);
-    expect(packs.ar.metaDescription).toMatch(/مباشر/);
+    expect(packs.ar.metaDescription).toContain('المباريات الجارية');
+    expect(packs.ar.metaDescription).not.toContain('البث المباشر');
   });
 
   it('SSR lead answers live matchs + same SoT + free/no betting and points to classement + calendrier', () => {

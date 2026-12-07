@@ -128,11 +128,18 @@ describe('country directory paths', () => {
     );
   });
 
-  it('adds a TV view under the existing country URL without changing other views', () => {
-    expect(countryDirectoryView({ view: 'tv' })).toBe('tv');
+  it('opens old TV guide bookmarks in the Matches view', () => {
+    const query = { view: 'tv', tab: 'results' };
+    const view = countryDirectoryView(query);
+    expect(countryDirectoryView({ view: 'tv' })).toBe('matches');
+    expect(view).toBe('matches');
     expect(countryDirectoryView({ view: 'competitions' })).toBe('competitions');
-    expect(countryDirectoryHref(countryDirectoryPath('fr', 'MA'), 'tv')).toBe(
-      '/fr/country/morocco?view=tv',
-    );
+    expect(
+      countryDirectoryHref(
+        countryDirectoryPath('fr', 'MA'),
+        view,
+        countryDirectorySelection(query),
+      ),
+    ).toBe('/fr/country/morocco?view=matches&tab=results');
   });
 });
