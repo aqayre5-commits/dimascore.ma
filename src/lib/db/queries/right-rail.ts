@@ -10,6 +10,7 @@ import { LIVE_CODES_ARRAY } from '@/lib/match-status';
 import { toSiteDateKey } from '@/lib/utils/date';
 import { usableLogoUrl } from '@/lib/logos/status';
 import { flagImageSrc } from '@/lib/logos/flag-src';
+import { LIONS_ABROAD_ROSTER } from '@/lib/ingestion/lions-abroad-roster';
 
 // ── Status code sets ──
 
@@ -808,7 +809,10 @@ export async function getMoroccanPlayerPerformances(
           FROM players p
           JOIN fixture_player_stats fps ON fps.player_id = p.id
           JOIN fixtures f ON f.id = fps.fixture_id
-          WHERE p.nationality_code = 'MA'
+          WHERE (
+            p.nationality_code = 'MA'
+            ${foreignClubOnly ? sql`OR p.id IN (SELECT roster.player_id FROM (${LIONS_ABROAD_ROSTER}) roster)` : sql.empty()}
+          )
             AND f.status_code IN ('FT', 'AET', 'PEN')
             AND f.kickoff_at >= ${cutoff}
             AND COALESCE((fps.stats->>'minutes')::int, 0) > 0

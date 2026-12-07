@@ -5,7 +5,17 @@ const moroccoSeniorTeams = sql`${TEAM_IDS.MOROCCO_MEN}, ${TEAM_IDS.MOROCCO_WOMEN
 
 /** Current Moroccan players with a confirmed foreign club association. */
 export const LIONS_ABROAD_ROSTER = sql`
-  WITH players_with_direct_club AS (
+  WITH senior_appearances AS (
+    SELECT DISTINCT stats.player_id
+    FROM fixtures f
+    JOIN fixture_player_stats stats ON stats.fixture_id = f.id
+      AND stats.team_id IN (${moroccoSeniorTeams})
+      AND stats.team_id IN (f.home_team_id, f.away_team_id)
+      AND stats.minutes_played > 0
+    WHERE f.status_code IN ('FT', 'AET', 'PEN')
+      AND (f.home_team_id IN (${moroccoSeniorTeams}) OR f.away_team_id IN (${moroccoSeniorTeams}))
+  ),
+  players_with_direct_club AS (
     SELECT p.id AS player_id, club.id AS direct_club_id
     FROM players p
     LEFT JOIN teams club ON club.id = p.current_team_id AND club.is_national IS FALSE
@@ -21,7 +31,7 @@ export const LIONS_ABROAD_ROSTER = sql`
             SELECT 1 FROM tournament_squads tournament_squad
             WHERE tournament_squad.player_id = p.id
               AND tournament_squad.team_id IN (${moroccoSeniorTeams})
-          )
+          ) OR p.id IN (SELECT player_id FROM senior_appearances)
         )
       )
     )
