@@ -863,7 +863,6 @@
     "dateFilter": "Date",
     "tableHeading": "Classement {competition} {season}",
     "tableCaption": "Classement {competition} {season} : rang, matchs joués, gagnés, nuls, perdus, différence de buts, buts et points de chaque équipe",
-    "fixturesHeading": "Calendrier et résultats par journée",
     "roundResultsHeading": "Résultats de la journée {round}",
     "colPlayedFull": "Joués",
     "colWonFull": "Gagnés",

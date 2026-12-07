@@ -75,12 +75,7 @@ describe('league hub titles are standings-first in every locale', () => {
 
   it('ships the table copy in all three message packs', () => {
     for (const pack of [en, fr, ar]) {
-      for (const key of [
-        'tableHeading',
-        'tableCaption',
-        'fixturesHeading',
-        'roundResultsHeading',
-      ]) {
+      for (const key of ['tableHeading', 'tableCaption', 'roundResultsHeading']) {
         expect((pack.leaguePage as Record<string, string>)[key]).toEqual(expect.any(String));
       }
       expect(pack.leaguePage.tableHeading).toContain('{competition}');

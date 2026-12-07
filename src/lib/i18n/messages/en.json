@@ -863,7 +863,6 @@
     "dateFilter": "Date",
     "tableHeading": "{competition} {season} table",
     "tableCaption": "{competition} {season} standings: position, played, won, drawn, lost, goal difference, goals and points for each team",
-    "fixturesHeading": "Fixtures and results by round",
     "roundResultsHeading": "Round {round} results",
     "colPlayedFull": "Played",
     "colWonFull": "Won",
