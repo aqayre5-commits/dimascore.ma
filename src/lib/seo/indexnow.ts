@@ -8,8 +8,8 @@ import { BASE_URL } from '@/lib/constants/site';
  */
 export const INDEXNOW_KEY = 'a3f1c9d740e84b26b8e05c7d21f9a6c4';
 
-// Bing returns a direct receipt and shares the notification with IndexNow partners.
-const ENDPOINT = 'https://www.bing.com/indexnow';
+// The documented batch endpoint distributes notifications to participating search engines.
+const ENDPOINT = 'https://api.indexnow.org/indexnow';
 const MAX_URLS = 10_000; // IndexNow per-request cap
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;

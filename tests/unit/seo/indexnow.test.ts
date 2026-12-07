@@ -32,7 +32,7 @@ describe('IndexNow delivery', () => {
 
       expect(fetchMock).toHaveBeenCalledOnce();
       const [[endpoint, init]] = fetchMock.mock.calls;
-      expect(endpoint).toBe('https://www.bing.com/indexnow');
+      expect(endpoint).toBe('https://api.indexnow.org/indexnow');
       expect(init).toMatchObject({
         method: 'POST',
         cache: 'no-store',
