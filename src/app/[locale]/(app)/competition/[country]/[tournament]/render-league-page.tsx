@@ -244,14 +244,14 @@ export async function renderLeaguePage(
   const edition = { competitionId: competition.id, seasonYear, locale, finishedSeason };
   const isBotola = competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID;
   const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
-  const isBotola2 = competition.id === LEAGUE_IDS.BOTOLA_2;
-  const showRoundNavigation = isBotolaPilot || isBotola2;
-  const showIndexedRoundLinks =
-    !showRoundNavigation && !roundSlug && (!section || section === 'fixtures');
+  const hasBotolaRoundNavigation = isBotolaPilot || competition.id === LEAGUE_IDS.BOTOLA_2;
+  const showRoundLinksInline = !roundSlug && (!section || section === 'fixtures');
   const [{ standings, rounds, currentRound, fixtures, competitionTeams }, seasonIndexable] =
     await Promise.all([
       getCachedLeagueOverview(competition.id, seasonYear, finishedSeason),
-      showIndexedRoundLinks && isCompetitionEditionIndexable(competition.id, seasonYear),
+      showRoundLinksInline &&
+        !hasBotolaRoundNavigation &&
+        isCompetitionEditionIndexable(competition.id, seasonYear),
     ]);
 
   const competitionName = competitionHubDisplayName(
@@ -331,19 +331,19 @@ export async function renderLeaguePage(
     snapshotTime,
   );
 
-  const navigationRound = requestedRound ?? currentRound ?? 1;
-  const indexableRounds = seasonIndexable
-    ? competitionRoundSlugs(competition.id, seasonYear, {
-        type: competition.type,
-        rounds,
-        groupLabels: [],
-      }).indexable
-    : null;
-  const linkedRounds = isBotola2
-    ? rounds.filter(({ roundNumber }) => roundNumber > 0)
-    : isBotolaPilot
-      ? rounds.filter(({ roundNumber }) => Math.abs(roundNumber - navigationRound) <= 1)
-      : rounds.filter(({ roundNumber }) => indexableRounds?.has(String(roundNumber)));
+  const availableRounds =
+    hasBotolaRoundNavigation || seasonIndexable
+      ? competitionRoundSlugs(competition.id, seasonYear, {
+          type: competition.type,
+          rounds,
+          groupLabels: [],
+        }).indexable
+      : null;
+  const linkedRounds = availableRounds
+    ? rounds.filter(
+        ({ roundNumber }) => roundNumber > 0 && availableRounds.has(String(roundNumber)),
+      )
+    : [];
   const calendarLabel = isBotolaPilot
     ? (await getTranslations({ locale, namespace: 'botolaClassement' }))('ctaCalendar')
     : '';
@@ -353,14 +353,10 @@ export async function renderLeaguePage(
         <summary className="cursor-pointer">{tL('fixturesHeading')}</summary>
         <nav
           aria-label={tL('fixturesHeading')}
-          className={
-            isBotolaPilot
-              ? 'grid justify-items-start gap-2 pt-2'
-              : 'grid grid-cols-2 justify-items-start gap-2 pt-2 sm:grid-cols-3'
-          }
+          className="grid grid-cols-2 justify-items-start gap-2 pt-2 sm:grid-cols-3"
         >
           {isBotolaPilot && (
-            <Link href={botolaSeasonOpenerPath(locale)} className="underline">
+            <Link href={botolaSeasonOpenerPath(locale)} className="col-span-full underline">
               {calendarLabel}
             </Link>
           )}
@@ -372,11 +368,11 @@ export async function renderLeaguePage(
                   ? botolaRoundPath(locale, roundNumber)
                   : `${editionPath}/round/${roundNumber}`
               }
-              prefetch={showRoundNavigation ? undefined : false}
+              prefetch={false}
               aria-current={requestedRound === roundNumber ? 'page' : undefined}
               className="underline"
             >
-              {!showRoundNavigation && matchweekNumber(round) == null
+              {!hasBotolaRoundNavigation && matchweekNumber(round) == null
                 ? localizeRound(round, locale)
                 : tL('roundNumber', { n: roundNumber })}
             </Link>
@@ -389,7 +385,7 @@ export async function renderLeaguePage(
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          {(showRoundNavigation || roundTitle || section) && (
+          {(hasBotolaRoundNavigation || roundTitle || section) && (
             <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           )}
           <CompetitionPage
@@ -423,7 +419,7 @@ export async function renderLeaguePage(
             initialTab={requestedRound == null ? 'overview' : 'fixtures'}
             section={section}
             sectionAnchors={view?.anchors}
-            roundLinks={showIndexedRoundLinks ? roundNavigation : null}
+            roundLinks={showRoundLinksInline ? roundNavigation : null}
             clubs={clubs}
             tableCaption={tL('tableCaption', {
               competition: competitionName,
@@ -450,7 +446,7 @@ export async function renderLeaguePage(
             <TvListings locale={locale} listings={verifiedLeagueTv(competition.id, seasonYear)} />
           )}
           {view?.fixtureList}
-          {showRoundNavigation && roundNavigation}
+          {!showRoundLinksInline && roundNavigation}
         </div>
       </div>
       <JsonLd
