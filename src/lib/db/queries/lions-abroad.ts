@@ -5,14 +5,11 @@ import {
   getMoroccanPlayerPerformances,
   type MoroccanPerformance,
 } from '@/lib/db/queries/right-rail';
-import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { arabicCompetitionName } from '@/lib/i18n/localized-names';
+import { LIONS_ABROAD_ROSTER } from '@/lib/ingestion/lions-abroad-roster';
 import { usableLogoUrl } from '@/lib/logos/status';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
 
-const FOREIGN_MOROCCAN_CLUB_PLAYER = sql`
-  p.nationality_code = 'MA' AND club.country_code <> 'MA' AND club.is_national IS NOT TRUE
-`;
 const SEASON_LEADER_LIMIT = 20;
 
 export interface LionsAbroadFixture {
@@ -79,22 +76,21 @@ async function loadLionsAbroadFixtures(
   includePlayerStats: boolean,
 ): Promise<LionsAbroadFixture[]> {
   const result = await db.execute(sql`
-    WITH lions AS (
+    WITH roster AS (${LIONS_ABROAD_ROSTER}),
+    lions AS (
       SELECT
         p.id AS player_id,
         COALESCE(p.name->>${locale}, p.name->>'en', p.name->>'fr') AS player_name,
         p.slug AS player_slug,
         p.photo_url,
         p.photo_status,
-        p.current_team_id AS club_id,
+        roster.club_id,
         COALESCE(club.name->>${locale}, club.name->>'en', 'Unknown') AS club_name,
         club.slug AS club_slug,
         club.country_code AS club_country_code
-      FROM players p
-      JOIN teams club ON club.id = p.current_team_id
-      WHERE ${FOREIGN_MOROCCAN_CLUB_PLAYER}
-        AND p.current_team_id NOT IN (${TEAM_IDS.MOROCCO_MEN}, ${TEAM_IDS.MOROCCO_WOMEN})
-        AND p.slug IS NOT NULL
+      FROM roster
+      JOIN players p ON p.id = roster.player_id
+      JOIN teams club ON club.id = roster.club_id
     )
     SELECT
       f.id,
@@ -218,9 +214,10 @@ export async function getLionsAbroadSeasonLeaders(
   'use cache';
   cacheLife('minutes');
   const result = await db.execute(sql`
-    WITH totals AS (
+    WITH roster AS (${LIONS_ABROAD_ROSTER}),
+    totals AS (
       SELECT
-        p.id AS player_id,
+        roster.player_id,
         COUNT(*) AS appearances,
         SUM(ps.minutes_played) AS minutes,
         SUM(CASE WHEN ps.stats->'goals'->>'total' ~ '^[0-9]{1,3}$'
@@ -228,20 +225,17 @@ export async function getLionsAbroadSeasonLeaders(
         SUM(CASE WHEN ps.stats->'goals'->>'assists' ~ '^[0-9]{1,3}$'
           THEN (ps.stats->'goals'->>'assists')::int END) AS assists,
         AVG(ps.rating) FILTER (WHERE ps.rating > 0 AND ps.rating <= 10) AS rating
-      FROM players p
-      JOIN teams club ON club.id = p.current_team_id
-      JOIN fixture_player_stats ps ON ps.player_id = p.id
+      FROM roster
+      JOIN fixture_player_stats ps ON ps.player_id = roster.player_id
       JOIN fixtures f ON f.id = ps.fixture_id AND ps.team_id IN (f.home_team_id, f.away_team_id)
       JOIN seasons s ON s.competition_id = f.competition_id AND s.year = f.season_year
       JOIN teams played_for ON played_for.id = ps.team_id
-      WHERE ${FOREIGN_MOROCCAN_CLUB_PLAYER}
-        AND p.slug IS NOT NULL
-        AND played_for.country_code <> 'MA' AND played_for.is_national IS NOT TRUE
+      WHERE played_for.country_code <> 'MA' AND played_for.is_national IS NOT TRUE
         AND s.is_current IS TRUE
         AND (s.start_date IS NULL OR s.start_date <= (NOW() AT TIME ZONE 'Africa/Casablanca')::date)
         AND f.status_code IN ('FT', 'AET', 'PEN')
         AND (ps.minutes_played > 0 OR ps.rating > 0 AND ps.rating <= 10)
-      GROUP BY p.id
+      GROUP BY roster.player_id
     )
     SELECT
       totals.*,
@@ -251,8 +245,9 @@ export async function getLionsAbroadSeasonLeaders(
       club.slug AS club_slug,
       club.country_code AS club_country_code
     FROM totals
+    JOIN roster USING (player_id)
     JOIN players p ON p.id = totals.player_id
-    JOIN teams club ON club.id = p.current_team_id
+    JOIN teams club ON club.id = roster.club_id
     ORDER BY COALESCE(totals.goals, 0) + COALESCE(totals.assists, 0) DESC,
       totals.minutes DESC NULLS LAST, totals.appearances DESC, p.id
     LIMIT ${SEASON_LEADER_LIMIT}

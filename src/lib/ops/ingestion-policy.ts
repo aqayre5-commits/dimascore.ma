@@ -14,6 +14,7 @@ export const scheduledJobs = {
   'live-details': { cron: '*/15 * * * *', maxAgeMinutes: 35 },
   // Run player ratings between the regular fixture and standings batches.
   'fixture-ratings': { cron: '8,23,38,53 * * * *', maxAgeMinutes: 35 },
+  'lions-abroad-stats': { cron: '8,23,38,53 * * * *', maxAgeMinutes: 35 },
   'finalize-stale': { cron: '5,20,35,50 * * * *', maxAgeMinutes: 35 },
   'squads-refresh': { cron: '0 4 * * SUN', maxAgeMinutes: 8 * 24 * 60 },
 } as const;

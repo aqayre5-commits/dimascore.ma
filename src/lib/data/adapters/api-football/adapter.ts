@@ -284,7 +284,7 @@ function normalizePlayerStatistics(raw: RawPlayerEntry): NormalizedPlayerStatist
       team: s.team,
       league: { id: s.league.id, name: s.league.name, season: s.league.season },
       games: {
-        appearances: s.games.appearances,
+        appearances: s.games.appearences ?? s.games.appearances ?? null,
         minutes: s.games.minutes,
         position: s.games.position,
         rating: s.games.rating,

@@ -150,6 +150,7 @@ describe('ApiFootballAdapter normalization', () => {
   it('getPlayers normalizes player statistics', async () => {
     const players = await adapter.getPlayers({ league: LEAGUE_IDS.BOTOLA_PRO_1, season: 2025 });
     expect(players[0].player.name).toBe('Ayoub Jabrane');
+    expect(players[0].statistics[0].games.appearances).toBe(20);
     expect(players[0].statistics[0].goals).toHaveProperty('total');
     expect(players[0].statistics[0].goals).toHaveProperty('assists');
   });

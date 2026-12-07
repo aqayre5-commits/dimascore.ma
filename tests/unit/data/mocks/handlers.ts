@@ -428,7 +428,7 @@ export const handlers = [
                 season: 2025,
               },
               games: {
-                appearances: 20,
+                appearences: 20,
                 lineups: 18,
                 minutes: 1620,
                 number: 10,

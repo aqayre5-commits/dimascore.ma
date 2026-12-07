@@ -10,21 +10,32 @@ function mapTopPlayerToInsert(p: NormalizedTopPlayer, competitionId: number, sea
   const stat = p.statistics[0];
   if (!stat) return null;
 
+  const observed = {
+    goals: stat.goals,
+    assists: stat.assists,
+    yellowCards: stat.yellowCards,
+    redCards: stat.redCards,
+    playerName: p.player.name,
+    playerPhoto: p.player.photo,
+    teamName: stat.team.name,
+    teamLogo: stat.team.logo,
+  };
   return {
-    playerId: p.player.id,
-    teamId: stat.team.id,
-    competitionId,
-    seasonYear,
-    stats: {
-      goals: stat.goals ?? 0,
-      assists: stat.assists ?? 0,
-      yellowCards: stat.yellowCards ?? 0,
-      redCards: stat.redCards ?? 0,
-      playerName: p.player.name,
-      playerPhoto: p.player.photo,
-      teamName: stat.team.name,
-      teamLogo: stat.team.logo,
+    row: {
+      playerId: p.player.id,
+      teamId: stat.team.id,
+      competitionId,
+      seasonYear,
+      stats: {
+        ...observed,
+        goals: observed.goals ?? 0,
+        assists: observed.assists ?? 0,
+        yellowCards: observed.yellowCards ?? 0,
+        redCards: observed.redCards ?? 0,
+      },
     },
+    // Only observed values can replace a previously refreshed season metric.
+    patch: sql`jsonb_strip_nulls(${JSON.stringify(observed)}::jsonb)`,
   };
 }
 
@@ -42,8 +53,9 @@ export async function syncTopScorers(
 
   await runWrites(async (tx) => {
     for (const p of players) {
-      const row = mapTopPlayerToInsert(p, params.leagueId, params.season);
-      if (!row) continue;
+      const candidate = mapTopPlayerToInsert(p, params.leagueId, params.season);
+      if (!candidate) continue;
+      const { row, patch } = candidate;
 
       try {
         await tx
@@ -57,7 +69,7 @@ export async function syncTopScorers(
               schema.playerSeasonStats.seasonYear,
             ],
             set: {
-              stats: sql`COALESCE(${schema.playerSeasonStats.stats}, '{}'::jsonb) || ${JSON.stringify(row.stats)}::jsonb`,
+              stats: sql`COALESCE(${schema.playerSeasonStats.stats}, '{}'::jsonb) || ${patch}`,
             },
           });
         updated++;
@@ -89,8 +101,9 @@ export async function syncTopAssists(
 
   await runWrites(async (tx) => {
     for (const p of players) {
-      const row = mapTopPlayerToInsert(p, params.leagueId, params.season);
-      if (!row) continue;
+      const candidate = mapTopPlayerToInsert(p, params.leagueId, params.season);
+      if (!candidate) continue;
+      const { row, patch } = candidate;
 
       // Merge with existing stats if player already has a row (e.g., from topScorers)
       try {
@@ -105,7 +118,7 @@ export async function syncTopAssists(
               schema.playerSeasonStats.seasonYear,
             ],
             set: {
-              stats: sql`COALESCE(${schema.playerSeasonStats.stats}, '{}'::jsonb) || ${JSON.stringify(row.stats)}::jsonb`,
+              stats: sql`COALESCE(${schema.playerSeasonStats.stats}, '{}'::jsonb) || ${patch}`,
             },
           });
         updated++;
@@ -155,8 +168,9 @@ async function upsertTopPlayers(
   let updated = 0;
   await runWrites(async (tx) => {
     for (const p of players) {
-      const row = mapTopPlayerToInsert(p, params.leagueId, params.season);
-      if (!row) continue;
+      const candidate = mapTopPlayerToInsert(p, params.leagueId, params.season);
+      if (!candidate) continue;
+      const { row, patch } = candidate;
       try {
         await tx
           .insert(schema.playerSeasonStats)
@@ -169,7 +183,7 @@ async function upsertTopPlayers(
               schema.playerSeasonStats.seasonYear,
             ],
             set: {
-              stats: sql`COALESCE(${schema.playerSeasonStats.stats}, '{}'::jsonb) || ${JSON.stringify(row.stats)}::jsonb`,
+              stats: sql`COALESCE(${schema.playerSeasonStats.stats}, '{}'::jsonb) || ${patch}`,
             },
           });
         updated++;

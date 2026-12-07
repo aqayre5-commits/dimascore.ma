@@ -265,17 +265,24 @@ describe('worker HTML edge cache', () => {
     expect(forwarded.headers.has('x-dimascore-scheduled')).toBe(false);
   });
 
-  it('dispatches ratings on its own schedule away from fixture details', async () => {
-    origin.fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  it('dispatches player stats jobs away from fixture details', async () => {
+    origin.fetch
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
     await worker.scheduled(
       { cron: '8,23,38,53 * * * *' },
       { CRON_SECRET: 'test-cron-only' },
       { waitUntil: () => {} },
     );
-    expect(origin.fetch).toHaveBeenCalledTimes(1);
-    const request = origin.fetch.mock.calls[0][0] as Request;
-    expect(new URL(request.url).pathname).toBe('/api/cron/fixture-ratings');
-    expect(request.headers.get('authorization')).toBe('Bearer test-cron-only');
+    const requests = origin.fetch.mock.calls.map(([request]) => request as Request);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+      '/api/cron/fixture-ratings',
+      '/api/cron/lions-abroad-stats',
+    ]);
+    expect(requests.map((request) => request.headers.get('authorization'))).toEqual([
+      'Bearer test-cron-only',
+      'Bearer test-cron-only',
+    ]);
   });
 
   it('authenticates scheduled jobs and still runs the second job when the first fails', async () => {
