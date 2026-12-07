@@ -119,7 +119,6 @@ export function Footer() {
                     <li key={`${entry.competitionId}-${entry.labelKey}`}>
                       <Link
                         href={buildCompetitionHref(entry, locale)}
-                        prefetch={false}
                         className="text-base text-text-secondary transition-colors hover:text-text-primary"
                       >
                         {tMega(entry.labelKey)}
@@ -138,7 +137,6 @@ export function Footer() {
                   <li key={link.key}>
                     <Link
                       href={`/${locale}/${link.route}`}
-                      prefetch={false}
                       className="text-base text-text-secondary transition-colors hover:text-text-primary"
                     >
                       {t(link.key)}
@@ -155,7 +153,6 @@ export function Footer() {
                 <li>
                   <Link
                     href={`/${locale}/about`}
-                    prefetch={false}
                     className="text-base text-text-secondary transition-colors hover:text-text-primary"
                   >
                     {t('aboutUs')}
@@ -164,7 +161,6 @@ export function Footer() {
                 <li>
                   <Link
                     href={`/${locale}/faq`}
-                    prefetch={false}
                     className="text-base text-text-secondary transition-colors hover:text-text-primary"
                   >
                     {t('faq')}
@@ -173,7 +169,6 @@ export function Footer() {
                 <li>
                   <Link
                     href={lionsAbroadPath(locale)}
-                    prefetch={false}
                     className="text-base text-text-secondary transition-colors hover:text-text-primary"
                   >
                     {t('lionsAbroad')}

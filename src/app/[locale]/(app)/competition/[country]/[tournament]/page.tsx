@@ -8,17 +8,13 @@ import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { locales, type Locale } from '@/lib/i18n/config';
 import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
-import {
-  ALL_ENTRIES,
-  isDomesticLeague,
-  TOP_NAV_COMPETITION_IDS,
-} from '@/lib/constants/competitions-mega-menu';
+import { ALL_ENTRIES, TOP_NAV_COMPETITION_IDS } from '@/lib/constants/competitions-mega-menu';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
-import { buildLeagueMeta, buildTournamentMeta } from '@/lib/seo/hub-metadata';
+import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
 import {
   BOTOLA_2_COMPETITION_ID,
   botola2CompetitionMetaDescription,
@@ -140,11 +136,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         title = botolaProCompetitionPageTitle(typedLocale, season);
         description = botolaProCompetitionMetaDescription(typedLocale, displayName);
       } else {
-        const meta = isDomesticLeague(entry)
-          ? buildLeagueMeta({ competition: localName, seasonLabel: season, locale })
-          : buildTournamentMeta(displayName, locale);
-        title = meta.title;
-        description = meta.description;
+        const leagueMeta = buildLeagueMeta({
+          competition: localName,
+          seasonLabel: season,
+          locale,
+        });
+        title = leagueMeta.title;
+        description = leagueMeta.description;
       }
     }
   }

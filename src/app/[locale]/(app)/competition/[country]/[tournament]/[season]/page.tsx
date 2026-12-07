@@ -7,8 +7,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
-import { buildLeagueMeta, buildTournamentMeta } from '@/lib/seo/hub-metadata';
-import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import { buildLeagueMeta, tournamentDescription } from '@/lib/seo/hub-metadata';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import {
   BOTOLA_2_COMPETITION_ID,
@@ -76,20 +75,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     entry.competitionId === BOTOLA_PRO_COMPETITION_ID
       ? botolaProCompetitionPageTitle(typedLocale, seasonLabel || null)
       : null;
-  const editionMeta = isDomesticLeague(entry)
-    ? buildLeagueMeta({ competition: displayName, seasonLabel, locale })
-    : buildTournamentMeta(fullName, locale);
+  const leagueMeta =
+    seasonLabel && competition?.type === 'League'
+      ? buildLeagueMeta({ competition: displayName, seasonLabel, locale })
+      : null;
   const qualifyingMeta = isAfconU23QualifyingEdition(entry.competitionId, seasonYear)
     ? AFCON_U23_QUALIFYING_META[typedLocale]
     : null;
-  const title = qualifyingMeta?.title ?? botola2Title ?? botolaProTitle ?? editionMeta.title;
+  const title =
+    qualifyingMeta?.title ?? botola2Title ?? botolaProTitle ?? leagueMeta?.title ?? fullName;
   const description =
     qualifyingMeta?.description ??
     (entry.competitionId === BOTOLA_2_COMPETITION_ID
       ? botola2CompetitionMetaDescription(typedLocale, fullName)
       : entry.competitionId === BOTOLA_PRO_COMPETITION_ID
         ? botolaProCompetitionMetaDescription(typedLocale, fullName)
-        : editionMeta.description);
+        : (leagueMeta?.description ?? tournamentDescription(fullName, typedLocale)));
 
   const alternates = competitionAlternates(entry, typedLocale, seasonYear, currentSeasonYear);
 

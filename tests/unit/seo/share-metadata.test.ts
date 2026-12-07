@@ -25,11 +25,8 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('next/cache', () => ({ cacheLife: () => undefined }));
 vi.mock('@/lib/competitions/cached-competition', () => ({
-  getCachedCompetition: async (id: number) => {
-    if (id === 44) return { id, type: 'League', name: { en: "Women's Super League" } };
-    if (id === 953) return { id, type: 'League', name: { en: 'AFCON U23 Qualifiers' } };
-    return null;
-  },
+  getCachedCompetition: async (id: number) =>
+    id === 44 ? { id, type: 'League', name: { en: "Women's Super League" } } : null,
 }));
 vi.mock('@/components/league/template/CompetitionBits', () => ({
   CompetitionMatchRow: () => null,
@@ -144,6 +141,8 @@ describe.each(locales)('Open Graph metadata in %s', (locale) => {
     }
     expect(round.description).toContain('2026/27 · matchday 8');
     expect(round.openGraph).toMatchObject({ description: round.description });
+    expect(bracket.description).toContain('2026/27 · bracketPageTitle');
+    expect(bracket.openGraph).toMatchObject({ description: bracket.description });
   });
 
   it('describes the fixtures and results of archived tournament editions', async () => {
@@ -171,16 +170,4 @@ it('retains generated competition images when a round defines its own Open Graph
     url: new URL('/en/competition/france/ligue-1/round/8', BASE_URL).href,
     images,
   });
-});
-
-it('uses tournament metadata for national team qualifiers stored as a league', async () => {
-  const metadata = await competitionHubMetadata({
-    params: Promise.resolve({
-      locale: 'en',
-      country: 'africa',
-      tournament: 'afcon-u23-qualifiers',
-    }),
-  });
-  expect(metadata.title).toBe('AFCON U23 Qualifiers 2026/27: results and fixtures');
-  expect(metadata.description).toContain('kick-off times');
 });

@@ -26,29 +26,32 @@ function pick<T>(map: ByLocale<T>, locale: string): Builder<T> {
 
 interface LeagueVars {
   competition: string;
-  /** Display season range, e.g. "2025/26". */
+  /** Full season range, e.g. "2025–2026". */
   seasonLabel: string;
 }
 
 // Standings-first: league tables are what people search for ("classement Ligue 1",
 // "ترتيب الدوري الإنجليزي"), so the table leads the title in every locale.
-const LEAGUE: ByLocale<string> = {
-  fr: (edition) => ({
-    title: `Classement ${edition}`,
-    description: `Classement ${edition}, résultats et calendrier journée par journée, meilleurs buteurs et statistiques des clubs.`,
+const LEAGUE: ByLocale<LeagueVars> = {
+  fr: ({ competition, seasonLabel }) => ({
+    title: `Classement ${competition} ${seasonLabel} : résultats, calendrier & buteurs`,
+    description: `Classement ${competition} ${seasonLabel} à jour, résultats et calendrier journée par journée, meilleurs buteurs et statistiques des clubs.`,
   }),
-  en: (edition) => ({
-    title: `${edition} table`,
-    description: `The ${edition} table, results and fixtures round by round, top scorers and club statistics.`,
+  en: ({ competition, seasonLabel }) => ({
+    title: `${competition} ${seasonLabel} table: results, fixtures & top scorers`,
+    description: `The ${competition} ${seasonLabel} table, results and fixtures round by round, top scorers and club statistics.`,
   }),
-  ar: (edition) => ({
-    title: `ترتيب ${edition}`,
-    description: `جدول ترتيب ${edition}، النتائج والمباريات جولة بجولة، الهدافون وإحصائيات الأندية.`,
+  ar: ({ competition, seasonLabel }) => ({
+    title: `ترتيب ${competition} ${seasonLabel}: النتائج والمباريات والهدافون`,
+    description: `جدول ترتيب ${competition} ${seasonLabel}، النتائج والمباريات جولة بجولة، الهدافون وإحصائيات الأندية.`,
   }),
 };
 
 export function buildLeagueMeta(input: LeagueVars & { locale: string }): Meta {
-  return pick(LEAGUE, input.locale)(competitionHeading(input.competition, input.seasonLabel));
+  return pick(
+    LEAGUE,
+    input.locale,
+  )({ competition: input.competition, seasonLabel: input.seasonLabel });
 }
 
 export function leagueSectionDescription(
@@ -75,23 +78,12 @@ export function leagueSectionDescription(
   return descriptions[input.locale][input.section];
 }
 
-const TOURNAMENT: ByLocale<string> = {
-  fr: (edition) => ({
-    title: `${edition} : résultats et calendrier`,
-    description: `Calendrier des matchs de ${edition}, avec les dates, les horaires et les résultats de chaque tour.`,
-  }),
-  en: (edition) => ({
-    title: `${edition}: results and fixtures`,
-    description: `${edition} fixtures and results by round, with match dates, kick-off times and scores.`,
-  }),
-  ar: (edition) => ({
-    title: `${edition}: النتائج والمباريات`,
-    description: `جدول مباريات ونتائج ${edition} حسب الجولة، مع تواريخ المباريات ومواعيد انطلاقها.`,
-  }),
-};
-
-export function buildTournamentMeta(edition: string, locale: string): Meta {
-  return pick(TOURNAMENT, locale)(edition);
+export function tournamentDescription(edition: string, locale: Locale): string {
+  return {
+    fr: `Calendrier des matchs de ${edition}, avec les dates, les horaires et les résultats de chaque tour.`,
+    en: `${edition} fixtures and results by round, with match dates, kick-off times and scores.`,
+    ar: `جدول مباريات ونتائج ${edition} حسب الجولة، مع تواريخ المباريات ومواعيد انطلاقها.`,
+  }[locale];
 }
 
 // ── Team ──
@@ -128,15 +120,15 @@ interface PlayerVars {
 
 const PLAYER: ByLocale<PlayerVars> = {
   fr: ({ player, club }) => ({
-    title: `${player} : profil et statistiques`,
-    description: `Profil de ${player}${club ? ` (${club})` : ''}, statistiques par saison, derniers matchs et parcours en club.`,
+    title: `${player} : stats, profil & actualités`,
+    description: `${player}${club ? ` (${club})` : ''} — profil, statistiques par saison, derniers matchs et parcours en club.`,
   }),
   en: ({ player, club }) => ({
-    title: `${player}: profile and stats`,
+    title: `${player}: stats, profile & news`,
     description: `${player}${club ? ` (${club})` : ''} player profile, season stats, recent matches and club career.`,
   }),
   ar: ({ player, club }) => ({
-    title: `${player}: الملف والإحصائيات`,
+    title: `${player}: إحصائيات وملف اللاعب والأخبار`,
     description: `ملف ${player}${club ? ` (${club})` : ''}، إحصائيات كل موسم، آخر المباريات ومسيرته مع الأندية.`,
   }),
 };

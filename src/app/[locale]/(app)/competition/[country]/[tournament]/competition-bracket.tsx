@@ -57,15 +57,22 @@ export async function competitionBracketMetadata(
   const { indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
   const section = tDomestic?.('qualifyingRounds') ?? tCup('bracketPageTitle');
   const title = `${tMenu(entry.labelKey)} ${edition} · ${section}`;
+  const typedLocale = locale as Locale;
+  const description = {
+    en: `${title}. See the ties, match dates and results for each round.`,
+    fr: `${title}. Retrouvez les affiches, les dates et les résultats de chaque tour.`,
+    ar: `${title}. تابع المواجهات ومواعيد المباريات ونتائج كل دور.`,
+  }[typedLocale];
   const alternates = competitionAlternates(
     entry,
-    locale as Locale,
+    typedLocale,
     seasonYear,
     currentSeasonYear,
     '/bracket',
   );
   return {
     title,
+    description,
     alternates,
     robots: {
       index: editionIndexable && Array.from(indexable).some((slug) => pathSlot(slug) != null),
@@ -73,6 +80,7 @@ export async function competitionBracketMetadata(
     },
     openGraph: {
       title,
+      description,
       url: alternates.canonical,
       type: 'website',
       images: [DEFAULT_SHARE_IMAGE],

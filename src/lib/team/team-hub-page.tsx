@@ -5,11 +5,7 @@ import { cacheLife } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { buildTeamMeta } from '@/lib/seo/hub-metadata';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
-import {
-  isMoroccoMatchesIndexingTarget,
-  isTeamIndexable,
-  MOROCCO_MATCHES_INDEX_LOCALE,
-} from '@/lib/seo/indexable';
+import { isMoroccoMatchesIndexingTarget, isTeamIndexable } from '@/lib/seo/indexable';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -77,9 +73,8 @@ export async function teamHubMetadata(
   // Data-gate: only index teams with real data (fixtures / squad / standings). Mirrors
   // teamIndexableSitemapCondition so the page and sitemap agree.
   const { tab } = route;
-  const moroccoMatchesTab = isMoroccoMatchesIndexingTarget(team, MOROCCO_MATCHES_INDEX_LOCALE, tab);
   const indexable =
-    (tab === 'overview' || (moroccoMatchesTab && typedLocale === MOROCCO_MATCHES_INDEX_LOCALE)) &&
+    (tab === 'overview' || isMoroccoMatchesIndexingTarget(team, typedLocale, tab)) &&
     (await isTeamIndexable(db, team.id));
   const meta = buildTeamMeta({ team: name, locale });
   const { description } = meta;
@@ -91,14 +86,11 @@ export async function teamHubMetadata(
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
   const pageUrl = urlFor(typedLocale);
 
-  // The sitemap lists the Arabic Morocco Matches page alone. Its translations are noindex.
   const languages: Record<string, string> = {};
-  if (!moroccoMatchesTab) {
-    for (const loc of locales) {
-      languages[loc] = urlFor(loc);
-    }
-    languages['x-default'] = urlFor(defaultLocale);
+  for (const loc of locales) {
+    languages[loc] = urlFor(loc);
   }
+  languages['x-default'] = urlFor(defaultLocale);
 
   return {
     title,
