@@ -62,14 +62,14 @@ describe('competition display name', () => {
 describe('league hub titles are standings-first in every locale', () => {
   it('leads with the table', () => {
     const vars = { seasonLabel: '2026/27' };
-    expect(buildLeagueMeta({ competition: 'Ligue 1', locale: 'fr', ...vars }).title).toMatch(
-      /^Classement Ligue 1 2026\/27/,
+    expect(buildLeagueMeta({ competition: 'Ligue 1', locale: 'fr', ...vars }).title).toBe(
+      'Classement Ligue 1 2026/27',
     );
-    expect(buildLeagueMeta({ competition: 'الدوري الفرنسي', locale: 'ar', ...vars }).title).toMatch(
-      /^ترتيب الدوري الفرنسي 2026\/27/,
+    expect(buildLeagueMeta({ competition: 'الدوري الفرنسي', locale: 'ar', ...vars }).title).toBe(
+      'ترتيب الدوري الفرنسي 2026/27',
     );
-    expect(buildLeagueMeta({ competition: 'Ligue 1', locale: 'en', ...vars }).title).toMatch(
-      /^Ligue 1 2026\/27 table/,
+    expect(buildLeagueMeta({ competition: 'Ligue 1', locale: 'en', ...vars }).title).toBe(
+      'Ligue 1 2026/27 table',
     );
   });
 
@@ -99,6 +99,13 @@ describe('page-specific metadata', () => {
     expect(buildPlayerMeta({ player: 'Abde Ezzalzouli', locale: 'en' }).description).toBe(
       'Abde Ezzalzouli player profile, season stats, recent matches and club career.',
     );
+  });
+
+  it('keeps the full player name in a concise profile title', () => {
+    const player = 'Tahnoon Hamdan Saeed Salem Salmeen Al Badal Al Zaabi';
+    expect(buildPlayerMeta({ player, locale: 'fr' }).title).toBe(`${player} : profil`);
+    expect(buildPlayerMeta({ player, locale: 'en' }).title).toBe(`${player}: profile`);
+    expect(buildPlayerMeta({ player, locale: 'ar' }).title).toBe(`${player}: الملف`);
   });
 });
 

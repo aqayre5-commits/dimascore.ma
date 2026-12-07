@@ -15,6 +15,19 @@ import { competitionRoundSlugs } from './competition-rounds';
 import { lookupCompetitionRounds } from './competition-season-lookup';
 import { DEFAULT_SHARE_IMAGE } from './default-share-image';
 
+function roundTitleLabel(round: string, label: string, locale: Locale): string {
+  const qualifying =
+    /^([1-9]\d*)(?:st|nd|rd|th)-qualifying-round-(semi-finals|3rd-place-finals)$/.exec(round);
+  if (!qualifying) return label;
+  const [, number, stage] = qualifying;
+  const thirdPlace = stage === '3rd-place-finals';
+  return {
+    en: `Qualifying ${number} · ${thirdPlace ? '3rd place' : 'Semi-finals'}`,
+    fr: `Qualifs ${number} · ${thirdPlace ? '3e place' : 'Demi-finales'}`,
+    ar: `التصفيات ${number} · ${thirdPlace ? 'المركز الثالث' : 'نصف النهائي'}`,
+  }[locale];
+}
+
 export async function getCompetitionRouteRounds(competitionId: number, year: number) {
   'use cache';
   cacheLife('minutes');
@@ -51,11 +64,13 @@ export async function competitionRoundMetadata(
   const edition = SINGLE_YEAR_EDITION_IDS.has(competitionId)
     ? editionYearLabel(competitionId, seasonYear)
     : formatSeasonLabel(seasonYear);
-  const title = `${tMenu(entry.labelKey)} ${edition} · ${label}`;
+  const heading = `${tMenu(entry.labelKey)} ${edition}`;
+  const title = `${heading} · ${roundTitleLabel(round, label, locale)}`;
+  const fullRound = `${heading} · ${label}`;
   const descriptions: Record<Locale, string> = {
-    en: `${title}. Fixtures, results, kick-off times and match details for the round.`,
-    fr: `${title}. Calendrier, horaires, résultats et fiches des matchs de ce tour.`,
-    ar: `${title}. جدول مباريات الجولة ونتائجها ومواعيد انطلاقها وتفاصيلها.`,
+    en: `${fullRound}. Fixtures, results, kick-off times and match details for the round.`,
+    fr: `${fullRound}. Calendrier, horaires, résultats et fiches des matchs de ce tour.`,
+    ar: `${fullRound}. جدول مباريات الجولة ونتائجها ومواعيد انطلاقها وتفاصيلها.`,
   };
   const description = indexable.has(round) ? descriptions[locale] : undefined;
   const alternates = competitionAlternates(

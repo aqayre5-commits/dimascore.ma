@@ -57,8 +57,14 @@ vi.mock('@/lib/seo/competition-season-indexability', () => ({
 }));
 vi.mock('@/lib/seo/competition-season-lookup', () => ({
   lookupCompetitionRounds: async (competitionId: number) => ({
-    type: competitionId === 2 ? 'Cup' : 'League',
-    rounds: [{ round: 'Regular Season - 8', roundNumber: 8 }],
+    type: competitionId === 2 || competitionId === 525 ? 'Cup' : 'League',
+    rounds:
+      competitionId === 525
+        ? [
+            { round: '1st Qualifying Round Semi-finals', roundNumber: null },
+            { round: '2nd Qualifying Round 3rd Place Finals', roundNumber: null },
+          ]
+        : [{ round: 'Regular Season - 8', roundNumber: 8 }],
     groupLabels: [],
   }),
 }));
@@ -170,4 +176,14 @@ it('retains generated competition images when a round defines its own Open Graph
     url: new URL('/en/competition/france/ligue-1/round/8', BASE_URL).href,
     images,
   });
+});
+
+it.each([
+  ['1st-qualifying-round-semi-finals', 'Qualifs 1 · Demi-finales'],
+  ['2nd-qualifying-round-3rd-place-finals', 'Qualifs 2 · 3e place'],
+])('keeps the qualifying round and stage in the French title for %s', async (round, label) => {
+  const metadata = await competitionRoundMetadata('fr', 'uwcl', round);
+  expect(metadata.title).toBe(`uwcl 2026/27 · ${label}`);
+  expect(metadata.openGraph).toMatchObject({ title: metadata.title });
+  expect(metadata.description).toContain(round.replace(/-/g, ' '));
 });

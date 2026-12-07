@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { getCountryLabel, resolveCountryKey } from '@/lib/constants/country-slugs';
 import { BASE_URL } from '@/lib/constants/site';
 import type { DirectoryCountry } from '@/lib/directory/country';
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
-import { countriesDirectoryPath, countryDirectoryPath } from './country-directory-url';
+import {
+  countriesDirectoryPath,
+  countryDirectoryPath,
+  namedCountryDirectorySlug,
+} from './country-directory-url';
 import { DEFAULT_SHARE_IMAGE } from './default-share-image';
 
 function directoryAlternates(path: (locale: Locale) => string, locale: Locale) {
@@ -43,7 +48,10 @@ export async function countryDirectoryMetadata(
   country: DirectoryCountry,
 ): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'countryDirectory' });
-  const title = t('metaTitle', { country: country.name });
+  const slug = namedCountryDirectorySlug(country.code);
+  const countryKey = slug ? resolveCountryKey(slug, 'en') : undefined;
+  const titleName = countryKey ? getCountryLabel(countryKey, locale) : country.name;
+  const title = t('metaTitle', { country: titleName });
   const description = t('metaDescription', { country: country.name });
   const alternates = directoryAlternates((loc) => countryDirectoryPath(loc, country.code), locale);
   const images = country.code === 'MA' ? hubOgImage('edition-maroc', locale, title) : null;

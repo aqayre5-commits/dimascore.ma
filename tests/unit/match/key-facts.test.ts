@@ -115,6 +115,30 @@ describe('match titles carry the date', () => {
     expect(a.title).not.toBe(b.title);
   });
 
+  it.each([
+    [
+      'ar',
+      'أستون فيلا للسيدات',
+      'لندن سيتي ليونيسز للسيدات',
+      '20 دجنبر',
+      'أستون فيلا للسيدات ضد لندن سيتي ليونيسز للسيدات (20 دجنبر)',
+    ],
+    [
+      'fr',
+      'Borussia Mönchengladbach',
+      'Eintracht Frankfurt',
+      '12 déc.',
+      'Borussia Mönchengladbach – Eintracht Frankfurt (12 déc.)',
+    ],
+  ])(
+    'keeps both names and the date in the %s title for a long pairing',
+    (locale, home, away, dateLabel, title) => {
+      const meta = buildMatchMeta({ ...m, locale, home, away, dateLabel });
+      expect(meta.title).toBe(title);
+      expect(meta.description).toContain(dateLabel);
+    },
+  );
+
   it('still works without a date', () => {
     expect(buildMatchMeta({ ...m, locale: 'fr' }).title).toBe('Raja – Wydad : heure du match');
   });

@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { createTranslator } from 'next-intl';
+import { describe, expect, it, vi } from 'vitest';
+import { BASE_URL } from '@/lib/constants/site';
+import type { Locale } from '@/lib/i18n/config';
+import ar from '@/lib/i18n/messages/ar.json';
+import en from '@/lib/i18n/messages/en.json';
+import fr from '@/lib/i18n/messages/fr.json';
+import { countryDirectoryMetadata } from '@/lib/seo/country-directory-metadata';
 import {
   countriesDirectoryPath,
   countryDirectoryHref,
@@ -13,6 +20,11 @@ import {
   parseCountryDirectoryPath,
   rewriteCountryDirectoryPath,
 } from '@/lib/seo/country-directory-url';
+
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ locale }: { locale: Locale }) =>
+    createTranslator({ locale, messages: { ar, en, fr }[locale], namespace: 'countryDirectory' }),
+}));
 
 describe('country directory paths', () => {
   it('uses locale prefixes and one canonical path for Morocco', () => {
@@ -142,4 +154,45 @@ describe('country directory paths', () => {
       ),
     ).toBe('/fr/country/morocco?view=matches&tab=results');
   });
+});
+
+describe('country directory titles', () => {
+  it.each([
+    [
+      'en',
+      'SA',
+      'Saudi-Arabia',
+      'saudi-arabia',
+      'Saudi Arabia football — national teams and competitions',
+    ],
+    [
+      'en',
+      'AE',
+      'United-Arab-Emirates',
+      'uae',
+      'United Arab Emirates football — national teams and competitions',
+    ],
+    [
+      'fr',
+      'AE',
+      'Émirats arabes unis',
+      'uae',
+      'Émirats arabes unis — football, sélections et compétitions',
+    ],
+    ['ar', 'AE', 'الإمارات', 'uae', 'كرة القدم في الإمارات — المنتخبات والمسابقات'],
+  ] as const)(
+    'uses the localized %s title and the existing canonical for %s',
+    async (locale, code, name, slug, title) => {
+      const metadata = await countryDirectoryMetadata(locale, {
+        code,
+        name,
+        flagUrl: null,
+        timeZone: 'UTC',
+      });
+      const canonical = `${BASE_URL}/${locale}/country/${slug}`;
+      expect(metadata.title).toBe(title);
+      expect(metadata.alternates?.canonical).toBe(canonical);
+      expect(metadata.openGraph).toMatchObject({ title, url: canonical });
+    },
+  );
 });

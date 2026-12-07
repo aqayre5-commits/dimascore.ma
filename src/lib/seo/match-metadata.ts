@@ -42,7 +42,7 @@ type PlayState = 'upcoming' | 'live' | 'finished';
 const TEMPLATES: Record<string, Record<PlayState, (v: TemplateVars) => MatchMeta>> = {
   fr: {
     upcoming: ({ pairing, comp, dateSuffix, descriptionDate }) => ({
-      title: `${pairing}${dateSuffix} : heure du match`,
+      title: `${pairing}${dateSuffix || ' : heure du match'}`,
       description: `${pairing} en ${comp}${descriptionDate}. Retrouvez l’heure du coup d’envoi au Maroc et les informations du match.`,
     }),
     live: ({ pairing, comp, score, descriptionDate }) => ({
@@ -58,7 +58,7 @@ const TEMPLATES: Record<string, Record<PlayState, (v: TemplateVars) => MatchMeta
   },
   en: {
     upcoming: ({ pairing, comp, dateSuffix, descriptionDate }) => ({
-      title: `${pairing}${dateSuffix}: kickoff time`,
+      title: `${pairing}${dateSuffix || ': kickoff time'}`,
       description: `${pairing} in ${comp}${descriptionDate}. See the kickoff time in Morocco and match details.`,
     }),
     live: ({ pairing, comp, score, descriptionDate }) => ({
@@ -74,7 +74,7 @@ const TEMPLATES: Record<string, Record<PlayState, (v: TemplateVars) => MatchMeta
   },
   ar: {
     upcoming: ({ pairing, comp, dateSuffix, descriptionDate }) => ({
-      title: `${pairing}${dateSuffix}: موعد المباراة`,
+      title: `${pairing}${dateSuffix || ': موعد المباراة'}`,
       description: `مباراة ${pairing} في ${comp}${descriptionDate}. تابع موعد الانطلاق بتوقيت المغرب وتفاصيل المباراة.`,
     }),
     live: ({ pairing, comp, score, descriptionDate }) => ({

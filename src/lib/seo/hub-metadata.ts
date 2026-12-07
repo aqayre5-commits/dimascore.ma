@@ -34,15 +34,15 @@ interface LeagueVars {
 // "ترتيب الدوري الإنجليزي"), so the table leads the title in every locale.
 const LEAGUE: ByLocale<LeagueVars> = {
   fr: ({ competition, seasonLabel }) => ({
-    title: `Classement ${competition} ${seasonLabel} : résultats, calendrier & buteurs`,
+    title: `Classement ${competitionHeading(competition, seasonLabel)}`,
     description: `Classement ${competition} ${seasonLabel} à jour, résultats et calendrier journée par journée, meilleurs buteurs et statistiques des clubs.`,
   }),
   en: ({ competition, seasonLabel }) => ({
-    title: `${competition} ${seasonLabel} table: results, fixtures & top scorers`,
+    title: `${competitionHeading(competition, seasonLabel)} table`,
     description: `The ${competition} ${seasonLabel} table, results and fixtures round by round, top scorers and club statistics.`,
   }),
   ar: ({ competition, seasonLabel }) => ({
-    title: `ترتيب ${competition} ${seasonLabel}: النتائج والمباريات والهدافون`,
+    title: `ترتيب ${competitionHeading(competition, seasonLabel)}`,
     description: `جدول ترتيب ${competition} ${seasonLabel}، النتائج والمباريات جولة بجولة، الهدافون وإحصائيات الأندية.`,
   }),
 };
@@ -120,15 +120,15 @@ interface PlayerVars {
 
 const PLAYER: ByLocale<PlayerVars> = {
   fr: ({ player, club }) => ({
-    title: `${player} : stats, profil & actualités`,
+    title: `${player} : profil`,
     description: `${player}${club ? ` (${club})` : ''} — profil, statistiques par saison, derniers matchs et parcours en club.`,
   }),
   en: ({ player, club }) => ({
-    title: `${player}: stats, profile & news`,
+    title: `${player}: profile`,
     description: `${player}${club ? ` (${club})` : ''} player profile, season stats, recent matches and club career.`,
   }),
   ar: ({ player, club }) => ({
-    title: `${player}: إحصائيات وملف اللاعب والأخبار`,
+    title: `${player}: الملف`,
     description: `ملف ${player}${club ? ` (${club})` : ''}، إحصائيات كل موسم، آخر المباريات ومسيرته مع الأندية.`,
   }),
 };
