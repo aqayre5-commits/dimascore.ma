@@ -444,6 +444,24 @@ export const playerSeasonStats = pgTable(
   ],
 );
 
+export const lionsAbroadSeasonRefresh = pgTable(
+  'lions_abroad_season_refresh',
+  {
+    playerId: bigint('player_id', { mode: 'number' })
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    clubId: bigint('club_id', { mode: 'number' })
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    seasonYear: integer('season_year').notNull(),
+    attemptedAt: timestamp('attempted_at', { withTimezone: true }),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    claimToken: uuid('claim_token'),
+    claimUntil: timestamp('claim_until', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.clubId, t.seasonYear] })],
+);
+
 export const teamSeasonStats = pgTable(
   'team_season_stats',
   {

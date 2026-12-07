@@ -285,6 +285,25 @@ describe('worker HTML edge cache', () => {
     ]);
   });
 
+  it('dispatches the season refresh on its own provider time slot', async () => {
+    origin.fetch
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await worker.scheduled(
+      { cron: '5,20,35,50 * * * *' },
+      { CRON_SECRET: 'test-cron-only' },
+      { waitUntil: () => {} },
+    );
+    const requests = origin.fetch.mock.calls.map(([request]) => request as Request);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+      '/api/cron/finalize-stale',
+      '/api/cron/lions-abroad-season-stats',
+    ]);
+    expect(
+      requests.every((request) => request.headers.get('authorization') === 'Bearer test-cron-only'),
+    ).toBe(true);
+  });
+
   it('authenticates scheduled jobs and still runs the second job when the first fails', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     origin.fetch
