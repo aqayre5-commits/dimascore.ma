@@ -275,7 +275,6 @@ export function CompetitionPage({
 
   function selectMatchweek(roundNumber: number) {
     const url = new URL(window.location.href);
-    url.pathname = `${basePath}/${seasonYear}/fixtures`;
     url.searchParams.set(MATCHWEEK_QUERY_PARAM, String(roundNumber));
     window.history.pushState(null, '', url);
     setRound(roundNumber);
