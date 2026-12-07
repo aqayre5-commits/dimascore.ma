@@ -21,6 +21,7 @@ const provider = {
   getFixturePlayers: mocks.getFixturePlayers,
 };
 const dialect = new PgDialect();
+const claimedAt = '2026-12-05 15:53:00.000123+00';
 
 function fixture(id: number, playerId: number, appeared = false) {
   return {
@@ -29,6 +30,7 @@ function fixture(id: number, playerId: number, appeared = false) {
     away_team_id: 102,
     home_goals: 2,
     away_goals: 0,
+    claimed_at: claimedAt,
     tracked: [{ playerId, teamId: 101, appeared, goals: null, assists: null }],
   };
 }
@@ -94,6 +96,27 @@ describe('Lions Abroad match statistics refresh', () => {
     expect(query.sql).toContain('ON CONFLICT (fixture_id) DO UPDATE');
     expect(query.params.slice(-3)).toEqual([8, 2, 10]);
     expect(provider.getFixturesWithDetails).not.toHaveBeenCalled();
+  });
+
+  it('releases only this run’s precise claims when the entire batch fails', async () => {
+    mocks.execute.mockResolvedValueOnce({ rows: [fixture(11, 1), fixture(12, 2)] });
+    provider.getFixturesWithDetails.mockRejectedValueOnce(new Error('Provider batch unavailable'));
+
+    await expect(syncLionsAbroadMatchStats(provider, db)).resolves.toMatchObject({
+      checked: 2,
+      pending: 2,
+      failed: 2,
+      providerRequests: 1,
+    });
+    expect(provider.getFixturePlayers).not.toHaveBeenCalled();
+    expect(mocks.writeFixturePlayerStats).not.toHaveBeenCalled();
+    expect(mocks.execute).toHaveBeenCalledTimes(2);
+    const release = dialect.sqlToQuery(mocks.execute.mock.calls[1][0]);
+    expect(release.params).toEqual([11, claimedAt, 12, claimedAt]);
+    expect(release.sql).toContain('DELETE FROM fixture_rating_retries AS retry');
+    expect(release.sql).toContain(
+      'retry.fixture_id = claim.fixture_id AND retry.attempted_at = claim.attempted_at',
+    );
   });
 
   it('distinguishes a confirmed appearance with missing stats from a player omitted from the squad', async () => {

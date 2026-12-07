@@ -121,17 +121,37 @@ describe('ApiFootballAdapter normalization', () => {
   });
 
   it.each([
-    ['/fixtures', () => adapter.getFixturesWithDetails({ ids: [1050001] }), { plan: 'refusal' }],
-    ['/fixtures/players', () => adapter.getFixturePlayers({ fixture: 1050001 }), ['refusal']],
+    [
+      '/fixtures',
+      () => adapter.getFixturesWithDetails({ ids: [1050001] }),
+      { plan: 'refusal' },
+      ' (plan)',
+      undefined,
+    ],
+    [
+      '/fixtures',
+      () => adapter.getFixturesWithDetails({ ids: [1050001] }),
+      { requests: 'limit' },
+      ' (requests)',
+      429,
+    ],
+    [
+      '/fixtures/players',
+      () => adapter.getFixturePlayers({ fixture: 1050001 }),
+      ['refusal'],
+      '',
+      undefined,
+    ],
   ] as const)(
     'rejects a provider error envelope for %s and accepts empty data',
-    async (endpoint, get, errors) => {
+    async (endpoint, get, errors, suffix, statusCode) => {
       const url = `https://v3.football.api-sports.io${endpoint}`;
       server.use(http.get(url, () => HttpResponse.json({ errors, response: [] })));
       await expect(get()).rejects.toMatchObject({
         name: 'ApiFootballError',
-        message: `API-Football reported an error for ${endpoint}`,
+        message: `API-Football reported an error for ${endpoint}${suffix}`,
         endpoint,
+        statusCode,
       });
       server.use(http.get(url, () => HttpResponse.json({ errors: [], response: [] })));
       await expect(get()).resolves.toEqual([]);

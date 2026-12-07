@@ -26,6 +26,7 @@ type FixtureRow = {
   away_team_id: number | string;
   home_goals: number | string;
   away_goals: number | string;
+  claimed_at: string;
   tracked: TrackedPlayer[];
 };
 
@@ -100,9 +101,10 @@ async function claimFixtures(db: DB) {
       SELECT id, NOW() FROM picked WHERE true ORDER BY id
       ON CONFLICT (fixture_id) DO UPDATE SET attempted_at = EXCLUDED.attempted_at
       WHERE fixture_rating_retries.attempted_at <= NOW() - INTERVAL '15 minutes'
-      RETURNING fixture_id
+      RETURNING fixture_id, attempted_at
     )
-    SELECT p.id, p.home_team_id, p.away_team_id, p.home_goals, p.away_goals, matches.tracked
+    SELECT p.id, p.home_team_id, p.away_team_id, p.home_goals, p.away_goals,
+      claimed.attempted_at::text AS claimed_at, matches.tracked
     FROM picked p
     JOIN claimed ON claimed.fixture_id = p.id
     CROSS JOIN LATERAL (
@@ -121,6 +123,22 @@ async function claimFixtures(db: DB) {
     ORDER BY p.reserved DESC, p.recent DESC, p.rank
   `);
   return result.rows;
+}
+
+async function releaseFailedBatchClaims(db: DB, fixtures: FixtureRow[]) {
+  const claims = sql.join(
+    fixtures.map(({ id, claimed_at }) => sql`(${Number(id)}::bigint, ${claimed_at}::timestamptz)`),
+    sql`, `,
+  );
+  await db
+    .execute(
+      sql`
+      DELETE FROM fixture_rating_retries AS retry
+      USING (VALUES ${claims}) AS claim(fixture_id, attempted_at)
+      WHERE retry.fixture_id = claim.fixture_id AND retry.attempted_at = claim.attempted_at
+    `,
+    )
+    .catch(() => console.error('Lions Abroad fixture stats could not release failed batch claims'));
 }
 
 function numericStat(value: unknown): number | null {
@@ -299,6 +317,8 @@ export async function syncLionsAbroadMatchStats(provider: MatchStatsProvider, db
         ids: fixtures.map(({ id }) => Number(id)),
       });
     } catch (error) {
+      // No fixture reached the writer. Only release claims still owned by this invocation.
+      await releaseFailedBatchClaims(db, fixtures);
       console.error(
         'Lions Abroad fixture stats batch failed:',
         error instanceof Error ? error.message : 'Unknown error',

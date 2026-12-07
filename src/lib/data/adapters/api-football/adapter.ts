@@ -67,10 +67,13 @@ function assertFixtureResponse(
   errors: ApiResponse<unknown>['errors'],
   endpoint: '/fixtures' | '/fixtures/players',
 ) {
-  if (errors && Object.keys(errors).length > 0) {
+  const keys = Object.keys(errors ?? {});
+  if (keys.length > 0) {
+    const categories = keys.filter((key) => /^[a-z][a-z_]{0,24}$/i.test(key));
+    const quotaExceeded = categories.some((key) => /^(requests|rate_?limit|quota)$/i.test(key));
     throw new ApiFootballError(
-      `API-Football reported an error for ${endpoint}`,
-      undefined,
+      `API-Football reported an error for ${endpoint}${categories.length ? ` (${categories.join(', ')})` : ''}`,
+      quotaExceeded ? 429 : undefined,
       endpoint,
     );
   }
