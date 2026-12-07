@@ -12,6 +12,7 @@ import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { parseLeagueSection, type CompetitionTab } from '@/lib/seo/competition-tab-redirects';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { getHomePlayerStats } from '@/lib/home/player-stats.server';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import type { Locale } from '@/lib/i18n/config';
@@ -120,6 +121,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: data.heading,
     alternates: data.alternates,
     robots: { index: data.indexable, follow: true },
+    openGraph: {
+      title: data.heading,
+      url: data.alternates.canonical,
+      siteName: 'DimaScore',
+      type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
+    },
   };
 }
 

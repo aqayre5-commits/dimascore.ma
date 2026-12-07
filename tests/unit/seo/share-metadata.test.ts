@@ -3,6 +3,7 @@ import type { ResolvingMetadata } from 'next';
 import { generateMetadata as competitionHubMetadata } from '@/app/[locale]/(app)/competition/[country]/[tournament]/page';
 import { generateMetadata as competitionSeasonMetadata } from '@/app/[locale]/(app)/competition/[country]/[tournament]/[season]/page';
 import { competitionBracketMetadata } from '@/app/[locale]/(app)/competition/[country]/[tournament]/competition-bracket';
+import { generateMetadata as leagueSectionMetadata } from '@/app/[locale]/(app)/league-view/[tournament]/[tab]/[[...edition]]/page';
 import { BASE_URL } from '@/lib/constants/site';
 import { locales } from '@/lib/i18n/config';
 import { competitionRoundMetadata } from '@/lib/seo/competition-round-metadata';
@@ -21,8 +22,19 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('next/cache', () => ({ cacheLife: () => undefined }));
 vi.mock('@/lib/competitions/cached-competition', () => ({
-  getCachedCompetition: async () => null,
+  getCachedCompetition: async (id: number) =>
+    id === 44 ? { id, type: 'League', name: { en: "Women's Super League" } } : null,
 }));
+vi.mock('@/components/league/template/CompetitionBits', () => ({
+  CompetitionMatchRow: () => null,
+  PlayerRanking: () => null,
+}));
+vi.mock('@/app/[locale]/(app)/competition/[country]/[tournament]/render-league-page', () => ({
+  getCachedLeagueOverview: async () => ({ fixtures: [{}], standings: [{}] }),
+  getCachedLeagueStats: async () => ({ topScorers: [{}] }),
+  renderLeaguePage: () => null,
+}));
+vi.mock('@/lib/home/player-stats.server', () => ({ getHomePlayerStats: async () => [] }));
 vi.mock('@/lib/competitions/league-season-query', () => ({
   resolveCompetitionSeason: async (_id: number, requestedYear?: number) => ({
     seasonYear: requestedYear ?? 2026,
@@ -52,18 +64,47 @@ describe.each(locales)('Open Graph metadata in %s', (locale) => {
     expect(metadata.openGraph).toMatchObject({ url, images: [DEFAULT_SHARE_IMAGE] });
   });
 
-  it.each([
-    ['france', 'ligue-1', 'france/ligue-1'],
-    ['fifa', 'world-cup-2026', 'world/world-cup/2026'],
-  ])('keeps file-based share artwork on the %s/%s hub', async (country, tournament, path) => {
+  it('keeps file-based share artwork on a league hub', async () => {
     const metadata = await competitionHubMetadata({
-      params: Promise.resolve({ locale, country, tournament }),
+      params: Promise.resolve({ locale, country: 'france', tournament: 'ligue-1' }),
     });
-    const url = new URL(`/${locale}/competition/${path}`, BASE_URL).href;
+    const url = new URL(`/${locale}/competition/france/ligue-1`, BASE_URL).href;
     expect(metadata.alternates?.canonical).toBe(url);
     expect(metadata.openGraph).toMatchObject({ url });
     expect(metadata.openGraph).not.toHaveProperty('images');
   });
+
+  it.each([
+    ['fifa', 'world-cup-2026', 'world/world-cup/2026'],
+    ['caf', 'afcon-2025', 'africa/afcon/2025'],
+    ['caf', 'wafcon-2024', 'africa/wafcon/2024'],
+    ['caf', 'wafcon-2026', 'africa/wafcon/2026'],
+  ])(
+    'shares the %s/%s edition without using a renderer image URL',
+    async (country, tournament, path) => {
+      const metadata = await competitionHubMetadata({
+        params: Promise.resolve({ locale, country, tournament }),
+      });
+      const url = new URL(`/${locale}/competition/${path}`, BASE_URL).href;
+      expect(metadata.alternates?.canonical).toBe(url);
+      expect(metadata.openGraph).toMatchObject({ url, images: [DEFAULT_SHARE_IMAGE] });
+    },
+  );
+
+  it.each(['fixtures', 'standings', 'stats'])(
+    'shares league %s using its canonical URL',
+    async (tab) => {
+      for (const edition of [[], ['2025']]) {
+        const metadata = await leagueSectionMetadata({
+          params: Promise.resolve({ locale, tournament: 'fa-wsl', tab, edition }),
+        });
+        const path = [...edition, tab].join('/');
+        const url = new URL(`/${locale}/competition/england/fa-wsl/${path}`, BASE_URL).href;
+        expect(metadata.alternates?.canonical).toBe(url);
+        expect(metadata.openGraph).toMatchObject({ url, images: [DEFAULT_SHARE_IMAGE] });
+      }
+    },
+  );
 
   it('shares the season, round and bracket with an explicit fallback image', async () => {
     const league = { locale, country: 'france', tournament: 'ligue-1' };

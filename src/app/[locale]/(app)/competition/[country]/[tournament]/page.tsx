@@ -26,6 +26,7 @@ import {
   botolaProCompetitionPageTitle,
 } from '@/lib/seo/botola-classement';
 import { competitionRendererPath, competitionAlternates } from '@/lib/seo/competition-canonical';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent, resolveEntry } from './competition-content';
 
 interface PageProps {
@@ -60,7 +61,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!entry) notFound();
   const alternates = competitionAlternates(entry, typedLocale);
 
-  // This route's opengraph-image file supplies the generated competition artwork.
   const cupContent = findCupContentBySlug(tournament);
   if (cupContent) {
     const meta = cupContent.meta[typedLocale];
@@ -81,6 +81,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         siteName: 'DimaScore',
         locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
         type: 'website',
+        // Named editions render via an internal slug that would require an image redirect.
+        images: [DEFAULT_SHARE_IMAGE],
       },
       twitter: {
         card: 'summary_large_image' as const,
@@ -158,6 +160,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: 'DimaScore',
       locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
       type: 'website',
+      // The route's opengraph-image file supplies the generated competition artwork.
     },
   };
 }
