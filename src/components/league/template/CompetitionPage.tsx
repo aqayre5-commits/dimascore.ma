@@ -24,10 +24,8 @@ import {
   uniqueDayKeys,
   defaultDayKey,
   buildMatchweekOptions,
-  filterFixtures,
   groupFixturesByDay,
   fixtureDayKey,
-  type FixtureFilter,
   type TableSplit,
 } from '@/lib/competitions/template-model';
 import {
@@ -36,7 +34,6 @@ import {
   type CompetitionHomeCards,
   UpcomingRail,
   CompetitionMatchRow,
-  CompetitionFixtureFilters,
   StandingsTable,
   StatsBoard,
   ClubDirectory,
@@ -206,7 +203,6 @@ export function CompetitionPage({
   const selectedDay = days.includes(day)
     ? day
     : defaultDayKey(patched, timeZone ? now : new Date(), timeZone);
-  const [filter, setFilter] = useState<FixtureFilter>('all');
   const usesMatchweekNavigation = section === 'fixtures';
   const [round, setRound] = useState(selectedMatchweek ?? defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
@@ -237,12 +233,10 @@ export function CompetitionPage({
   );
   const weekFixtures = useMemo(() => {
     const ids = new Set(currentWeek?.fixtureIds ?? []);
-    const inWeek =
-      ids.size > 0
-        ? patched.filter((f) => ids.has(f.id))
-        : patched.filter((f) => f.roundNumber === fixtureRound);
-    return filterFixtures(inWeek, filter, now);
-  }, [patched, currentWeek, fixtureRound, filter, now]);
+    return ids.size > 0
+      ? patched.filter((f) => ids.has(f.id))
+      : patched.filter((f) => f.roundNumber === fixtureRound);
+  }, [patched, currentWeek, fixtureRound]);
   const weekGroups = useMemo(
     () => groupFixturesByDay(weekFixtures, timeZone),
     [weekFixtures, timeZone],
@@ -435,16 +429,21 @@ export function CompetitionPage({
             <div className="pl-mobile-top">{rail}</div>
             <div className="pl-layout">
               <div className="pl-main">
-                <div>
-                  <div
-                    className={
-                      isBotolaLeague
-                        ? 'ds-fixture-toolbar ds-fixture-toolbar--round-label'
-                        : 'ds-fixture-toolbar'
-                    }
-                  >
-                    <CompetitionFixtureFilters value={filter} onChange={setFilter} />
-                    {currentWeek && !usesMatchweekNavigation && (
+                {currentWeek &&
+                  (usesMatchweekNavigation ? (
+                    <LeagueMatchweekPicker
+                      weeks={matchweeks}
+                      current={currentWeek}
+                      onChange={selectMatchweek}
+                    />
+                  ) : (
+                    <div
+                      className={
+                        isBotolaLeague
+                          ? 'ds-period-row ds-fixture-toolbar--round-label'
+                          : 'ds-period-row'
+                      }
+                    >
                       <PeriodSelect
                         value={String(currentWeek.roundNumber)}
                         onChange={(v) => setRound(Number(v))}
@@ -460,16 +459,8 @@ export function CompetitionPage({
                           </option>
                         ))}
                       </PeriodSelect>
-                    )}
-                  </div>
-                  {currentWeek && usesMatchweekNavigation && (
-                    <LeagueMatchweekPicker
-                      weeks={matchweeks}
-                      current={currentWeek}
-                      onChange={selectMatchweek}
-                    />
-                  )}
-                </div>
+                    </div>
+                  ))}
                 {weekGroups.length === 0 ? (
                   <p className="pl-empty">{t('noFixtures')}</p>
                 ) : (
