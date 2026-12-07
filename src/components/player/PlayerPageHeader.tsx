@@ -17,6 +17,7 @@ interface PlayerPageHeaderProps {
   player: PlayerDetail;
   locale: Locale;
   profile: ReturnType<typeof verifiedPlayerProfile>;
+  countryHref?: string;
 }
 
 const positionKeys = {
@@ -27,14 +28,13 @@ const positionKeys = {
   Forward: 'role3',
 } as const;
 
-export function PlayerPageHeader({ player, locale, profile }: PlayerPageHeaderProps) {
+export function PlayerPageHeader({ player, locale, profile, countryHref }: PlayerPageHeaderProps) {
   const t = useTranslations('matchCentre.lineups');
   const tPlayer = useTranslations('playerPage');
   const name = playerProfileName(player, locale);
   const underage = isUnderage(player.birthDate);
   const nationalityName = getLocalizedCountryName(player.nationalityCode, locale);
   const team = player.currentClub;
-  const { clubShirt } = profile;
   const teamName = team ? teamLabel(team, locale, team.code ?? '—') : null;
   const positionKey = player.position
     ? positionKeys[player.position as keyof typeof positionKeys]
@@ -44,6 +44,12 @@ export function PlayerPageHeader({ player, locale, profile }: PlayerPageHeaderPr
     : positionKey
       ? t(positionKey)
       : player.position;
+  const nationality = nationalityName ? (
+    <>
+      <Flag countryCode={player.nationalityCode} size={20} />
+      <bdi>{nationalityName}</bdi>
+    </>
+  ) : null;
 
   return (
     <header className="pl-identity player-identity">
@@ -57,7 +63,7 @@ export function PlayerPageHeader({ player, locale, profile }: PlayerPageHeaderPr
             name={name}
             firstname={player.firstname}
             lastname={player.lastname}
-            size={112}
+            size={96}
             className="player-photo"
             rounded={false}
           />
@@ -67,13 +73,7 @@ export function PlayerPageHeader({ player, locale, profile }: PlayerPageHeaderPr
         <h1>
           <bdi>{name}</bdi>
         </h1>
-        {(position || clubShirt != null) && (
-          <div className="player-position">
-            {position && <bdi>{position}</bdi>}
-            {clubShirt != null && <bdi dir="ltr">#{clubShirt}</bdi>}
-          </div>
-        )}
-        {(teamName || nationalityName) && (
+        {(teamName || position || nationality) && (
           <div className="player-affiliations">
             {team && teamName && (
               <IntentLink href={teamHref(locale, team)} className="player-affiliation">
@@ -83,18 +83,21 @@ export function PlayerPageHeader({ player, locale, profile }: PlayerPageHeaderPr
                   countryCode={team.countryCode}
                   isNational={team.isNational}
                   name={teamName}
-                  size={22}
+                  size={18}
                   className="player-affiliation-mark"
                 />
                 <bdi>{teamName}</bdi>
               </IntentLink>
             )}
-            {nationalityName && (
-              <span className="player-affiliation">
-                <Flag countryCode={player.nationalityCode} size={22} />
-                <bdi>{nationalityName}</bdi>
-              </span>
-            )}
+            {position && <bdi className="player-affiliation">{position}</bdi>}
+            {nationality &&
+              (countryHref ? (
+                <IntentLink href={countryHref} className="player-affiliation">
+                  {nationality}
+                </IntentLink>
+              ) : (
+                <span className="player-affiliation">{nationality}</span>
+              ))}
           </div>
         )}
       </div>

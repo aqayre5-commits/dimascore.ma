@@ -99,8 +99,12 @@ export interface MoroccanPerformance {
   playerSlug: string;
   photoUrl: string | null;
   fixtureId: number;
+  kickoffAt: string;
+  clubName: string | null;
   homeTeamName: string;
   awayTeamName: string;
+  homeTeamSlug: string | null;
+  awayTeamSlug: string | null;
   homeScore: number;
   awayScore: number;
   goals: number;
@@ -792,6 +796,7 @@ export async function getMoroccanPlayerPerformances(
             p.photo_status,
             p.position,
             fps.fixture_id,
+            f.kickoff_at,
             COALESCE((fps.stats->>'minutes')::int, 0) AS minutes_played,
             COALESCE((fps.stats->'goals'->>'total')::int, 0) AS goals,
             COALESCE((fps.stats->'goals'->>'assists')::int, 0) AS assists,
@@ -823,6 +828,12 @@ export async function getMoroccanPlayerPerformances(
           mm.*,
           COALESCE(ht.name->>${locale}, ht.name->>'en', 'Unknown') AS home_team_name,
           COALESCE(at.name->>${locale}, at.name->>'en', 'Unknown') AS away_team_name,
+          ht.slug AS home_team_slug,
+          at.slug AS away_team_slug,
+          CASE mm.player_team_id
+            WHEN mm.home_team_id THEN COALESCE(ht.name->>${locale}, ht.name->>'en')
+            WHEN mm.away_team_id THEN COALESCE(at.name->>${locale}, at.name->>'en')
+          END AS club_name,
           CASE
             WHEN mm.player_team_id = mm.home_team_id AND mm.away_score = 0 AND mm.position IN ('Goalkeeper', 'G') THEN true
             WHEN mm.player_team_id = mm.away_team_id AND mm.home_score = 0 AND mm.position IN ('Goalkeeper', 'G') THEN true
@@ -832,8 +843,9 @@ export async function getMoroccanPlayerPerformances(
         LEFT JOIN teams ht ON ht.id = mm.home_team_id
         LEFT JOIN teams at ON at.id = mm.away_team_id
         ORDER BY
+          ${foreignClubOnly ? sql`mm.kickoff_at DESC,` : sql.empty()}
           COALESCE(mm.goals, 0) + COALESCE(mm.assists, 0) DESC,
-          mm.minutes_played DESC
+          mm.minutes_played DESC, mm.fixture_id DESC, mm.player_id ASC
         LIMIT ${limit}`,
   );
 
@@ -845,8 +857,12 @@ export async function getMoroccanPlayerPerformances(
       photo_url: string | null;
       photo_status: string | null;
       fixture_id: string;
+      kickoff_at: string | Date;
+      club_name: string | null;
       home_team_name: string;
       away_team_name: string;
+      home_team_slug: string | null;
+      away_team_slug: string | null;
       home_score: string;
       away_score: string;
       goals: string | null;
@@ -864,8 +880,12 @@ export async function getMoroccanPlayerPerformances(
       (r.photo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
     ),
     fixtureId: Number(r.fixture_id),
+    kickoffAt: r.kickoff_at instanceof Date ? r.kickoff_at.toISOString() : r.kickoff_at,
+    clubName: r.club_name,
     homeTeamName: r.home_team_name,
     awayTeamName: r.away_team_name,
+    homeTeamSlug: r.home_team_slug,
+    awayTeamSlug: r.away_team_slug,
     homeScore: Number(r.home_score),
     awayScore: Number(r.away_score),
     goals: Number(r.goals ?? 0),

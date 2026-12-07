@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { ChevronRight, Trophy } from 'lucide-react';
+import { ChevronRight, Globe2, Trophy } from 'lucide-react';
 import { editionYearLabel } from '@/lib/competitions/group-stage';
+import { countryBroadcastFixtureIds } from '@/lib/directory/country-broadcasts';
 import {
   countryRanking,
   loadCountryDirectory,
@@ -27,15 +28,27 @@ import {
 } from '@/lib/seo/country-directory-url';
 import { CountryFollow } from './CountryFollow';
 import { CountryHighlights } from './CountryHighlights';
+import type { CountryBroadcastLabels } from './CountryMatchCard';
 import { CountryTeamRow } from './CountryTeamRow';
 import { CountryMatches } from './LazyCountryMatches';
+import { CountryTvGuide } from './CountryTvGuide';
 
 type Labels = Awaited<ReturnType<typeof getTranslations<'countryDirectory'>>>;
-const tabs = ['overview', 'matches', 'teams', 'competitions'] as const;
+const tabs = ['overview', 'matches', 'teams', 'tv'] as const;
 const officialRankings = {
   men: 'https://inside.fifa.com/fifa-rankings/world-ranking/men',
   women: 'https://inside.fifa.com/fifa-rankings/world-ranking/women',
 } as const;
+
+function broadcastLabels(t: Labels): CountryBroadcastLabels {
+  return {
+    market: t('broadcastMarket'),
+    source: t('broadcastSource'),
+    unconfirmed: t('broadcastUnconfirmed'),
+    tv: t('broadcastTv'),
+    stream: t('broadcastStream'),
+  };
+}
 
 function Rows({ children }: { children: React.ReactNode }) {
   return <ul className="country-panel country-list">{children}</ul>;
@@ -45,12 +58,15 @@ function NationalTeams({
   teams,
   country,
   t,
+  directoryHref,
 }: {
   teams: CountryDirectoryTeam[];
   country: DirectoryCountry;
   t: Labels;
+  directoryHref?: string;
 }) {
   const senior = teams.filter((team) => team.category === 'senior');
+  const visible = directoryHref ? (senior.length ? senior : teams.slice(0, 2)) : senior;
   const groups = [
     { key: 'men', members: teams.filter((team) => !team.isWomen && team.category !== 'senior') },
     { key: 'women', members: teams.filter((team) => team.isWomen && team.category !== 'senior') },
@@ -62,27 +78,40 @@ function NationalTeams({
       </div>
       {teams.length ? (
         <>
-          {senior.length > 0 && (
+          {visible.length > 0 && (
             <ul className="country-primary-teams country-list">
-              {senior.map((team) => (
-                <CountryTeamRow key={team.id} team={team} country={country} t={t} />
+              {visible.map((team) => (
+                <CountryTeamRow
+                  key={team.id}
+                  team={team}
+                  country={country}
+                  t={t}
+                  compact={Boolean(directoryHref)}
+                />
               ))}
             </ul>
           )}
-          <div className="country-team-groups">
-            {groups
-              .filter(({ members }) => members.length > 0)
-              .map(({ key, members }) => (
-                <section key={key} aria-labelledby={`country-squads-${key}`}>
-                  <h3 id={`country-squads-${key}`}>{t(key)}</h3>
-                  <Rows>
-                    {members.map((team) => (
-                      <CountryTeamRow key={team.id} team={team} country={country} t={t} />
-                    ))}
-                  </Rows>
-                </section>
-              ))}
-          </div>
+          {directoryHref ? (
+            <Link className="country-inline-link" href={directoryHref} prefetch={false}>
+              {t('allTeams')}
+              <ChevronRight className="country-chevron" aria-hidden="true" />
+            </Link>
+          ) : (
+            <div className="country-team-groups">
+              {groups
+                .filter(({ members }) => members.length > 0)
+                .map(({ key, members }) => (
+                  <section key={key} aria-labelledby={`country-squads-${key}`}>
+                    <h3 id={`country-squads-${key}`}>{t(key)}</h3>
+                    <Rows>
+                      {members.map((team) => (
+                        <CountryTeamRow key={team.id} team={team} country={country} t={t} />
+                      ))}
+                    </Rows>
+                  </section>
+                ))}
+            </div>
+          )}
         </>
       ) : (
         <p className="country-empty">{t('noTeams')}</p>
@@ -149,9 +178,11 @@ function CompetitionRow({
 function DomesticCompetitions({
   competitions,
   t,
+  directoryHref,
 }: {
   competitions: CountryDirectoryCompetition[];
   t: Labels;
+  directoryHref?: string;
 }) {
   return (
     <section className="country-block country-domestic" aria-labelledby="country-domestic-title">
@@ -160,23 +191,33 @@ function DomesticCompetitions({
       </div>
       {competitions.length ? (
         <Rows>
-          {competitions.map((competition) => (
+          {(directoryHref ? competitions.slice(0, 3) : competitions).map((competition) => (
             <CompetitionRow
               key={competition.id}
               {...competition}
               unavailable={competition.href ? undefined : t('competitionUnavailable')}
-              description={t(
-                competition.id === 200
-                  ? 'firstDivision'
-                  : competition.id === 201
-                    ? 'secondDivision'
-                    : competition.kind,
-              )}
+              description={
+                directoryHref
+                  ? undefined
+                  : t(
+                      competition.id === 200
+                        ? 'firstDivision'
+                        : competition.id === 201
+                          ? 'secondDivision'
+                          : competition.kind,
+                    )
+              }
             />
           ))}
         </Rows>
       ) : (
         <p className="country-empty">{t('noCompetitions')}</p>
+      )}
+      {directoryHref && competitions.length > 3 && (
+        <Link className="country-inline-link" href={directoryHref} prefetch={false}>
+          {t('allCompetitions')}
+          <ChevronRight className="country-chevron" aria-hidden="true" />
+        </Link>
       )}
     </section>
   );
@@ -191,7 +232,11 @@ function InternationalCompetitions({
 }) {
   const editions = new Map<string, CountryDirectoryFixture>();
   for (const fixture of fixtures) {
-    if (fixture.competitionHref && !editions.has(fixture.competitionHref)) {
+    if (
+      fixture.squadIds.length &&
+      fixture.competitionHref &&
+      !editions.has(fixture.competitionHref)
+    ) {
       editions.set(fixture.competitionHref, fixture);
     }
   }
@@ -316,32 +361,45 @@ function DirectoryTabs({
   basePath,
   country,
   t,
+  tvAvailable,
 }: {
   view: CountryDirectoryView;
   selection: CountryDirectorySelection;
   basePath: string;
   country: DirectoryCountry;
   t: Labels;
+  tvAvailable: boolean;
 }) {
   return (
     <nav className="pl-tabs country-tabs" aria-label={t('sections', { country: country.name })}>
-      {tabs.map((tab) => (
-        <Link
-          key={tab}
-          className="pl-tab"
-          href={countryDirectoryHref(
-            basePath,
-            tab,
-            tab === 'matches' && view === tab ? selection : undefined,
-          )}
-          prefetch={false}
-          scroll={false}
-          aria-current={tab === view ? 'page' : undefined}
-          data-country-view={tab}
-        >
-          {t(tab)}
-        </Link>
-      ))}
+      {tabs
+        .filter((tab) => tab !== 'tv' || tvAvailable)
+        .map((tab) => (
+          <Link
+            key={tab}
+            className="pl-tab"
+            href={countryDirectoryHref(
+              basePath,
+              tab,
+              tab === 'matches' && view === tab ? selection : undefined,
+            )}
+            prefetch={false}
+            scroll={false}
+            aria-current={
+              tab === view || (tab === 'teams' && view === 'competitions') ? 'page' : undefined
+            }
+            data-country-view={tab}
+          >
+            {tab === 'teams' ? (
+              <>
+                <span className="country-tab-wide">{t('teamsAndCompetitions')}</span>
+                <span className="country-tab-short">{t('directoryTab')}</span>
+              </>
+            ) : (
+              t(tab === 'tv' ? 'tvGuide' : tab)
+            )}
+          </Link>
+        ))}
     </nav>
   );
 }
@@ -359,10 +417,16 @@ export async function CountryDirectoryContent({
   const view = countryDirectoryView(query);
   const selection = countryDirectorySelection(query);
   const basePath = countryDirectoryPath(locale, country.code);
+  const teamsHref = countryDirectoryHref(basePath, 'teams');
+  const competitionsHref = countryDirectoryHref(basePath, 'competitions');
+  const tvAvailable = country.code === 'MA' || countryBroadcastFixtureIds(country.code).length > 0;
   const translations = getTranslations({ locale, namespace: 'countryDirectory' });
 
   if (view === 'overview') {
-    const schedule = loadCountryDirectoryFixtures(country.code, locale, { highlightsOnly: true });
+    const schedule = loadCountryDirectoryFixtures(country.code, locale, {
+      highlightsOnly: true,
+      includeDomestic: true,
+    });
     const teams = loadCountryDirectoryTeams(country.code, locale);
     const domestic = loadCountryDirectoryCompetitions(country.code, locale);
     const [t, topbar] = await Promise.all([
@@ -379,9 +443,9 @@ export async function CountryDirectoryContent({
         recent: t('recent'),
         allMatches: t('allMatches'),
         noFixtures: t('noFixtures'),
-        noRecent: t('noRecent'),
         localTime: t(country.code === 'MA' ? 'localTime' : 'utcTime'),
       },
+      broadcastLabels: broadcastLabels(t),
       locale,
       basePath,
     }));
@@ -399,46 +463,35 @@ export async function CountryDirectoryContent({
           basePath={basePath}
           country={country}
           t={t}
+          tvAvailable={tvAvailable}
         />
         <div className="country-layout country-overview">
           <div className="country-column">
-            <Suspense>
-              {teams.then((rows) => (
-                <NationalTeams teams={rows} country={country} t={t} />
+            <Suspense fallback={<div className="country-feature-placeholder" aria-hidden="true" />}>
+              {highlights.then((props) => (
+                <CountryHighlights {...props} />
               ))}
             </Suspense>
             {topbar && (
-              <Link className="country-inline-link" href={lionsAbroadPath(locale)}>
-                {topbar('lionsAbroad')}
+              <Link className="country-lions-link" href={lionsAbroadPath(locale)} prefetch={false}>
+                <Globe2 aria-hidden="true" />
+                <span>
+                  <strong>{topbar('lionsAbroad')}</strong>
+                  <small>{t('lionsAbroadDescription')}</small>
+                </span>
                 <ChevronRight className="country-chevron" aria-hidden="true" />
               </Link>
             )}
-            <Suspense fallback={<div className="country-feature-placeholder" aria-hidden="true" />}>
-              {highlights.then((props) => (
-                <CountryHighlights {...props} section="feature" />
-              ))}
-            </Suspense>
-            <Suspense>
-              {highlights.then((props) => (
-                <CountryHighlights {...props} section="recent" />
-              ))}
-            </Suspense>
           </div>
-          <div className="country-column">
+          <div className="country-column country-overview-side">
+            <Suspense>
+              {teams.then((rows) => (
+                <NationalTeams teams={rows} country={country} t={t} directoryHref={teamsHref} />
+              ))}
+            </Suspense>
             <Suspense>
               {domestic.then((rows) => (
-                <DomesticCompetitions competitions={rows} t={t} />
-              ))}
-            </Suspense>
-            <Suspense>
-              {Promise.all([teams, schedule]).then(([rows, { now }]) => (
-                <Rankings
-                  country={country}
-                  teams={rows}
-                  locale={locale}
-                  ranking={countryRanking(country.code, now)}
-                  t={t}
-                />
+                <DomesticCompetitions competitions={rows} t={t} directoryHref={competitionsHref} />
               ))}
             </Suspense>
           </div>
@@ -448,7 +501,12 @@ export async function CountryDirectoryContent({
   }
 
   const [data, t] = await Promise.all([
-    loadCountryDirectory(country, locale, view === 'matches' ? selection.day : undefined),
+    loadCountryDirectory(
+      country,
+      locale,
+      view === 'matches' ? selection.day : undefined,
+      view === 'matches' || view === 'tv',
+    ),
     translations,
   ]);
   const { fixtures, teams, domesticCompetitions, ranking, now } = data;
@@ -465,6 +523,7 @@ export async function CountryDirectoryContent({
         basePath={basePath}
         country={country}
         t={t}
+        tvAvailable={tvAvailable}
       />
       {view === 'matches' && (
         <div className="country-layout">
@@ -476,6 +535,7 @@ export async function CountryDirectoryContent({
             now={now}
             basePath={basePath}
             timeZoneLabel={localTime}
+            broadcastLabels={broadcastLabels(t)}
           />
           {domestic}
         </div>
@@ -483,14 +543,33 @@ export async function CountryDirectoryContent({
       {view === 'teams' && (
         <div className="country-layout">
           {national}
-          <Rankings country={country} teams={teams} ranking={ranking} locale={locale} t={t} />
+          <div className="country-column">
+            {domestic}
+            <InternationalCompetitions fixtures={fixtures} t={t} />
+            <Rankings country={country} teams={teams} ranking={ranking} locale={locale} t={t} />
+          </div>
         </div>
       )}
       {view === 'competitions' && (
         <div className="country-layout">
-          {domestic}
-          <InternationalCompetitions fixtures={fixtures} t={t} />
+          <div className="country-column">
+            {domestic}
+            <InternationalCompetitions fixtures={fixtures} t={t} />
+          </div>
+          <div className="country-column">
+            {national}
+            <Rankings country={country} teams={teams} ranking={ranking} locale={locale} t={t} />
+          </div>
         </div>
+      )}
+      {view === 'tv' && (
+        <CountryTvGuide
+          fixtures={fixtures}
+          locale={locale}
+          now={now}
+          t={t}
+          broadcastLabels={broadcastLabels(t)}
+        />
       )}
     </>
   );

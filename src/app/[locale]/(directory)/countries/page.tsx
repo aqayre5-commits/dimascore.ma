@@ -38,7 +38,6 @@ async function CountryList({ locale }: { locale: Locale }) {
         clear: t('clearCountrySearch'),
         noResults: home('noResults'),
         rankings: t('rankings'),
-        moreCountries: t('moreCountries'),
       }}
     />
   );

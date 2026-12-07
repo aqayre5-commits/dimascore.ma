@@ -51,7 +51,6 @@ export async function CountryDirectoryPage({
         </div>
         <div>
           <h1>{country.name}</h1>
-          <p className="byline">{t('subtitle')}</p>
         </div>
       </header>
       <Suspense fallback={<div aria-hidden="true" className="country-body-placeholder" />}>

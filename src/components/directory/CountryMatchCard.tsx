@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Tv } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { ScorePair } from '@/components/shared/ScorePair';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { editionYearLabel } from '@/lib/competitions/group-stage';
 import type { CountryDirectoryFixture } from '@/lib/directory/country';
+import { countryBroadcastFor } from '@/lib/directory/country-broadcasts';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { flagImageSrc } from '@/lib/logos/flag-src';
@@ -22,6 +24,14 @@ export const countryMatchLocale = { en: 'en-GB', fr: 'fr-FR', ar: 'ar-MA' } sati
 const FULL_TIME = { en: 'FT', fr: 'TER', ar: 'نهاية' } satisfies Record<Locale, string>;
 const SCORED = new Set<string>(SCORED_STATUSES_ARRAY);
 
+export interface CountryBroadcastLabels {
+  market: string;
+  source: string;
+  unconfirmed: string;
+  tv: string;
+  stream: string;
+}
+
 export function CountryMatchChevron() {
   return (
     <svg className="country-match-chevron" viewBox="0 0 20 20" aria-hidden="true">
@@ -34,10 +44,12 @@ export function CountryCompetitionLine({
   fixture,
   locale,
   squadLabel,
+  compact = false,
 }: {
   fixture: CountryDirectoryFixture;
   locale: Locale;
   squadLabel?: string;
+  compact?: boolean;
 }) {
   const round = fixture.round ? localizeRound(fixture.round, locale) : null;
   const edition = editionYearLabel(fixture.competitionId, fixture.seasonYear);
@@ -51,10 +63,14 @@ export function CountryCompetitionLine({
       ) : (
         <strong>{fixture.competitionLabel}</strong>
       )}
-      <bdi>
-        {Number(edition).toLocaleString(countryMatchLocale[locale], { useGrouping: false })}
-      </bdi>
-      {round && <span>{round}</span>}
+      {!compact && (
+        <>
+          <bdi>
+            {Number(edition).toLocaleString(countryMatchLocale[locale], { useGrouping: false })}
+          </bdi>
+          {round && <span>{round}</span>}
+        </>
+      )}
       {squadLabel && <bdi className="country-match-squad">{squadLabel}</bdi>}
     </div>
   );
@@ -64,10 +80,14 @@ export function CountryDirectoryMatchCard({
   fixture,
   locale,
   featuredDetails,
+  broadcastLabels,
+  showBroadcastAvailability = false,
 }: {
   fixture: CountryDirectoryFixture;
   locale: Locale;
   featuredDetails?: ReactNode;
+  broadcastLabels?: CountryBroadcastLabels;
+  showBroadcastAvailability?: boolean;
 }) {
   const t = useTranslations('matchDetail');
   const { homeScore, awayScore, homeScorePen, awayScorePen } = fixture;
@@ -204,7 +224,9 @@ export function CountryDirectoryMatchCard({
     );
   }
 
-  return (
+  const broadcast = countryBroadcastFor(fixture);
+  const hasBroadcastSlot = Boolean(broadcast) || showBroadcastAvailability;
+  const match = (
     <MatchLink
       href={href}
       matchId={String(fixture.id)}
@@ -238,7 +260,36 @@ export function CountryDirectoryMatchCard({
           </span>
         ))}
       </span>
-      <CountryMatchChevron />
+      {!hasBroadcastSlot && <CountryMatchChevron />}
     </MatchLink>
+  );
+  if (!hasBroadcastSlot) return match;
+
+  return (
+    <article className="country-match-with-tv">
+      {match}
+      {broadcast ? (
+        <a
+          className="country-match-broadcast"
+          href={broadcast.source}
+          data-verified-broadcast={broadcast.verifiedOn}
+          aria-label={[
+            broadcast.channel,
+            broadcastLabels?.[broadcast.platform],
+            broadcastLabels?.market,
+            broadcastLabels?.source,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        >
+          <Tv aria-hidden="true" />
+          <bdi>{broadcast.channel}</bdi>
+        </a>
+      ) : (
+        <span className="country-match-broadcast country-match-broadcast-unconfirmed">
+          {broadcastLabels?.unconfirmed}
+        </span>
+      )}
+    </article>
   );
 }

@@ -8,6 +8,7 @@ import {
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { arabicCompetitionName } from '@/lib/i18n/localized-names';
 import { usableLogoUrl } from '@/lib/logos/status';
+import { resolveTeamLogo } from '@/lib/constants/team-logos';
 
 const FOREIGN_MOROCCAN_CLUB_PLAYER = sql`
   p.nationality_code = 'MA' AND club.country_code <> 'MA' AND club.is_national IS NOT TRUE
@@ -27,6 +28,8 @@ export interface LionsAbroadFixture {
   awayTeamName: string;
   homeTeamSlug: string | null;
   awayTeamSlug: string | null;
+  homeTeamLogoUrl?: string | null;
+  awayTeamLogoUrl?: string | null;
   competitionId: number | null;
   competitionName: string;
   players: {
@@ -108,6 +111,10 @@ async function loadLionsAbroadFixtures(
       COALESCE(at.name->>${locale}, at.name->>'en', 'TBD') AS away_team_name,
       ht.slug AS home_team_slug,
       at.slug AS away_team_slug,
+      ht.logo_url AS home_team_logo_url,
+      at.logo_url AS away_team_logo_url,
+      ht.logo_status AS home_team_logo_status,
+      at.logo_status AS away_team_logo_status,
       l.player_id,
       l.player_name,
       l.player_slug,
@@ -152,6 +159,16 @@ async function loadLionsAbroadFixtures(
         awayTeamName: String(row.away_team_name),
         homeTeamSlug: (row.home_team_slug as string | null) ?? null,
         awayTeamSlug: (row.away_team_slug as string | null) ?? null,
+        homeTeamLogoUrl: resolveTeamLogo(
+          row.home_team_id == null ? null : Number(row.home_team_id),
+          (row.home_team_logo_url as string | null) ?? null,
+          row.home_team_logo_status as import('@/lib/logos/status').LogoStatus | null,
+        ),
+        awayTeamLogoUrl: resolveTeamLogo(
+          row.away_team_id == null ? null : Number(row.away_team_id),
+          (row.away_team_logo_url as string | null) ?? null,
+          row.away_team_logo_status as import('@/lib/logos/status').LogoStatus | null,
+        ),
         competitionId: row.competition_id == null ? null : Number(row.competition_id),
         competitionName:
           arabicCompetitionName(

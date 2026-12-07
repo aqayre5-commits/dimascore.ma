@@ -1,53 +1,87 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
 import type { LionsAbroadSeasonLeader } from '@/lib/db/queries/lions-abroad';
 import type { Locale } from '@/lib/i18n/config';
 import { playerHref } from '@/lib/seo/person-paths';
 import { teamHref } from '@/lib/team/hub-paths';
 
-const COLUMNS = ['appearances', 'minutes', 'goals', 'assists', 'rating'] as const;
-type Labels = Record<(typeof COLUMNS)[number] | 'player' | 'club' | 'title', string>;
+const COLUMNS = ['appearances', 'goals', 'assists', 'minutes', 'rating'] as const;
+type Labels = Record<
+  (typeof COLUMNS)[number] | 'player' | 'title' | 'rankBy' | 'contributions',
+  string
+>;
+type RankMetric = 'contributions' | 'appearances' | 'goals' | 'assists';
+const RANKS = ['contributions', 'goals', 'assists', 'appearances'] as const;
 
 interface Props {
   rows: LionsAbroadSeasonLeader[];
   locale: Locale;
+  scope?: string;
   labels: Labels;
 }
 
-export function LionsAbroadSeasonTable({ rows, locale, labels }: Props) {
+export function LionsAbroadSeasonTable({ rows, locale, scope, labels }: Props) {
+  const [rankBy, setRankBy] = useState<RankMetric>('contributions');
   const count = new Intl.NumberFormat(locale);
   const rating = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
+  const ranked =
+    rankBy === 'contributions'
+      ? rows
+      : [...rows].sort((a, b) => (b[rankBy] ?? -1) - (a[rankBy] ?? -1));
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border-subtle bg-bg-surface">
-      <table className="w-full whitespace-nowrap text-start text-sm">
+    <section className="lions-leaders">
+      <div className="lions-section-head">
+        <div>
+          <h2>{labels.title}</h2>
+          {scope && <p className="lions-muted">{scope}</p>}
+        </div>
+        <label className="lions-rank">
+          {labels.rankBy}
+          <select value={rankBy} onChange={(event) => setRankBy(event.target.value as RankMetric)}>
+            {RANKS.map((metric) => (
+              <option key={metric} value={metric}>
+                {labels[metric]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <table className="lions-rankings">
         <caption className="sr-only">{labels.title}</caption>
-        <thead className="text-text-tertiary">
-          <tr className="border-b border-border-subtle">
-            <th scope="col" className="px-3 py-2 text-start font-medium">
-              {labels.player}
-            </th>
-            <th scope="col" className="px-3 py-2 text-start font-medium">
-              {labels.club}
-            </th>
+        <thead>
+          <tr>
+            <th scope="col">{labels.player}</th>
             {COLUMNS.map((metric) => (
-              <th key={metric} scope="col" className="px-3 py-2 text-end font-medium">
+              <th
+                key={metric}
+                scope="col"
+                aria-sort={metric === rankBy ? 'descending' : undefined}
+                className={
+                  metric === 'minutes' || metric === 'rating' ? 'lions-extra-metric' : undefined
+                }
+              >
                 {labels[metric]}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border-subtle">
-          {rows.map((row) => (
+        <tbody>
+          {ranked.map((row) => (
             <tr key={row.playerId}>
-              <th scope="row" className="px-3 py-2 text-start font-semibold text-text-primary">
-                <Link href={playerHref(locale, row.playerSlug)} className="hover:underline">
+              <th scope="row">
+                <Link
+                  href={playerHref(locale, row.playerSlug)}
+                  className="lions-person"
+                  prefetch={false}
+                >
                   {row.playerName}
                 </Link>
-              </th>
-              <td className="px-3 py-2 text-text-secondary">
                 {row.clubSlug ? (
                   <Link
                     href={teamHref(locale, {
@@ -55,18 +89,24 @@ export function LionsAbroadSeasonTable({ rows, locale, labels }: Props) {
                       isNational: false,
                       countryCode: row.clubCountryCode,
                     })}
-                    className="hover:underline"
+                    className="lions-ranking-club"
+                    prefetch={false}
                   >
                     {row.clubName}
                   </Link>
                 ) : (
-                  row.clubName
+                  <span className="lions-ranking-club">{row.clubName}</span>
                 )}
-              </td>
+              </th>
               {COLUMNS.map((metric) => {
                 const value = row[metric];
                 return (
-                  <td key={metric} className="px-3 py-2 text-end tabular-nums text-text-secondary">
+                  <td
+                    key={metric}
+                    className={
+                      metric === 'minutes' || metric === 'rating' ? 'lions-extra-metric' : undefined
+                    }
+                  >
                     {value == null ? '—' : (metric === 'rating' ? rating : count).format(value)}
                   </td>
                 );
@@ -75,6 +115,6 @@ export function LionsAbroadSeasonTable({ rows, locale, labels }: Props) {
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }

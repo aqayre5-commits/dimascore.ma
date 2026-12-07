@@ -1,20 +1,18 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
+import { ChevronRight, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import type { DirectoryCountry } from '@/lib/directory/country';
 import { DirectoryFlag } from './DirectoryFlag';
 
 type Entry = DirectoryCountry & { href: string };
 
-const FEATURED_COUNTRIES = ['MA', 'DZ', 'TN', 'EG', 'SA', 'AE'];
-
 function CountryCards({ entries }: { entries: Entry[] }) {
   return (
     <ul className="country-index country-list">
       {entries.map((country) => (
-        <li className="country-panel" key={country.code}>
+        <li key={country.code}>
           <Link className="country-directory-row" href={country.href} prefetch={false}>
             <DirectoryFlag
               country={country}
@@ -52,22 +50,16 @@ export function CountryIndex({
     clear: string;
     noResults: string;
     rankings: string;
-    moreCountries: string;
   };
 }) {
   const [query, setQuery] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const key = searchKey(query);
-  const featured = FEATURED_COUNTRIES.flatMap((code) => {
-    const entry = entries.find((country) => country.code === code);
-    return entry ? [entry] : [];
-  });
-  const more = entries.filter((country) => !FEATURED_COUNTRIES.includes(country.code));
   const visible = key
     ? entries.filter(
         ({ name, code }) => searchKey(name).includes(key) || code.toLowerCase().includes(key),
       )
-    : featured;
+    : entries;
 
   return (
     <section aria-label={labels.label}>
@@ -105,15 +97,6 @@ export function CountryIndex({
         <p className="country-empty" role="status">
           {labels.noResults}
         </p>
-      )}
-      {!key && more.length > 0 && (
-        <details className="country-index-more">
-          <summary>
-            {labels.moreCountries}
-            <ChevronDown aria-hidden="true" size={16} />
-          </summary>
-          <CountryCards entries={more} />
-        </details>
       )}
     </section>
   );

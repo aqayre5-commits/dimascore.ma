@@ -6,7 +6,7 @@ import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBr
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildPerson, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { PlayerPageHeader } from '@/components/player/PlayerPageHeader';
-import { PlayerInfoCard } from '@/components/player/PlayerInfoCard';
+import { PlayerInfoCard, PlayerRecentForm } from '@/components/player/PlayerInfoCard';
 import { PlayerSeasonStats, PlayerStatSummary } from '@/components/player/PlayerSeasonStats';
 import { PlayerRecentMatches } from '@/components/player/PlayerRecentMatches';
 import { orderedPlayerStats, playerSeasonHighlight } from '@/components/player/player-stat-labels';
@@ -34,12 +34,14 @@ import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
 import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
+import { getDirectoryCountry } from '@/lib/directory/country';
 import { BASE_URL } from '@/lib/constants/site';
 import { buildPlayerMeta } from '@/lib/seo/hub-metadata';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
 import { playerProfileName, teamLabel } from '@/lib/i18n/localized-names';
 import { playerHref } from '@/lib/seo/person-paths';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
 import { isUnderage } from '@/lib/utils/age';
 import '@/components/match/centre/match-centre.css';
@@ -127,10 +129,11 @@ export default async function PlayerPage({ params }: PageProps) {
     transfers,
     trophies,
     recentMatches,
+    directoryCountry,
     tBc,
     tPlayer,
-    tTournament,
     tLeague,
+    tTeam,
     tMenu,
   ] = await Promise.all([
     club ? getTeamWindowRows(db, club.id, currentYear - 1) : [],
@@ -138,10 +141,13 @@ export default async function PlayerPage({ params }: PageProps) {
     getPlayerTransfers(db, player.id),
     getPlayerTrophies(db, player.id),
     getPlayerRecentMatches(db, player.id),
+    player.nationalityCode
+      ? getDirectoryCountry(player.nationalityCode, typedLocale).catch(() => null)
+      : null,
     getTranslations({ locale, namespace: 'breadcrumb' }),
     getTranslations({ locale, namespace: 'playerPage' }),
-    getTranslations({ locale, namespace: 'tournament' }),
     getTranslations({ locale, namespace: 'leaguePage' }),
+    getTranslations({ locale, namespace: 'teamHub' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
   ]);
 
@@ -184,9 +190,12 @@ export default async function PlayerPage({ params }: PageProps) {
     .reverse();
 
   const nationality = getLocalizedCountryName(player.nationalityCode, locale);
+  const nationalityHref = directoryCountry
+    ? countryDirectoryPath(typedLocale, directoryCountry.code)
+    : undefined;
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${locale}` },
-    ...(nationality ? [{ label: nationality }] : []),
+    ...(nationality ? [{ label: nationality, href: nationalityHref }] : []),
     { label: playerName },
   ];
   const pageUrl = `${baseUrl}${playerHref(typedLocale, player.slug)}`;
@@ -205,7 +214,12 @@ export default async function PlayerPage({ params }: PageProps) {
           )}
           {statsSummary && (
             <section className="player-section">
-              <h2>{tPlayer('seasonHighlights')}</h2>
+              <div className="player-section-heading">
+                <h2>{tPlayer('seasonOverview')}</h2>
+                <a className="player-section-link" href={`#${encodeURIComponent(hashes.season)}`}>
+                  {tLeague('allStats')}
+                </a>
+              </div>
               <PlayerStatSummary
                 stat={statsSummary}
                 locale={typedLocale}
@@ -217,14 +231,16 @@ export default async function PlayerPage({ params }: PageProps) {
           {recentMatches.length > 0 && (
             <section className="player-section">
               <div className="player-section-heading">
-                <h2>{tTournament('matches')}</h2>
-                {recentMatches.length > 2 && (
-                  <a className="player-section-link" href="#matches">
-                    {tLeague('viewFixtures')}
-                  </a>
-                )}
+                <h2>{tPlayer('recentAppearances')}</h2>
+                <a className="player-section-link" href="#matches">
+                  {tTeam('allMatches')}
+                </a>
               </div>
-              <PlayerRecentMatches matches={recentMatches.slice(0, 2)} locale={typedLocale} />
+              <PlayerRecentMatches
+                matches={recentMatches.slice(0, 2)}
+                locale={typedLocale}
+                compact
+              />
             </section>
           )}
         </>
@@ -234,7 +250,15 @@ export default async function PlayerPage({ params }: PageProps) {
       key: 'matches',
       hash: 'matches',
       labelKey: 'matches',
-      content: <PlayerRecentMatches matches={recentMatches} locale={typedLocale} />,
+      content: (
+        <>
+          <section className="player-section">
+            <h2>{tPlayer('recordedAppearances')}</h2>
+            <PlayerRecentMatches matches={recentMatches} locale={typedLocale} />
+          </section>
+          <PlayerRecentForm lastRatings={lastRatings} />
+        </>
+      ),
     },
     {
       key: 'season',
@@ -290,18 +314,17 @@ export default async function PlayerPage({ params }: PageProps) {
               buildBreadcrumbList(breadcrumbs, pageUrl, baseUrl),
             )}
           />
-          <PlayerPageHeader player={player} locale={typedLocale} profile={profile} />
+          <PlayerPageHeader
+            player={player}
+            locale={typedLocale}
+            profile={profile}
+            countryHref={nationalityHref}
+          />
           <div className="pl-layout player-layout">
             <div className="player-content">
               <CenterTabs tabs={tabs} competitionStyle />
             </div>
             <aside className="pl-side player-rail" aria-label={tPlayer('playerInfo')}>
-              <PlayerInfoCard
-                player={player}
-                locale={typedLocale}
-                lastRatings={lastRatings}
-                preferredFoot={profile.preferredFoot}
-              />
               {featured && (
                 <section className="player-section">
                   <h2>{tPlayer(liveFixture ? 'liveClubMatch' : 'nextClubMatch')}</h2>
@@ -317,6 +340,7 @@ export default async function PlayerPage({ params }: PageProps) {
                   </div>
                 </section>
               )}
+              <PlayerInfoCard player={player} locale={typedLocale} profile={profile} />
             </aside>
           </div>
           <PlayerMediaSection playerId={player.id} locale={typedLocale} />

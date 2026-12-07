@@ -127,4 +127,12 @@ describe('country directory paths', () => {
       '/ar/country/france?view=matches&tab=results&squad=2&day=2026-11-29',
     );
   });
+
+  it('adds a TV view under the existing country URL without changing other views', () => {
+    expect(countryDirectoryView({ view: 'tv' })).toBe('tv');
+    expect(countryDirectoryView({ view: 'competitions' })).toBe('competitions');
+    expect(countryDirectoryHref(countryDirectoryPath('fr', 'MA'), 'tv')).toBe(
+      '/fr/country/morocco?view=tv',
+    );
+  });
 });

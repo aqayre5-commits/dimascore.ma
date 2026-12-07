@@ -8,10 +8,12 @@ export function CountryTeamRow({
   team,
   country,
   t,
+  compact = false,
 }: {
   team: CountryDirectoryTeam;
   country?: DirectoryCountry;
   t: Awaited<ReturnType<typeof getTranslations<'countryDirectory'>>>;
+  compact?: boolean;
 }) {
   const category = t(team.category === 'home-based' ? 'homeBased' : team.category);
   const gender = t(team.isWomen ? 'women' : 'men');
@@ -28,9 +30,15 @@ export function CountryTeamRow({
         )}
         <span className="country-row-copy">
           <strong>
-            <bdi>{team.name}</bdi>
+            <bdi>
+              {compact && team.category === 'senior'
+                ? t(team.isWomen ? 'womenSenior' : 'menSenior')
+                : team.name}
+            </bdi>
           </strong>
-          <small>{team.category === 'senior' ? t('seniorCategory', { gender }) : category}</small>
+          {!compact && (
+            <small>{team.category === 'senior' ? t('seniorCategory', { gender }) : category}</small>
+          )}
         </span>
         <ChevronRight aria-hidden="true" className="country-chevron" />
       </Link>
