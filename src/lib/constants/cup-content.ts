@@ -42,7 +42,7 @@ const WC_2026: CupContent = {
     fr: {
       title: 'Coupe du Monde 2026 — Calendrier, groupes, classement et phase finale',
       description:
-        "Suivez la Coupe du Monde FIFA 2026 en direct : calendrier des 104 matchs, les 12 groupes, classement de chaque groupe, phase à élimination directe. Le Maroc dans le Groupe C avec le Brésil, Haïti et l'Écosse.",
+        'Coupe du Monde FIFA 2026. Calendrier, résultats, classements des groupes et phase finale. Retrouvez les matchs du Maroc dans le groupe C.',
     },
     en: {
       title: 'FIFA World Cup 2026 — Fixtures, groups, standings and knockout',
