@@ -574,7 +574,6 @@
   display: flex;
   justify-content: center;
   padding-block: 4px 10px;
-  border-block-end: 1px solid var(--line);
 }
 
 .pl-matchweek-controls {
