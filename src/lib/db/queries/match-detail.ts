@@ -23,6 +23,7 @@ export interface MatchDetail {
   minute: number | null;
   extraMinute: number | null;
   round: string | null;
+  roundNumber: number | null;
   /** Resolved real group ("Group C") for group-stage fixtures; null otherwise. Prefer over `round`. */
   groupLabel: string | null;
   referee: string | null;
@@ -43,6 +44,7 @@ export interface MatchDetail {
     slug: string;
     name: Record<string, string>;
     countryCode: string | null;
+    type: string;
     logoUrl: string | null;
     logoStatus?: import('@/lib/logos/status').LogoStatus | null;
   };
@@ -72,6 +74,7 @@ export const getMatchDetail = cache(async function getMatchDetail(
       minute: schema.fixtures.minute,
       extraMinute: schema.fixtures.extraMinute,
       round: schema.fixtures.round,
+      roundNumber: schema.fixtures.roundNumber,
       referee: schema.fixtures.referee,
       homeTeamId: schema.fixtures.homeTeamId,
       awayTeamId: schema.fixtures.awayTeamId,
@@ -93,6 +96,7 @@ export const getMatchDetail = cache(async function getMatchDetail(
       compSlug: schema.competitions.slug,
       compName: schema.competitions.name,
       compCountryCode: schema.competitions.countryCode,
+      compType: schema.competitions.type,
       compLogoUrl: schema.competitions.logoUrl,
       compLogoStatus: schema.competitions.logoStatus,
       venueId: schema.venues.id,
@@ -148,6 +152,7 @@ export const getMatchDetail = cache(async function getMatchDetail(
     minute: row.minute,
     extraMinute: row.extraMinute,
     round: row.round,
+    roundNumber: row.roundNumber,
     groupLabel,
     referee: row.referee,
     homeScore: row.homeScore,
@@ -167,6 +172,7 @@ export const getMatchDetail = cache(async function getMatchDetail(
       slug: row.compSlug,
       name: row.compName,
       countryCode: row.compCountryCode,
+      type: row.compType,
       logoUrl: resolveCompetitionLogo(
         row.competitionId,
         row.compLogoUrl,

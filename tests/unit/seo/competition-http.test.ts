@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
 import { competitionAlternates, rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
-import { competitionRoundSlugs } from '@/lib/seo/competition-rounds';
+import { competitionFixtureRoundSlug, competitionRoundSlugs } from '@/lib/seo/competition-rounds';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 
@@ -546,5 +546,33 @@ describe('edition-aware language paths', () => {
       '/bracket',
     );
     expect(new URL(languages.fr).pathname).toBe('/fr/competition/world/world-cup/2022/bracket');
+  });
+});
+
+describe('match round navigation', () => {
+  it('keeps the published league round address for both a matchweek and a play-off final', () => {
+    const week = { round: 'Regular Season - 9', roundNumber: 9 };
+    const final = { round: 'Final', roundNumber: 37 };
+    const snapshot = { type: 'League', rounds: [week, final], groupLabels: [] };
+    expect(competitionFixtureRoundSlug(LEAGUE_IDS.BOTOLA_PRO_1, 2025, snapshot, week)).toBe('9');
+    expect(competitionFixtureRoundSlug(LEAGUE_IDS.BOTOLA_PRO_1, 2025, snapshot, final)).toBe('37');
+    expect(
+      competitionFixtureRoundSlug(LEAGUE_IDS.BOTOLA_PRO_1, 2025, snapshot, {
+        round: 'Relegation Round',
+        roundNumber: null,
+      }),
+    ).toBeNull();
+  });
+
+  it.each([
+    [2, 2026, 'League Stage - 4', 4, 'league-stage-4'],
+    [2, 2026, 'Round of 32', 32, 'knockout-play-offs'],
+    [1, 2026, '3rd Place Final', 36, 'third-place-match'],
+    [1015, 2027, 'Final', 37, '3rd-qualifying-round'],
+    [10, 2026, 'Friendlies 1', null, null],
+  ])('uses the exact available stage for competition %i', (id, year, round, roundNumber, slug) => {
+    const fixture = { round, roundNumber };
+    const snapshot = { type: 'Cup', rounds: [fixture], groupLabels: [] };
+    expect(competitionFixtureRoundSlug(id, year, snapshot, fixture)).toBe(slug);
   });
 });

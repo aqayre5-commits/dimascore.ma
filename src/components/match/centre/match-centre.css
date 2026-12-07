@@ -1166,16 +1166,19 @@
     width: 24px;
     height: 24px;
   }
-  .mc .mc-round:not(.mc-round--botola) {
-    display: none;
+  .mc .mc-kicker .mc-league,
+  .mc .mc-kicker .mc-round {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
-  .mc .mc-round--botola {
-    flex-shrink: 0;
+  .mc .mc-round {
     font-size: 13px;
-    white-space: nowrap;
   }
-  .mc .mc-round--botola::before {
+  .mc .mc-round::before {
     padding-inline-end: 7px;
+  }
+  .mc .mc-kicker .mc-star {
+    flex-shrink: 0;
   }
   .mc {
     --hero-stack-gap: 6px;

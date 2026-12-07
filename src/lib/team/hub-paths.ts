@@ -1,5 +1,5 @@
 /**
- * Team-page paths: /{locale}/teams/{country}/{club} and /{locale}/team/{country}/{squad}.
+ * Team-page paths: /{locale}/team/{country}/{club-or-squad}.
  * Pure helpers (no DB) shared by the pages, the middleware existence check and the client.
  * The Overview tab has no tab segment; `#hash` links of the earlier page map onto these paths.
  */
@@ -14,7 +14,7 @@ export type HubTab = 'overview' | 'matches' | 'squad' | 'stats' | 'transfers';
 export type PathTab = Exclude<HubTab, 'overview'>;
 export type HubKind = 'club' | 'national';
 
-const HUB_SEGMENTS: Record<HubKind, string> = { club: 'teams', national: 'national-team' };
+const HUB_SEGMENTS: Record<HubKind, string> = { club: 'team', national: 'national-team' };
 const WYDAD_SLUG = 'wydad-ac';
 
 /** Verified assignments keep team links stable even if provider names change. */
@@ -149,7 +149,7 @@ export function teamHref(
 }
 
 export function kindOfSegment(segment: string): HubKind | null {
-  if (segment === 'teams' || segment === 'club') return 'club';
+  if (segment === 'team' || segment === 'teams' || segment === 'club') return 'club';
   if (segment === 'national-team' || segment === 'selection') return 'national';
   return null;
 }
@@ -184,38 +184,38 @@ function localizedTabOfSegment(segment: string | undefined): HubTab | null {
 
 /** Recognize a team route family even when its subpath is invalid, before streaming begins. */
 export function parseTeamRequest(pathname: string): TeamRequest | null {
-  const match =
-    /^\/(fr|en|ar)\/(team\/[^/]+|teams|club|national-team|selection|equipe)(?=\/|$)(.*)$/.exec(
-      pathname,
-    );
+  const match = /^\/(fr|en|ar)\/(teams?|club|national-team|selection|equipe)(?=\/|$)(.*)$/.exec(
+    pathname,
+  );
   if (!match) return null;
   const locale = match[1] as Locale;
   const segment = match[2];
-  const countrySquads = COUNTRY_SQUADS.get(segment);
-  if (segment.startsWith('team/') && !countrySquads) return null;
-  const kind = countrySquads ? 'national' : (kindOfSegment(segment) ?? 'legacy');
-  const invalid: TeamRequest = { locale, kind, slug: '', tab: null, alias: false };
+  const routeKind = kindOfSegment(segment) ?? 'legacy';
+  const invalid: TeamRequest = { locale, kind: routeKind, slug: '', tab: null, alias: false };
   const parts = match[3].replace(/^\//, '').replace(/\/$/, '').split('/');
   if (parts.length > 3) return invalid;
   try {
     const [first, second, third] = parts.map(decodeURIComponent);
-    // The flat club family may still have a tab after its slug. Existing club slugs with IDs
-    // and the id-less Wydad path are both kept as aliases.
-    const clubCountry =
-      segment === HUB_SEGMENTS.club &&
+    // Both spellings support old flat pages with a tab after their slug.
+    const country =
+      (segment === 'team' || segment === 'teams') &&
       second &&
       /^[a-z]+(?:-[a-z]+)*$/.test(first) &&
       (third != null || localizedTabOfSegment(second) === null)
         ? first
         : undefined;
-    if (parts.length > 2 && !clubCountry) return invalid;
-    const [pathSlug, section] = clubCountry ? [second, third] : [first, second];
+    if (parts.length > 2 && !country) return invalid;
+    const [pathSlug, section] = country ? [second, third] : [first, second];
+    const countrySquads =
+      segment === 'team' && country ? COUNTRY_SQUADS.get(`team/${country}`) : null;
     const squadId =
       countrySquads && Object.hasOwn(countrySquads, pathSlug) ? countrySquads[pathSlug] : undefined;
-    if (countrySquads && squadId == null) return invalid;
+    // Registered squad paths take precedence. Remaining scoped paths resolve as clubs,
+    // with country and squad identity checked against the resolved team.
+    const kind = squadId == null ? routeKind : 'national';
     const slug = squadId != null ? String(squadId) : pathSlug;
     if (!slug || slug.length > 200 || /[\/\\]/.test(slug)) return invalid;
-    const countrySquadAlias = !countrySquads && Boolean(countrySquadOf(slug));
+    const countrySquadAlias = squadId == null && Boolean(countrySquadOf(slug));
     if (kind === 'legacy' && section != null && !countrySquadAlias) return invalid;
     const tab = tabOfSegment('en', section);
     return {
@@ -226,14 +226,21 @@ export function parseTeamRequest(pathname: string): TeamRequest | null {
       alias:
         countrySquadAlias ||
         kind === 'legacy' ||
-        (!countrySquads && segment !== HUB_SEGMENTS[kind]) ||
+        (squadId == null && segment !== HUB_SEGMENTS[kind]) ||
         tab === null,
-      ...(clubCountry && { clubCountry }),
+      ...(country && squadId == null && { clubCountry: country }),
       pathname,
     };
   } catch {
     return invalid;
   }
+}
+
+/** Normalize team document slashes before Next adds a separate redirect hop. */
+export function teamDocumentPathWithoutTrailingSlash(pathname: string): string | null {
+  if (!pathname.endsWith('/')) return null;
+  const path = pathname.slice(0, -1);
+  return parseTeamRequest(path)?.tab ? path : null;
 }
 
 /** Team link interpretation for locale switching, including localized legacy tabs. */

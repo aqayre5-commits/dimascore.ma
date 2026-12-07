@@ -107,6 +107,23 @@ describe('worker HTML edge cache', () => {
     worker = (await import('../../../cf/worker')).default as never;
   });
 
+  it('forwards the canonical club redirect for a legacy tab with a trailing slash', async () => {
+    const originUrl = 'https://dimascore.ma/fr/teams/england/arsenal-42/effectif?utm_source=old';
+    const canonicalUrl = 'https://dimascore.ma/fr/team/england/arsenal-42/squad?utm_source=old';
+    origin.fetch.mockImplementationOnce(async (request: Request) => {
+      expect(request.url).toBe(originUrl);
+      expect(request.method).toBe('HEAD');
+      return Response.redirect(canonicalUrl, 308);
+    });
+    const response = await get(
+      worker,
+      'https://dimascore.ma/fr/teams/england/arsenal-42/effectif/?utm_source=old',
+    );
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(canonicalUrl);
+    expect(origin.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('caches a player page 10 min per locale and serves it without the origin', async () => {
     origin.fetch.mockImplementation(async (r: Request) =>
       page(`player ${new URL(r.url).pathname}`, {

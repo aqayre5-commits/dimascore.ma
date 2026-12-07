@@ -5,6 +5,7 @@ import {
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { BRACKET_ROUND_SLUGS } from '@/lib/competitions/bracket';
 import { buildCupRounds, LEAGUE_PHASE_SLUG } from '@/lib/competitions/domestic-ties';
+import { resolveRedirectRoundSlug } from '@/lib/competitions/round-redirect';
 import {
   BEST_THIRDS_SLUG,
   GROUP_STAGE_TEMPLATE_IDS,
@@ -89,4 +90,32 @@ export function competitionRoundSlugs(
     if (format?.thirdPlaceMatch) available.add(THIRD_PLACE_SLUG);
   }
   return { available, indexable };
+}
+
+/** Find the existing round page containing this fixture, using the same labels as the round index. */
+export function competitionFixtureRoundSlug(
+  competitionId: number,
+  seasonYear: number,
+  snapshot: CompetitionRoundSnapshot,
+  fixture: CompetitionRoundSnapshot['rounds'][number],
+): string | null {
+  const label = fixture.round?.trim();
+  if (!label) return null;
+  const { available } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
+  if (snapshot.type === 'League') {
+    // League round pages filter by the stored number, even for a named play-off stage.
+    const slug = String(fixture.roundNumber ?? '');
+    return available.has(slug) ? slug : null;
+  }
+  const [round] = buildCupRounds(
+    competitionId,
+    seasonYear,
+    [],
+    [{ round: label, roundNumber: fixture.roundNumber ?? 0 }],
+  );
+  if (!round) return null;
+  const slug = resolveRedirectRoundSlug(competitionId, round.slug, seasonYear) ?? round.slug;
+  const groupSlug = groupStageRoundSlug(slug);
+  if (available.has(groupSlug)) return groupSlug;
+  return available.has(slug) ? slug : null;
 }

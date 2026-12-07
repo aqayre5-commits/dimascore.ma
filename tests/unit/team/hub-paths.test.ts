@@ -10,6 +10,7 @@ import {
   teamHref,
   teamHubKind,
   teamHubRenderPath,
+  teamDocumentPathWithoutTrailingSlash,
   TAB_SEGMENTS,
 } from '@/lib/team/hub-paths';
 import { parseEntityPath } from '@/lib/seo/entity-http';
@@ -19,10 +20,10 @@ import nationalSquadRoutes from '@/lib/team/national-squad-routes.json';
 
 describe('team hub paths', () => {
   it('builds shared Latin club and national-team paths', () => {
-    expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/teams/england/arsenal-42/squad');
+    expect(hubPath('en', 'club', 'arsenal-42', 'squad')).toBe('/en/team/england/arsenal-42/squad');
     expect(hubPath('fr', 'national', 'france-2', 'stats')).toBe('/fr/team/france/men/player-stats');
-    expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/teams/england/arsenal-42');
-    expect(hubPath('ar', 'club', 'arsenal-42', 'squad')).toBe('/ar/teams/england/arsenal-42/squad');
+    expect(hubPath('fr', 'club', 'arsenal-42')).toBe('/fr/team/england/arsenal-42');
+    expect(hubPath('ar', 'club', 'arsenal-42', 'squad')).toBe('/ar/team/england/arsenal-42/squad');
   });
 
   it.each([
@@ -81,8 +82,8 @@ describe('team hub paths', () => {
     expect(hubPath('ar', 'national', 'tunisia-w-14463', 'matches')).toBe(
       '/ar/team/tunisia/women/matches',
     );
-    expect(parseTeamRequest('/en/team/algeria/women-u20')?.tab).toBeNull();
-    expect(parseTeamRequest('/fr/team/tunisia/constructor')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/team/algeria/women-u20')?.kind).toBe('club');
+    expect(parseTeamRequest('/fr/team/tunisia/constructor')?.kind).toBe('club');
   });
 
   it('round-trips every published national profile using its unique stable ID in all locales', () => {
@@ -123,10 +124,10 @@ describe('team hub paths', () => {
   });
 
   it('keeps the requested Wydad URL tied to the correct club ID', () => {
-    expect(hubPath('ar', 'club', 'wydad-ac-968')).toBe('/ar/teams/morocco/wydad-ac');
-    expect(hubPath('fr', 'club', 'wydad-ac')).toBe('/fr/teams/morocco/wydad-ac');
+    expect(hubPath('ar', 'club', 'wydad-ac-968')).toBe('/ar/team/morocco/wydad-ac');
+    expect(hubPath('fr', 'club', 'wydad-ac')).toBe('/fr/team/morocco/wydad-ac');
     expect(hubPath('fr', 'club', 'another-wydad-1900000795')).toBe(
-      '/fr/teams/another-wydad-1900000795',
+      '/fr/team/another-wydad-1900000795',
     );
     expect(requestedTeamSlug('wydad-ac')).toBe('968');
     expect(teamHubRenderPath('ar', 'club', 'wydad-ac-968', 'squad')).toBe(
@@ -135,12 +136,19 @@ describe('team hub paths', () => {
   });
 
   it('distinguishes country-based club pages from old flat pages with tabs', () => {
-    expect(parseTeamRequest('/ar/teams/morocco/wydad-ac/squad')).toMatchObject({
+    const wydad = {
       kind: 'club',
       slug: 'wydad-ac',
       clubCountry: 'morocco',
       tab: 'squad',
+    };
+    expect(parseTeamRequest('/ar/team/morocco/wydad-ac/squad')).toMatchObject({
+      ...wydad,
       alias: false,
+    });
+    expect(parseTeamRequest('/ar/teams/morocco/wydad-ac/squad')).toMatchObject({
+      ...wydad,
+      alias: true,
     });
     expect(parseTeamRequest('/fr/teams/wydad-ac/effectif')).toMatchObject({
       kind: 'club',
@@ -158,7 +166,7 @@ describe('team hub paths', () => {
 
   it('uses the recorded country for clubs added after the published inventory', () => {
     const path = hubPath('ar', 'club', 'new-club-1900000000', 'squad', 'GB-WLS');
-    expect(path).toBe('/ar/teams/wales/new-club-1900000000/squad');
+    expect(path).toBe('/ar/team/wales/new-club-1900000000/squad');
     expect(parseHubPath(path)).toEqual({
       locale: 'ar',
       kind: 'club',
@@ -167,7 +175,7 @@ describe('team hub paths', () => {
       tab: 'squad',
     });
     expect(hubPath('fr', 'club', 'arsenal-42', 'matches', 'MA')).toBe(
-      '/fr/teams/england/arsenal-42/matches',
+      '/fr/team/england/arsenal-42/matches',
     );
   });
 
@@ -274,7 +282,7 @@ describe('team hub paths', () => {
       tab: 'squad',
       alias: true,
     });
-    expect(parseTeamRequest('/en/team/morocco/men-u99')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/team/morocco/men-u99')?.kind).toBe('club');
     expect(parseTeamRequest('/en/team/morocco/men/matches/extra')?.tab).toBeNull();
     expect(parseTeamRequest('/en/team/france/men')).toMatchObject({
       kind: 'national',
@@ -282,13 +290,24 @@ describe('team hub paths', () => {
       tab: 'overview',
       alias: false,
     });
-    expect(parseTeamRequest('/en/team/unknown-country/men')).toBeNull();
+    expect(parseTeamRequest('/en/team/unknown-country/men')).toMatchObject({
+      kind: 'club',
+      clubCountry: 'unknown-country',
+    });
     expect(parseTeamRequest('/en/club/arsenal-42/nope')?.tab).toBeNull();
     expect(parseTeamRequest('/en/club/arsenal-42/squad/nope')?.tab).toBeNull();
     expect(parseTeamRequest('/en/equipe/old-directory/arsenal-42')?.tab).toBeNull();
     expect(parseTeamRequest('/en/club/%2Farsenal-42')?.tab).toBeNull();
     expect(parseTeamRequest('/en/club/%E0%A4%A')?.tab).toBeNull();
     expect(parseTeamRequest('/en/joueur/some-player-42')).toBeNull();
+  });
+
+  it('strips a trailing slash from profile documents while leaving directories alone', () => {
+    expect(teamDocumentPathWithoutTrailingSlash('/fr/teams/england/arsenal-42/effectif/')).toBe(
+      '/fr/teams/england/arsenal-42/effectif',
+    );
+    expect(teamDocumentPathWithoutTrailingSlash('/fr/team/england/arsenal-42/squad')).toBeNull();
+    expect(teamDocumentPathWithoutTrailingSlash('/en/teams/')).toBeNull();
   });
 
   it('maps the earlier #hash links of every locale', () => {

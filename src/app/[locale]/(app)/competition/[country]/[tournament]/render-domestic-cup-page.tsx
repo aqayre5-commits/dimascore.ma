@@ -33,6 +33,7 @@ import { getStandings } from '@/lib/db/queries';
 import { supportsCompetitionXI } from '@/lib/competitions/competition-xi-rounds';
 import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
+import { buildCupRounds } from '@/lib/competitions/domestic-ties';
 import { verifiedFifaU20GroupStandings } from '@/lib/competitions/fifa-u20-group-standings';
 import {
   competitionHomeCards,
@@ -42,6 +43,7 @@ import {
   GROUP_STAGE_TEMPLATE_IDS,
   SINGLE_YEAR_EDITION_IDS,
   editionYearLabel,
+  groupStageRoundSlug,
 } from '@/lib/competitions/group-stage';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
@@ -50,8 +52,9 @@ import { toSiteDateKey, INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
 import { competitionHubDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
+import { localizeRound } from '@/lib/i18n/feed-labels';
 import { mcFont } from '@/components/match/centre/font';
-import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
@@ -258,6 +261,15 @@ export async function renderDomesticCupPage(
     ? editionYearLabel(competition.id, seasonYear)
     : formatSeasonLabel(seasonYear);
 
+  const editionPath = competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
+  const storedRound = initialRoundSlug
+    ? buildCupRounds(competition.id, seasonYear, [], rounds).find(
+        ({ slug }) => (groupMode ? groupStageRoundSlug(slug) : slug) === initialRoundSlug,
+      )
+    : undefined;
+  const roundTitle = initialRoundSlug
+    ? localizeRound(storedRound?.label ?? initialRoundSlug.replace(/-/g, ' '), locale)
+    : null;
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName
@@ -270,7 +282,8 @@ export async function renderDomesticCupPage(
           },
         ]
       : []),
-    { label: competitionName },
+    { label: competitionName, href: roundTitle ? editionPath : undefined },
+    ...(roundTitle ? [{ label: roundTitle }] : []),
   ];
 
   const hashes = CUP_TAB_HASHES[locale];
@@ -288,7 +301,6 @@ export async function renderDomesticCupPage(
       isNational: team.isNational,
     }))
     .sort((first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id);
-  const editionPath = competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
   const bracketHref =
     qualifyingOnly || supportsCompetitionBracket(competition.id) ? `${editionPath}/bracket` : null;
   const suffix = bracket ? '/bracket' : initialRoundSlug ? `/round/${initialRoundSlug}` : '';
@@ -317,6 +329,7 @@ export async function renderDomesticCupPage(
       />
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
+          {roundTitle && <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />}
           <DomesticCupPage
             locale={locale}
             competitionId={competition.id}

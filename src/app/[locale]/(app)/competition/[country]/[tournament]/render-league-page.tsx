@@ -54,6 +54,8 @@ import { competitionHubDisplayName, competitionHeading } from '@/lib/competition
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { teamLabel } from '@/lib/i18n/localized-names';
+import { localizeRound } from '@/lib/i18n/feed-labels';
+import { matchweekNumber } from '@/lib/match/match-view';
 import { mcFont } from '@/components/match/centre/font';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
@@ -254,7 +256,13 @@ export async function renderLeaguePage(
   const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
   const isBotola2 = competition.id === LEAGUE_IDS.BOTOLA_2;
   const showRoundNavigation = isBotolaPilot || isBotola2;
-  const showRoundBreadcrumb = requestedRound != null && (isBotola || isBotola2);
+  const storedRound = rounds.find(({ roundNumber }) => roundNumber === requestedRound)?.round;
+  const roundTitle =
+    requestedRound == null
+      ? null
+      : storedRound && matchweekNumber(storedRound) == null
+        ? localizeRound(storedRound, locale)
+        : tL('roundNumber', { n: requestedRound });
   const editionPath = isBotolaPilot
     ? BOTOLA_COMPETITION_HUB[locale]
     : competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
@@ -274,11 +282,8 @@ export async function renderLeaguePage(
             ),
           },
         ]
-      : showRoundBreadcrumb
-        ? [
-            { label: competitionName, href: editionPath },
-            { label: tL('roundNumber', { n: requestedRound }) },
-          ]
+      : roundTitle
+        ? [{ label: competitionName, href: editionPath }, { label: roundTitle }]
         : [{ label: competitionName }]),
   ];
 
@@ -333,7 +338,7 @@ export async function renderLeaguePage(
     <>
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          {(showRoundNavigation || showRoundBreadcrumb || section) && (
+          {(showRoundNavigation || roundTitle || section) && (
             <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           )}
           <CompetitionPage
