@@ -573,7 +573,8 @@
 .pl-matchweek-picker {
   display: flex;
   justify-content: center;
-  padding-block: 4px 10px;
+  padding-block-start: 4px;
+  margin-block-end: -8px;
 }
 
 .pl-matchweek-controls {
