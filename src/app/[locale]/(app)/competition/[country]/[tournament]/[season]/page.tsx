@@ -25,6 +25,7 @@ import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
 import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { requirePublicEdition } from '@/lib/competitions/season-redirect';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent, resolveEntry } from '../competition-content';
 
 interface PageProps {
@@ -106,6 +107,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: 'DimaScore',
       locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
       type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
     },
   };
 }

@@ -14,7 +14,6 @@ import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
-import { BASE_URL } from '@/lib/constants/site';
 import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
 import {
   BOTOLA_2_COMPETITION_ID,
@@ -32,8 +31,6 @@ import { CompetitionContent, resolveEntry } from './competition-content';
 interface PageProps {
   params: Promise<{ locale: string; country: string; tournament: string }>;
 }
-
-const baseUrl = BASE_URL;
 
 // ── Static params ──
 // Prebuild the top competitions (default season) so navigation to them serves a
@@ -63,10 +60,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!entry) notFound();
   const alternates = competitionAlternates(entry, typedLocale);
 
+  // This route's opengraph-image file supplies the generated competition artwork.
   const cupContent = findCupContentBySlug(tournament);
   if (cupContent) {
     const meta = cupContent.meta[typedLocale];
-    const pageUrl = alternates.canonical;
     const namedEdition = findEditionYearBySlug(entry.competitionId, entry.slugs.en);
     const indexable =
       namedEdition === undefined ||
@@ -80,16 +77,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       openGraph: {
         title: meta.title,
         description: meta.description,
-        url: pageUrl,
+        url: alternates.canonical,
         siteName: 'DimaScore',
         locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
         type: 'website',
-        images: [
-          {
-            url: `${baseUrl}/og/${cupContent.titles.en.toLowerCase().replace(/\s+/g, '-')}.png`,
-            alt: cupContent.titles[typedLocale],
-          },
-        ],
       },
       twitter: {
         card: 'summary_large_image' as const,
@@ -154,11 +145,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     }
   }
 
+  const pageTitle = title ?? displayName;
   return {
-    title: title ?? displayName,
+    title: pageTitle,
     description,
     alternates,
     robots: { index: indexable, follow: true },
+    openGraph: {
+      title: pageTitle,
+      description,
+      url: alternates.canonical,
+      siteName: 'DimaScore',
+      locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
+      type: 'website',
+    },
   };
 }
 

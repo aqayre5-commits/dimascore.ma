@@ -89,6 +89,7 @@ export interface CompetitionPageProps {
   initialTab?: 'overview' | 'fixtures';
   section?: CompetitionTab;
   sectionAnchors?: readonly string[];
+  roundLinks?: ReactNode;
   clubs: CompetitionClub[];
   tableCaption?: string;
   homeCards: CompetitionHomeCards;
@@ -161,6 +162,7 @@ export function CompetitionPage({
   initialTab = 'overview',
   section,
   sectionAnchors = [],
+  roundLinks,
   clubs,
   tableCaption,
   homeCards,
@@ -364,6 +366,7 @@ export function CompetitionPage({
                     ))
                   )}
                 </section>
+                {tab !== 'fixtures' && roundLinks}
               </div>
               <div className="pl-side">
                 <section className="pl-summary">
@@ -442,6 +445,7 @@ export function CompetitionPage({
                     </div>
                   ))
                 )}
+                {(section === 'fixtures' || tab === 'fixtures') && roundLinks}
               </div>
               <aside className="pl-side pl-aux-desktop">{rail}</aside>
             </div>

@@ -15,16 +15,28 @@ function directoryAlternates(path: (locale: Locale) => string, locale: Locale) {
   };
 }
 
+const ogLocales: Record<Locale, string> = { en: 'en', fr: 'fr_MA', ar: 'ar_MA' };
+
 export async function directoryIndexMetadata(locale: Locale): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'countryDirectory' });
+  const title = t('countriesTitle');
+  const description = t('countriesDescription');
+  const alternates = directoryAlternates(countriesDirectoryPath, locale);
   return {
-    title: t('countriesTitle'),
-    description: t('countriesDescription'),
-    alternates: directoryAlternates(countriesDirectoryPath, locale),
+    title,
+    description,
+    alternates,
+    openGraph: {
+      title,
+      description,
+      url: alternates.canonical,
+      siteName: 'DimaScore',
+      locale: ogLocales[locale],
+      type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
+    },
   };
 }
-
-const ogLocales: Record<Locale, string> = { en: 'en', fr: 'fr_MA', ar: 'ar_MA' };
 
 export async function countryDirectoryMetadata(
   locale: Locale,

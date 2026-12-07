@@ -1,3 +1,4 @@
+import type { ResolvingMetadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { competitionRoundMetadata } from '@/lib/seo/competition-round-metadata';
@@ -13,13 +14,11 @@ export function botolaRoundPage(expectedLocale: 'ar' | 'fr') {
     return round;
   };
   return {
-    async generateMetadata(props: RoundProps) {
-      return competitionRoundMetadata(
-        expectedLocale,
-        'botola-pro',
-        await getRound(props),
-        BOTOLA_URL_SEASON,
-      );
+    async generateMetadata(props: RoundProps, parent: ResolvingMetadata) {
+      return competitionRoundMetadata(expectedLocale, 'botola-pro', await getRound(props), {
+        year: BOTOLA_URL_SEASON,
+        parent,
+      });
     },
     async Page(props: RoundProps) {
       const round = await getRound(props);

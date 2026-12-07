@@ -16,6 +16,7 @@ import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import { getCompetitionRouteRounds } from '@/lib/seo/competition-round-metadata';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent } from './competition-content';
 
 export interface BracketParams {
@@ -70,7 +71,12 @@ export async function competitionBracketMetadata(
       index: editionIndexable && Array.from(indexable).some((slug) => pathSlot(slug) != null),
       follow: true,
     },
-    openGraph: { title, url: alternates.canonical, type: 'website' },
+    openGraph: {
+      title,
+      url: alternates.canonical,
+      type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
+    },
   };
 }
 

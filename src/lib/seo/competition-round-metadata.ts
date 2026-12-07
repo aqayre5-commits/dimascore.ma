@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, ResolvingMetadata } from 'next';
 import { cacheLife } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -13,6 +13,7 @@ import { competitionAlternates } from './competition-canonical';
 import { isCompetitionEditionIndexable } from './competition-season-indexability';
 import { competitionRoundSlugs } from './competition-rounds';
 import { lookupCompetitionRounds } from './competition-season-lookup';
+import { DEFAULT_SHARE_IMAGE } from './default-share-image';
 
 export async function getCompetitionRouteRounds(competitionId: number, year: number) {
   'use cache';
@@ -24,7 +25,7 @@ export async function competitionRoundMetadata(
   locale: Locale,
   tournament: string,
   round: string,
-  requestedYear?: number,
+  options?: { year?: number; parent?: ResolvingMetadata },
 ): Promise<Metadata> {
   const entry = resolveCompetitionEntry(tournament);
   if (!entry) notFound();
@@ -32,14 +33,15 @@ export async function competitionRoundMetadata(
   const namedYear = findEditionYearBySlug(competitionId, entry.slugs.en);
   const { seasonYear, currentSeasonYear, requestedOutOfWindow } = await resolveCompetitionSeason(
     competitionId,
-    requestedYear ?? namedYear ?? null,
+    options?.year ?? namedYear ?? null,
   );
   if (seasonYear == null || requestedOutOfWindow) notFound();
-  const [snapshot, tCup, tMenu, editionIndexable] = await Promise.all([
+  const [snapshot, tCup, tMenu, editionIndexable, parentMetadata] = await Promise.all([
     getCompetitionRouteRounds(competitionId, seasonYear),
     getTranslations({ locale, namespace: 'domesticCup' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
     isCompetitionEditionIndexable(competitionId, seasonYear),
+    options?.parent,
   ]);
   const { available, indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
   if (!available.has(round)) notFound();
@@ -49,15 +51,25 @@ export async function competitionRoundMetadata(
   const edition = SINGLE_YEAR_EDITION_IDS.has(competitionId)
     ? editionYearLabel(competitionId, seasonYear)
     : formatSeasonLabel(seasonYear);
+  const title = `${tMenu(entry.labelKey)} ${edition} · ${label}`;
+  const alternates = competitionAlternates(
+    entry,
+    locale,
+    seasonYear,
+    currentSeasonYear,
+    `/round/${round}`,
+  );
+  const images = parentMetadata?.openGraph?.images;
   return {
-    title: `${tMenu(entry.labelKey)} ${edition} · ${label}`,
-    alternates: competitionAlternates(
-      entry,
-      locale,
-      seasonYear,
-      currentSeasonYear,
-      `/round/${round}`,
-    ),
+    title,
+    alternates,
     robots: { index: editionIndexable && indexable.has(round), follow: true },
+    openGraph: {
+      title,
+      url: alternates.canonical,
+      siteName: 'DimaScore',
+      type: 'website',
+      images: images?.length ? images : [DEFAULT_SHARE_IMAGE],
+    },
   };
 }
