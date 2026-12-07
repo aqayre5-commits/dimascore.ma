@@ -270,6 +270,7 @@ export function CompetitionPage({
       setRound(selected ?? defaultRound);
     }
     window.addEventListener('popstate', restoreMatchweek);
+    restoreMatchweek();
     return () => window.removeEventListener('popstate', restoreMatchweek);
   }, [defaultRound, usesMatchweekNavigation]);
 
