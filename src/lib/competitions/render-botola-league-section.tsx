@@ -9,6 +9,7 @@ export async function renderBotolaLeagueSection(
   locale: Locale,
   section: 'fixtures' | 'standings',
   anchors: readonly string[],
+  selectedMatchweek?: number,
 ) {
   const entry = findEntryByCompetitionId(competitionId);
   const competition = await getCachedCompetition(competitionId);
@@ -17,5 +18,6 @@ export async function renderBotolaLeagueSection(
   return renderLeaguePage(competition, entry, locale, locale, undefined, undefined, {
     section,
     anchors,
+    selectedMatchweek,
   });
 }

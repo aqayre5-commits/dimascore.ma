@@ -7,6 +7,11 @@ import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
+import {
+  MATCHWEEK_QUERY_PARAM,
+  type MatchweekQuery,
+  parseMatchweekQueryValue,
+} from '@/lib/competitions/matchweek-query';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
@@ -27,6 +32,7 @@ import '@/components/league/competition-page.css';
 
 interface Props {
   params: Promise<{ locale: string; tournament: string; tab: string; edition?: string[] }>;
+  searchParams: Promise<MatchweekQuery>;
 }
 
 const load = cache(
@@ -115,7 +121,7 @@ async function route(params: Props['params']) {
   };
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
   const { data } = await route(params);
   return {
     title: data.heading,
@@ -131,10 +137,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function LeagueViewPage({ params }: Props) {
+export default async function LeagueViewPage({ params, searchParams }: Props) {
   const locale = requireLocale((await params).locale);
   setRequestLocale(locale);
   const { tab, data } = await route(params);
+  const selectedMatchweek =
+    tab === 'fixtures'
+      ? parseMatchweekQueryValue((await searchParams)[MATCHWEEK_QUERY_PARAM])
+      : undefined;
   const statsExtras = data.cards?.map((players, index) => {
     const title = data.t(index === 0 ? 'yellowCards' : 'redCards');
     return <PlayerRanking key={title} title={title} players={players} locale={locale} />;
@@ -164,6 +174,6 @@ export default async function LeagueViewPage({ params }: Props) {
     locale,
     String(data.seasonYear),
     undefined,
-    { section: tab, statsExtras, fixtureList },
+    { section: tab, statsExtras, fixtureList, selectedMatchweek },
   );
 }

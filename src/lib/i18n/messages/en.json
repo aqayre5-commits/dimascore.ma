@@ -794,6 +794,7 @@
     "round": "Round",
     "prevRound": "Previous round",
     "nextRound": "Next round",
+    "selectMatchweek": "Select matchweek",
     "noFixtures": "No matches scheduled for this round",
     "team": "Team",
     "colPlayed": "P",

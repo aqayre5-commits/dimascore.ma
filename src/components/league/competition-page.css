@@ -570,6 +570,78 @@
   white-space: nowrap;
 }
 
+.pl-matchweek-picker {
+  display: flex;
+  justify-content: center;
+  padding-block: 4px 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.pl-matchweek-controls {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: min(100%, 220px);
+  max-inline-size: 100%;
+}
+
+.pl-matchweek-controls > .ds-period {
+  flex: 1 1 auto;
+  border-radius: 0;
+}
+
+.pl-matchweek-controls > .ds-period > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-matchweek-controls > .ds-period > select {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.pl .pl-matchweek-controls > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--hit, 44px);
+  min-block-size: 44px;
+  border: 1px solid var(--border);
+  background: var(--field);
+}
+
+.pl .pl-matchweek-controls > button:first-child {
+  border-inline-end: 0;
+  border-start-start-radius: 6px;
+  border-end-start-radius: 6px;
+}
+
+.pl .pl-matchweek-controls > button:last-child {
+  border-inline-start: 0;
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
+}
+
+.pl .pl-matchweek-controls > button:enabled:hover,
+.pl-matchweek-controls > .ds-period:hover {
+  background: var(--hover);
+}
+
+.pl-matchweek-controls > button:focus-visible,
+.pl-matchweek-controls > .ds-period:focus-within {
+  position: relative;
+  z-index: 1;
+}
+
+.pl .pl-matchweek-controls > button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pl-matchweek-controls:dir(rtl) > button svg {
+  transform: scaleX(-1);
+}
+
 /* ── Featured match ── */
 
 .pl-board {

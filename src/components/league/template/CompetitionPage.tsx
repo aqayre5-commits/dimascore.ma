@@ -9,7 +9,12 @@ import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-c
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
 import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
+import {
+  MATCHWEEK_QUERY_PARAM,
+  parseMatchweekQueryValue,
+} from '@/lib/competitions/matchweek-query';
 import { LeagueNavigation } from './LeagueNavigation';
+import { LeagueMatchweekPicker } from './LeagueMatchweekPicker';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
@@ -85,6 +90,7 @@ export interface CompetitionPageProps {
   standings: StandingRow[];
   rounds: RoundInfo[];
   defaultRound: number;
+  selectedMatchweek?: number;
   sectionHrefs?: Partial<Record<TabKey, string>>;
   initialTab?: 'overview' | 'fixtures';
   section?: CompetitionTab;
@@ -158,6 +164,7 @@ export function CompetitionPage({
   standings,
   rounds,
   defaultRound,
+  selectedMatchweek,
   sectionHrefs,
   initialTab = 'overview',
   section,
@@ -200,7 +207,8 @@ export function CompetitionPage({
     ? day
     : defaultDayKey(patched, timeZone ? now : new Date(), timeZone);
   const [filter, setFilter] = useState<FixtureFilter>('all');
-  const [round, setRound] = useState(defaultRound);
+  const usesMatchweekNavigation = section === 'fixtures';
+  const [round, setRound] = useState(selectedMatchweek ?? defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
 
   const matchweeks = useMemo(
@@ -215,7 +223,13 @@ export function CompetitionPage({
       }),
     [patched, rounds, locale, t, tTracker, isBotolaLeague],
   );
-  const currentWeek = matchweeks.find((w) => w.roundNumber === round) ?? matchweeks[0];
+  const currentWeek =
+    matchweeks.find((w) => w.roundNumber === round) ??
+    (usesMatchweekNavigation
+      ? matchweeks.find((w) => w.roundNumber === defaultRound)
+      : undefined) ??
+    matchweeks[0];
+  const fixtureRound = usesMatchweekNavigation ? (currentWeek?.roundNumber ?? defaultRound) : round;
 
   const dayFixtures = useMemo(
     () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
@@ -226,9 +240,9 @@ export function CompetitionPage({
     const inWeek =
       ids.size > 0
         ? patched.filter((f) => ids.has(f.id))
-        : patched.filter((f) => f.roundNumber === round);
+        : patched.filter((f) => f.roundNumber === fixtureRound);
     return filterFixtures(inWeek, filter, now);
-  }, [patched, currentWeek, round, filter, now]);
+  }, [patched, currentWeek, fixtureRound, filter, now]);
   const weekGroups = useMemo(
     () => groupFixturesByDay(weekFixtures, timeZone),
     [weekFixtures, timeZone],
@@ -247,6 +261,24 @@ export function CompetitionPage({
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
   }, [hashes, section]);
+
+  useEffect(() => {
+    if (!usesMatchweekNavigation) return;
+    function restoreMatchweek() {
+      const values = new URLSearchParams(window.location.search).getAll(MATCHWEEK_QUERY_PARAM);
+      const selected = parseMatchweekQueryValue(values.length === 1 ? values[0] : undefined);
+      setRound(selected ?? defaultRound);
+    }
+    window.addEventListener('popstate', restoreMatchweek);
+    return () => window.removeEventListener('popstate', restoreMatchweek);
+  }, [defaultRound, usesMatchweekNavigation]);
+
+  function selectMatchweek(roundNumber: number) {
+    const url = new URL(window.location.href);
+    url.searchParams.set(MATCHWEEK_QUERY_PARAM, String(roundNumber));
+    window.history.pushState(null, '', url);
+    setRound(roundNumber);
+  }
 
   const select = useCallback(
     (key: TabKey) => {
@@ -402,30 +434,39 @@ export function CompetitionPage({
             <div className="pl-mobile-top">{rail}</div>
             <div className="pl-layout">
               <div className="pl-main">
-                <div
-                  className={
-                    isBotolaLeague
-                      ? 'ds-fixture-toolbar ds-fixture-toolbar--round-label'
-                      : 'ds-fixture-toolbar'
-                  }
-                >
-                  <CompetitionFixtureFilters value={filter} onChange={setFilter} />
-                  {currentWeek && (
-                    <PeriodSelect
-                      value={String(currentWeek.roundNumber)}
-                      onChange={(v) => setRound(Number(v))}
-                      display={
-                        isBotolaLeague
-                          ? currentWeek.openLabel
-                          : currentWeek.rangeLabel || currentWeek.openLabel
-                      }
-                    >
-                      {matchweeks.map((w) => (
-                        <option key={w.roundNumber} value={w.roundNumber}>
-                          {w.openLabel}
-                        </option>
-                      ))}
-                    </PeriodSelect>
+                <div>
+                  <div
+                    className={
+                      isBotolaLeague
+                        ? 'ds-fixture-toolbar ds-fixture-toolbar--round-label'
+                        : 'ds-fixture-toolbar'
+                    }
+                  >
+                    <CompetitionFixtureFilters value={filter} onChange={setFilter} />
+                    {currentWeek && !usesMatchweekNavigation && (
+                      <PeriodSelect
+                        value={String(currentWeek.roundNumber)}
+                        onChange={(v) => setRound(Number(v))}
+                        display={
+                          isBotolaLeague
+                            ? currentWeek.openLabel
+                            : currentWeek.rangeLabel || currentWeek.openLabel
+                        }
+                      >
+                        {matchweeks.map((w) => (
+                          <option key={w.roundNumber} value={w.roundNumber}>
+                            {w.openLabel}
+                          </option>
+                        ))}
+                      </PeriodSelect>
+                    )}
+                  </div>
+                  {currentWeek && usesMatchweekNavigation && (
+                    <LeagueMatchweekPicker
+                      weeks={matchweeks}
+                      current={currentWeek}
+                      onChange={selectMatchweek}
+                    />
                   )}
                 </div>
                 {weekGroups.length === 0 ? (

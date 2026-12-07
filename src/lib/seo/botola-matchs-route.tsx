@@ -5,6 +5,11 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { renderBotolaLeagueSection } from '@/lib/competitions/render-botola-league-section';
+import {
+  MATCHWEEK_QUERY_PARAM,
+  type MatchweekQuery,
+  parseMatchweekQueryValue,
+} from '@/lib/competitions/matchweek-query';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
   BOTOLA_MATCHS_SLUGS,
@@ -47,15 +52,23 @@ export async function generateBotolaMatchsMetadata(locale: string): Promise<Meta
   };
 }
 
-export async function renderBotolaMatchsRoute(locale: string, routeSlug: string) {
+export async function renderBotolaMatchsRoute(
+  locale: string,
+  routeSlug: string,
+  searchParams: Promise<MatchweekQuery>,
+) {
   const typed = locale as Locale;
   const canonicalSlug = BOTOLA_MATCHS_SLUGS[typed];
   if (canonicalSlug && canonicalSlug !== routeSlug) {
     permanentRedirect(botolaMatchsPath(typed));
   }
   setRequestLocale(locale);
-  return renderBotolaLeagueSection(LEAGUE_IDS.BOTOLA_PRO_1, typed, 'fixtures', [
-    botolaMatchsEmbedHash(typed),
-    ...botolaMatchsEmbedHashAliases(typed),
-  ]);
+  const selectedMatchweek = parseMatchweekQueryValue((await searchParams)[MATCHWEEK_QUERY_PARAM]);
+  return renderBotolaLeagueSection(
+    LEAGUE_IDS.BOTOLA_PRO_1,
+    typed,
+    'fixtures',
+    [botolaMatchsEmbedHash(typed), ...botolaMatchsEmbedHashAliases(typed)],
+    selectedMatchweek,
+  );
 }

@@ -794,6 +794,7 @@
     "round": "Journée",
     "prevRound": "Journée précédente",
     "nextRound": "Journée suivante",
+    "selectMatchweek": "Choisir une journée",
     "noFixtures": "Aucun match programmé pour cette journée",
     "team": "Équipe",
     "colPlayed": "J",

@@ -178,6 +178,7 @@ export async function renderLeaguePage(
   roundSlug?: string,
   view?: {
     section: CompetitionTab;
+    selectedMatchweek?: number;
     anchors?: readonly string[];
     statsExtras?: ReactNode;
     fixtureList?: ReactNode;
@@ -416,6 +417,7 @@ export async function renderLeaguePage(
             standings={standings}
             rounds={rounds}
             defaultRound={requestedRound ?? currentRound ?? 1}
+            selectedMatchweek={view?.selectedMatchweek}
             initialTab={requestedRound == null ? 'overview' : 'fixtures'}
             section={section}
             sectionAnchors={view?.anchors}

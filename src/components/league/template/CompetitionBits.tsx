@@ -207,12 +207,14 @@ export function PeriodSelect({
   value,
   onChange,
   labelledBy,
+  ariaLabel,
   children,
   display,
 }: {
   value: string;
   onChange: (value: string) => void;
   labelledBy?: string;
+  ariaLabel?: string;
   display: string;
   children: ReactNode;
 }) {
@@ -222,7 +224,12 @@ export function PeriodSelect({
       <svg viewBox="0 0 12 12" aria-hidden="true">
         <path d="M2.5 4.5L6 8l3.5-3.5" />
       </svg>
-      <select aria-labelledby={labelledBy} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select
+        aria-labelledby={labelledBy}
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
         {children}
       </select>
     </label>
