@@ -42,17 +42,17 @@ const WC_2026: CupContent = {
     fr: {
       title: 'Coupe du Monde 2026 — Calendrier, groupes, classement et phase finale',
       description:
-        "Suivez la Coupe du Monde FIFA 2026 en direct : calendrier des 104 matchs, les 12 groupes, classement de chaque groupe, phase à élimination directe. Le Maroc dans le Groupe C avec le Brésil, Haïti et l'Écosse.",
+        'Résultats des 104 matchs de la Coupe du Monde FIFA 2026, classements des 12 groupes et tableau des éliminatoires. Retrouvez le Maroc dans le groupe C.',
     },
     en: {
       title: 'FIFA World Cup 2026 — Fixtures, groups, standings and knockout',
       description:
-        'Follow the FIFA World Cup 2026 live: 104-match schedule, 12 groups, standings per group, knockout bracket.',
+        'FIFA World Cup 2026 results for all 104 matches, standings for the 12 groups and the knockout bracket.',
     },
     ar: {
       title: 'كأس العالم 2026 — الجدول، المجموعات، الترتيب ومرحلة الإقصاء',
       description:
-        'تابعوا كأس العالم فيفا 2026 مباشرة: جدول 104 مباريات، 12 مجموعة، ترتيب كل مجموعة، الأدوار الإقصائية. المغرب في المجموعة C مع البرازيل وهايتي واسكتلندا.',
+        'نتائج مباريات كأس العالم فيفا 2026 الـ104، وترتيب المجموعات الـ12، وجدول الأدوار الإقصائية. تابع مسار المغرب في المجموعة الثالثة.',
     },
   },
   intro: {

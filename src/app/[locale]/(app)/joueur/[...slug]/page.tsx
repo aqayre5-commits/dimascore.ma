@@ -73,7 +73,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Index policy (src/lib/seo/indexable.ts): Moroccan nationals, or a current team + current/
   // previous-season stats. Runs the same SQL as the sitemap, so page and sitemap agree.
   const indexable = await isPlayerIndexable(db, player.id, player.slug);
-  const { title, description } = buildPlayerMeta({ player: name, locale });
+  const club = player.currentClub ? teamLabel(player.currentClub, typedLocale) : undefined;
+  const { title, description } = buildPlayerMeta({ player: name, club, locale });
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
   const pageUrl = `${baseUrl}${playerHref(locale, player.slug)}`;

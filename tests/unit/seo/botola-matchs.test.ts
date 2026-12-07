@@ -136,16 +136,12 @@ describe('botola matchs copy', () => {
     expect(packs.ar.h1).toMatch(/مباريات/);
   });
 
-  it('meta descriptions mention today / upcoming / LIVE', () => {
-    expect(packs.fr.metaDescription).toMatch(/aujourd’hui|aujourd'hui/i);
-    expect(packs.fr.metaDescription).toMatch(/prochains/i);
-    expect(packs.fr.metaDescription).toMatch(/LIVE/);
-    expect(packs.en.metaDescription).toMatch(/today/i);
-    expect(packs.en.metaDescription).toMatch(/upcoming/i);
-    expect(packs.en.metaDescription).toMatch(/LIVE/);
-    expect(packs.ar.metaDescription).toMatch(/اليوم/);
-    expect(packs.ar.metaDescription).toMatch(/القادمة/);
-    expect(packs.ar.metaDescription).toContain('المباريات الجارية');
+  it('describes the schedule, live scores and kick-off times in each locale', () => {
+    expect(packs.fr.metaDescription).toMatch(/calendrier.*scores en direct.*horaires/i);
+    expect(packs.en.metaDescription).toMatch(/fixtures.*live scores.*kick-off times/i);
+    expect(packs.ar.metaDescription).toMatch(
+      /جدول مباريات.*نتائجها المباشرة.*مواعيد انطلاق المباريات/,
+    );
     expect(packs.ar.metaDescription).not.toContain('البث المباشر');
   });
 

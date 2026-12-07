@@ -18,6 +18,7 @@ import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { parseLeagueSection, type CompetitionTab } from '@/lib/seo/competition-tab-redirects';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
+import { leagueSectionDescription } from '@/lib/seo/hub-metadata';
 import { getHomePlayerStats } from '@/lib/home/player-stats.server';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import type { Locale } from '@/lib/i18n/config';
@@ -96,6 +97,12 @@ const load = cache(
     return {
       t,
       heading,
+      description: leagueSectionDescription({
+        competition: name,
+        seasonLabel,
+        locale,
+        section: tab,
+      }),
       competition,
       entry,
       seasonYear,
@@ -122,10 +129,12 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
   const { data } = await route(params);
   return {
     title: data.heading,
+    description: data.description,
     alternates: data.alternates,
     robots: { index: data.indexable, follow: true },
     openGraph: {
       title: data.heading,
+      description: data.description,
       url: data.alternates.canonical,
       siteName: 'DimaScore',
       type: 'website',

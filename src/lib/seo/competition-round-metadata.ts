@@ -52,6 +52,12 @@ export async function competitionRoundMetadata(
     ? editionYearLabel(competitionId, seasonYear)
     : formatSeasonLabel(seasonYear);
   const title = `${tMenu(entry.labelKey)} ${edition} · ${label}`;
+  const descriptions: Record<Locale, string> = {
+    en: `${title}. Fixtures, results, kick-off times and match details for the round.`,
+    fr: `${title}. Calendrier, horaires, résultats et fiches des matchs de ce tour.`,
+    ar: `${title}. جدول مباريات الجولة ونتائجها ومواعيد انطلاقها وتفاصيلها.`,
+  };
+  const description = indexable.has(round) ? descriptions[locale] : undefined;
   const alternates = competitionAlternates(
     entry,
     locale,
@@ -62,10 +68,12 @@ export async function competitionRoundMetadata(
   const images = parentMetadata?.openGraph?.images;
   return {
     title,
+    description,
     alternates,
     robots: { index: editionIndexable && indexable.has(round), follow: true },
     openGraph: {
       title,
+      description,
       url: alternates.canonical,
       siteName: 'DimaScore',
       type: 'website',

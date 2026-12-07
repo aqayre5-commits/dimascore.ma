@@ -1135,7 +1135,7 @@
   },
   "botolaClassement": {
     "metaTitle": "Classement Botola Pro 2026/27 en direct",
-    "metaDescription": "Classement Botola Pro Inwi 2026/27 en direct — le même tableau que l'onglet Classement de la page compétition. Gratuit, sans cotes. Date de reprise et affiches sur le calendrier.",
+    "metaDescription": "Classement Botola Pro Inwi 2026/27 avec le rang, les points, les matchs joués et la différence de buts de chaque club.",
     "h1": "Classement Botola Pro 2026/27 en direct",
     "breadcrumb": "Classement 2026/27",
     "lead": "Le classement live de la Botola Pro Inwi 2026/27, même source que l'onglet Classement de la page compétition. Couverture gratuite, sans paris ni cotes. Avant la J1, le tableau peut afficher 16 clubs à 0 point. Pour la date de reprise LNFP et les affiches, ouvrez le calendrier 2026/27.",
@@ -1167,7 +1167,7 @@
   },
   "botola2Classement": {
     "metaTitle": "Classement Botola 2 en direct",
-    "metaDescription": "Classement de la Botola 2 ({season}) — le même tableau que l'onglet Classement de la page compétition. Gratuit, sans cotes. Distinct de la Botola Pro.",
+    "metaDescription": "Classement de la Botola Pro 2 pour {season}, avec le rang, les points, les matchs joués et la différence de buts de chaque club.",
     "h1": "Classement Botola 2 en direct",
     "breadcrumb": "Classement Botola 2",
     "lead": "Le classement de la Botola 2 ({season}), même source que l'onglet Classement de la page compétition. Couverture gratuite, sans paris ni cotes. La Botola 2 est le deuxième niveau professionnel, distinct de la Botola Pro.",
@@ -1200,7 +1200,7 @@
   },
   "botolaMatchs": {
     "metaTitle": "Matchs & scores Botola Pro en direct 2026/27",
-    "metaDescription": "Matchs, scores et résultats en direct Botola Pro Inwi 2026/27 — aujourd'hui, prochains et LIVE. Gratuit, sans cotes. Classement et calendrier en lien.",
+    "metaDescription": "Calendrier, scores en direct et résultats de la Botola Pro Inwi 2026/27, avec les horaires et les fiches des matchs.",
     "h1": "Matchs & scores Botola Pro en direct",
     "breadcrumb": "Matchs 2026/27",
     "lead": "Les matchs et scores en direct de la Botola Pro Inwi 2026/27, même source que l'onglet Matchs de la page compétition. Couverture gratuite, sans paris ni cotes. La fenêtre par défaut montre aujourd'hui, les prochains matchs et le LIVE. Pour le tableau, ouvrez le classement ; pour la date de reprise et les affiches, le calendrier 2026/27.",

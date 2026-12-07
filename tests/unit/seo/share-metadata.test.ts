@@ -18,12 +18,18 @@ vi.mock(
   }),
 );
 vi.mock('next-intl/server', () => ({
-  getTranslations: async () => Object.assign((key: string) => key, { has: () => true }),
+  getTranslations: async () =>
+    Object.assign((key: string, values?: { n: number }) => (values ? `${key} ${values.n}` : key), {
+      has: () => true,
+    }),
 }));
 vi.mock('next/cache', () => ({ cacheLife: () => undefined }));
 vi.mock('@/lib/competitions/cached-competition', () => ({
-  getCachedCompetition: async (id: number) =>
-    id === 44 ? { id, type: 'League', name: { en: "Women's Super League" } } : null,
+  getCachedCompetition: async (id: number) => {
+    if (id === 44) return { id, type: 'League', name: { en: "Women's Super League" } };
+    if (id === 953) return { id, type: 'League', name: { en: 'AFCON U23 Qualifiers' } };
+    return null;
+  },
 }));
 vi.mock('@/components/league/template/CompetitionBits', () => ({
   CompetitionMatchRow: () => null,
@@ -36,11 +42,15 @@ vi.mock('@/app/[locale]/(app)/competition/[country]/[tournament]/render-league-p
 }));
 vi.mock('@/lib/home/player-stats.server', () => ({ getHomePlayerStats: async () => [] }));
 vi.mock('@/lib/competitions/league-season-query', () => ({
-  resolveCompetitionSeason: async (_id: number, requestedYear?: number) => ({
-    seasonYear: requestedYear ?? 2026,
-    currentSeasonYear: 2026,
-    requestedOutOfWindow: false,
-  }),
+  resolveCompetitionSeason: async (_id: number, requestedYear?: number) => {
+    const seasonYear = requestedYear ?? 2026;
+    return {
+      seasonYear,
+      currentSeasonYear: 2026,
+      requestedOutOfWindow: false,
+      seasons: [{ year: seasonYear, fixtureCount: 1 }],
+    };
+  },
 }));
 vi.mock('@/lib/competitions/season-redirect', () => ({
   requirePublicEdition: async () => ({ currentSeasonYear: 2026 }),
@@ -101,7 +111,12 @@ describe.each(locales)('Open Graph metadata in %s', (locale) => {
         const path = [...edition, tab].join('/');
         const url = new URL(`/${locale}/competition/england/fa-wsl/${path}`, BASE_URL).href;
         expect(metadata.alternates?.canonical).toBe(url);
-        expect(metadata.openGraph).toMatchObject({ url, images: [DEFAULT_SHARE_IMAGE] });
+        expect(metadata.description).toContain(edition.length ? '2025/26' : '2026/27');
+        expect(metadata.openGraph).toMatchObject({
+          url,
+          description: metadata.description,
+          images: [DEFAULT_SHARE_IMAGE],
+        });
       }
     },
   );
@@ -127,6 +142,22 @@ describe.each(locales)('Open Graph metadata in %s', (locale) => {
       expect(metadata.alternates?.canonical).toBe(url);
       expect(metadata.openGraph).toMatchObject({ url, images: [DEFAULT_SHARE_IMAGE] });
     }
+    expect(round.description).toContain('2026/27 · matchday 8');
+    expect(round.openGraph).toMatchObject({ description: round.description });
+  });
+
+  it('describes the fixtures and results of archived tournament editions', async () => {
+    const edition = await competitionSeasonMetadata({
+      params: Promise.resolve({
+        locale,
+        country: 'world',
+        tournament: 'world-cup',
+        season: '2022',
+      }),
+    });
+    expect(edition.description).toContain('2022');
+    expect(edition.description).not.toEqual(edition.title);
+    expect(edition.openGraph).toMatchObject({ description: edition.description });
   });
 });
 
@@ -140,4 +171,16 @@ it('retains generated competition images when a round defines its own Open Graph
     url: new URL('/en/competition/france/ligue-1/round/8', BASE_URL).href,
     images,
   });
+});
+
+it('uses tournament metadata for national team qualifiers stored as a league', async () => {
+  const metadata = await competitionHubMetadata({
+    params: Promise.resolve({
+      locale: 'en',
+      country: 'africa',
+      tournament: 'afcon-u23-qualifiers',
+    }),
+  });
+  expect(metadata.title).toBe('AFCON U23 Qualifiers 2026/27: results and fixtures');
+  expect(metadata.description).toContain('kick-off times');
 });

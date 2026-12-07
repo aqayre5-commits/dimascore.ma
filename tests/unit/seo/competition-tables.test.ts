@@ -7,7 +7,7 @@ import {
   competitionHeading,
   competitionHubDisplayName,
 } from '@/lib/competitions/display-name';
-import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
+import { buildLeagueMeta, buildPlayerMeta, leagueSectionDescription } from '@/lib/seo/hub-metadata';
 import ar from '@/lib/i18n/messages/ar.json';
 import en from '@/lib/i18n/messages/en.json';
 import fr from '@/lib/i18n/messages/fr.json';
@@ -81,6 +81,24 @@ describe('league hub titles are standings-first in every locale', () => {
       expect(pack.leaguePage.tableHeading).toContain('{competition}');
       expect(pack.leaguePage.tableHeading).toContain('{season}');
     }
+  });
+});
+
+describe('page-specific metadata', () => {
+  it('gives each league section a distinct localized description', () => {
+    const league = { competition: 'Ligue 1', seasonLabel: '2025/26', locale: 'fr' } as const;
+    expect(leagueSectionDescription({ ...league, section: 'fixtures' })).toContain('Calendrier');
+    expect(leagueSectionDescription({ ...league, section: 'standings' })).toContain('points');
+    expect(leagueSectionDescription({ ...league, section: 'stats' })).toContain('statistiques');
+  });
+
+  it('names a known club on a player profile and omits the team for unattached players', () => {
+    expect(
+      buildPlayerMeta({ player: 'Abde Ezzalzouli', club: 'Real Betis', locale: 'en' }).description,
+    ).toContain('Abde Ezzalzouli (Real Betis)');
+    expect(buildPlayerMeta({ player: 'Abde Ezzalzouli', locale: 'en' }).description).toBe(
+      'Abde Ezzalzouli player profile, season stats, recent matches and club career.',
+    );
   });
 });
 
