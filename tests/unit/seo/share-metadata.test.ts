@@ -166,6 +166,25 @@ describe.each(locales)('Open Graph metadata in %s', (locale) => {
   });
 });
 
+it.each([
+  ['en', 'world', 'world-cup', '2018', 'World Cup 2018 — Results and group standings'],
+  ['en', 'world', 'world-cup', '2022', 'World Cup 2022 — Results and group standings'],
+  ['ar', 'europe', 'euro', '2020', 'يورو 2020 — نتائج المباريات'],
+  ['fr', 'europe', 'euro', '2020', 'Euro 2020 — Résultats des matchs'],
+  ['fr', 'africa', 'afcon', '2021', 'CAN 2021 — Résultats des matchs'],
+  ['fr', 'africa', 'afcon', '2023', 'CAN 2023 — Résultats et classements des groupes'],
+  ['en', 'europe', 'euro', '2020', 'euro 2020'],
+])(
+  'uses the expected archive title for %s/%s/%s/%s',
+  async (locale, country, tournament, season, title) => {
+    const metadata = await competitionSeasonMetadata({
+      params: Promise.resolve({ locale, country, tournament, season }),
+    });
+    expect(metadata.title).toBe(title);
+    expect(metadata.openGraph).toMatchObject({ title });
+  },
+);
+
 it('retains generated competition images when a round defines its own Open Graph URL', async () => {
   const images = [
     { url: new URL('/en/competition/france/ligue-1/opengraph-image', BASE_URL).href },

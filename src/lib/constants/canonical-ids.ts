@@ -5,6 +5,8 @@ export const LEAGUE_IDS = {
   TUNISIA_LIGUE_1: 202,
   COUPE_DU_TRONE: 822,
   WORLD_CUP: 1,
+  EURO: 4,
+  AFCON: 6,
 } as const;
 
 export const TEAM_IDS = {

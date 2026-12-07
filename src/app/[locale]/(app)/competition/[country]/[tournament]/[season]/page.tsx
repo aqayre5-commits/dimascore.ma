@@ -5,6 +5,7 @@ import {
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { type Locale } from '@/lib/i18n/config';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { buildLeagueMeta, tournamentDescription } from '@/lib/seo/hub-metadata';
@@ -31,6 +32,23 @@ import { CompetitionContent, resolveEntry } from '../competition-content';
 interface PageProps {
   params: Promise<{ locale: string; country: string; tournament: string; season: string }>;
 }
+
+const ARCHIVE_TITLES: Record<number, Record<number, Partial<Record<Locale, string>>>> = {
+  [LEAGUE_IDS.WORLD_CUP]: {
+    2018: { en: 'World Cup 2018 — Results and group standings' },
+    2022: { en: 'World Cup 2022 — Results and group standings' },
+  },
+  [LEAGUE_IDS.EURO]: {
+    2020: {
+      ar: 'يورو 2020 — نتائج المباريات',
+      fr: 'Euro 2020 — Résultats des matchs',
+    },
+  },
+  [LEAGUE_IDS.AFCON]: {
+    2021: { fr: 'CAN 2021 — Résultats des matchs' },
+    2023: { fr: 'CAN 2023 — Résultats et classements des groupes' },
+  },
+};
 
 // ── Metadata ──
 // Historical-season pages need their own season-specific title + a canonical, else every season of
@@ -83,7 +101,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ? AFCON_U23_QUALIFYING_META[typedLocale]
     : null;
   const title =
-    qualifyingMeta?.title ?? botola2Title ?? botolaProTitle ?? leagueMeta?.title ?? fullName;
+    qualifyingMeta?.title ??
+    botola2Title ??
+    botolaProTitle ??
+    leagueMeta?.title ??
+    ARCHIVE_TITLES[entry.competitionId]?.[seasonYear]?.[typedLocale] ??
+    fullName;
   const description =
     qualifyingMeta?.description ??
     (entry.competitionId === BOTOLA_2_COMPETITION_ID
