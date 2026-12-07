@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { CompetitionMatchRow, PlayerRanking } from '@/components/league/template/CompetitionBits';
+import { PlayerRanking } from '@/components/league/template/CompetitionBits';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
@@ -21,8 +21,6 @@ import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { getHomePlayerStats } from '@/lib/home/player-stats.server';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import type { Locale } from '@/lib/i18n/config';
-import { INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
-import { groupFixturesByDay } from '@/lib/competitions/template-model';
 import {
   getCachedLeagueOverview,
   getCachedLeagueStats,
@@ -102,7 +100,6 @@ const load = cache(
       entry,
       seasonYear,
       cards,
-      fixtures: tab === 'fixtures' ? (overview?.fixtures ?? []) : [],
       indexable: seasonIndexable && hasRecords,
       alternates: competitionAlternates(entry, locale, seasonYear, currentYear, `/${tab}`),
     };
@@ -149,24 +146,6 @@ export default async function LeagueViewPage({ params, searchParams }: Props) {
     const title = data.t(index === 0 ? 'yellowCards' : 'redCards');
     return <PlayerRanking key={title} title={title} players={players} locale={locale} />;
   });
-  const dateLabel = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-    dateStyle: 'full',
-    timeZone: SITE_TZ,
-  });
-  const fixtureDays = groupFixturesByDay(data.fixtures);
-  const fixtureList = fixtureDays.length ? (
-    <details className="pl px-4 py-2 text-sm">
-      <summary className="cursor-pointer">{data.t('seasonFixtures')}</summary>
-      {fixtureDays.map(({ key, fixtures }) => (
-        <section key={key} className="mb-4">
-          <h2 className="ghead">{dateLabel.format(new Date(key + 'T12:00:00Z'))}</h2>
-          {fixtures.map((fixture) => (
-            <CompetitionMatchRow key={fixture.id} fixture={fixture} locale={locale} />
-          ))}
-        </section>
-      ))}
-    </details>
-  ) : null;
   return renderLeaguePage(
     data.competition,
     data.entry,
@@ -174,6 +153,6 @@ export default async function LeagueViewPage({ params, searchParams }: Props) {
     locale,
     String(data.seasonYear),
     undefined,
-    { section: tab, statsExtras, fixtureList, selectedMatchweek },
+    { section: tab, statsExtras, selectedMatchweek },
   );
 }

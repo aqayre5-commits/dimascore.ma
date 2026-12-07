@@ -642,6 +642,10 @@
   transform: scaleX(-1);
 }
 
+.pl:has(> .pl-panels[data-tab='fixtures']) + .pl-tv-listings {
+  display: none;
+}
+
 /* ── Featured match ── */
 
 .pl-board {

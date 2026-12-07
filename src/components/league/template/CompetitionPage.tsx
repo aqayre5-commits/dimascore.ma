@@ -487,7 +487,6 @@ export function CompetitionPage({
                     </div>
                   ))
                 )}
-                {(section === 'fixtures' || tab === 'fixtures') && roundLinks}
               </div>
               <aside className="pl-side pl-aux-desktop">{rail}</aside>
             </div>

@@ -864,7 +864,6 @@
     "tableHeading": "ترتيب {competition} {season}",
     "tableCaption": "جدول ترتيب {competition} {season}: المركز والمباريات والفوز والتعادل والخسارة وفارق الأهداف والأهداف والنقاط لكل فريق",
     "fixturesHeading": "المباريات والنتائج حسب الجولة",
-    "seasonFixtures": "البرنامج الكامل للموسم",
     "roundResultsHeading": "نتائج الجولة {round}",
     "colPlayedFull": "لعب",
     "colWonFull": "فوز",
