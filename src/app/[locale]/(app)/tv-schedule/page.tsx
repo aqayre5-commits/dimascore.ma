@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { Tv } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { TvSchedule } from '@/components/tv-schedule/TvSchedule';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
@@ -35,9 +36,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 async function ScheduleContent({
   locale,
   searchParams,
+  heading,
 }: {
   locale: Locale;
   searchParams: Props['searchParams'];
+  heading: ReactNode;
 }) {
   const [now, rawQuery, t, menu] = await Promise.all([
     getCachedNow(),
@@ -75,10 +78,16 @@ async function ScheduleContent({
     <TvSchedule
       {...schedule}
       competitions={competitions}
+      heading={heading}
       locale={locale}
       now={now}
       query={query}
       labels={labels}
+      formatMessages={{
+        channelsIn: t.raw('channelsIn'),
+        listingsUpdated: t.raw('listingsUpdated'),
+        matchweek: t.raw('matchweek'),
+      }}
       matchweekLabel={query.week ? t('matchweek', { number: query.week.matchweek }) : undefined}
     />
   );
@@ -87,9 +96,17 @@ async function ScheduleContent({
 export default async function TvSchedulePage({ params, searchParams }: Props) {
   const locale = requireLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'tvSchedule' });
+  const heading = (
+    <div className="tv-header__copy">
+      <h1>
+        <Tv size={30} aria-hidden="true" />
+        {t('title')}
+      </h1>
+      <p>{t('subtitle')}</p>
+    </div>
+  );
   return (
     <div className="pl tv-schedule">
-      <h1>{t('title')}</h1>
       <Suspense
         fallback={
           <p className="tv-schedule__message" role="status">
@@ -97,7 +114,7 @@ export default async function TvSchedulePage({ params, searchParams }: Props) {
           </p>
         }
       >
-        <ScheduleContent locale={locale} searchParams={searchParams} />
+        <ScheduleContent locale={locale} searchParams={searchParams} heading={heading} />
       </Suspense>
     </div>
   );

@@ -858,11 +858,15 @@ export function CompetitionMatchRow({
   fixture,
   locale,
   minute,
+  extra,
+  showFavourite = true,
 }: {
   fixture: FixtureWithTeams;
   locale: Locale;
   /** Live match minute; when given, a running match shows "70′" instead of LIVE (Home). */
   minute?: number | null;
+  extra?: ReactNode;
+  showFavourite?: boolean;
 }) {
   const t = useTranslations('matchDetail');
   const tL = useTranslations('leaguePage');
@@ -915,7 +919,7 @@ export function CompetitionMatchRow({
   }
 
   return (
-    <div className="matchrow">
+    <div className={extra ? 'matchrow matchrow--with-extra' : 'matchrow'}>
       <MatchLink
         matchId={String(fixture.id)}
         href={href}
@@ -983,19 +987,22 @@ export function CompetitionMatchRow({
           </div>
         </div>
       </MatchLink>
-      <div className="savebox">
-        <button
-          type="button"
-          className="save"
-          aria-pressed={saved}
-          aria-label={
-            saved ? tL('unstarFixture', { match: names }) : tL('starFixture', { match: names })
-          }
-          onClick={() => toggleMatch(fixture.id)}
-        >
-          <StarIcon />
-        </button>
-      </div>
+      {extra}
+      {showFavourite ? (
+        <div className="savebox">
+          <button
+            type="button"
+            className="save"
+            aria-pressed={saved}
+            aria-label={
+              saved ? tL('unstarFixture', { match: names }) : tL('starFixture', { match: names })
+            }
+            onClick={() => toggleMatch(fixture.id)}
+          >
+            <StarIcon />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

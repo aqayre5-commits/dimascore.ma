@@ -1033,6 +1033,9 @@
   },
   "tvSchedule": {
     "title": "Programme TV",
+    "subtitle": "Les matchs de football du jour et à venir, avec leurs diffuseurs",
+    "channelsIn": "Chaînes disponibles · {country}",
+    "listingsUpdated": "Mise à jour des diffusions le {date}",
     "description": "Consultez les matchs de football par date et les chaînes confirmées dans votre pays de visionnage.",
     "loading": "Chargement des matchs…",
     "viewingCountry": "Pays de visionnage",
@@ -1040,7 +1043,7 @@
     "anyLanguage": "Toutes les langues",
     "competition": "Compétition",
     "allCompetitions": "Toutes les compétitions",
-    "all": "Tous",
+    "all": "Tous les matchs",
     "live": "En direct",
     "upcoming": "À venir",
     "onTv": "À la TV",

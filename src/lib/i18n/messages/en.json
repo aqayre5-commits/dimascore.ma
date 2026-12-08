@@ -1033,6 +1033,9 @@
   },
   "tvSchedule": {
     "title": "TV Schedule",
+    "subtitle": "Today’s and upcoming football matches with TV broadcasters",
+    "channelsIn": "Channels in {country}",
+    "listingsUpdated": "Listings updated {date}",
     "description": "Browse football fixtures by date and see confirmed TV channels for your viewing country.",
     "loading": "Loading matches…",
     "viewingCountry": "Viewing country",
@@ -1040,7 +1043,7 @@
     "anyLanguage": "Any language",
     "competition": "Competition",
     "allCompetitions": "All competitions",
-    "all": "All",
+    "all": "All matches",
     "live": "Live",
     "upcoming": "Upcoming",
     "onTv": "On TV",

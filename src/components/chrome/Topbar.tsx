@@ -81,7 +81,7 @@ export function Topbar() {
           <Link
             href={tvHref}
             prefetch={false}
-            className="ds-topbar-link"
+            className="ds-topbar-link ds-topbar-link--tv"
             aria-current={pathname === tvHref ? 'page' : undefined}
           >
             {t('tvSchedule')}

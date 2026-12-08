@@ -170,6 +170,20 @@
   content: '';
 }
 
+.ds-topbar-link--tv[aria-current='page'] {
+  color: var(--accent-green);
+}
+
+.ds-topbar-link--tv[aria-current='page']::after {
+  inset-block: 5px;
+  inset-inline: 0;
+  block-size: auto;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  pointer-events: none;
+}
+
 @media (max-width: 360px) {
   .ds-topbar .ds-public-topbar {
     gap: 6px;
