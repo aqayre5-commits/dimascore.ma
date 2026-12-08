@@ -1344,6 +1344,7 @@ export function PlayerRanking({
                 <IntentLink className="player-cell" href={playerHref(locale, p.slug)}>
                   <Crest compact src={p.teamLogo} name={p.team} />
                   <bdi>{p.name}</bdi>
+                  {p.team && <span className="sr-only">{` · ${p.team}`}</span>}
                 </IntentLink>
               </td>
               <td className="stand-num">{p.value}</td>

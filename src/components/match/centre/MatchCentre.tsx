@@ -214,6 +214,7 @@ function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
             <EventIcon kind="off" className="mc-incident-icon" />
             <span className="sr">{t('events.off')} </span>
             {`${who(i.outName)} · ${t('events.sub')}`}
+            <span className="sr"> · {team.name}</span>
           </small>
         </span>
         <b />
@@ -247,7 +248,10 @@ function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
       </span>
       <span className="mc-event-name">
         <strong>{who(i.player)}</strong>
-        <small>{`${label} · ${extra}`}</small>
+        <small>
+          {`${label} · ${extra}`}
+          {extra !== team.name && <span className="sr"> · {team.name}</span>}
+        </small>
       </span>
       <b className="mc-miniscore">{i.score && <ScorePair home={i.score[0]} away={i.score[1]} />}</b>
       <Mark
