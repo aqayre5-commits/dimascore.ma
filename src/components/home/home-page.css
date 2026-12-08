@@ -422,8 +422,16 @@
 .mc .ds-home .matches > .sectionhead {
   min-height: 44px;
 }
-.mc .ds-home .sectionhead > .stage-menu {
+.mc .ds-home .home-matches-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 10px;
   margin-inline-start: auto;
+}
+.mc .ds-home .home-matches-actions > .stage-menu {
+  flex: none;
 }
 .mc .ds-home .sectionhead .stage-options {
   inset-inline-start: auto;

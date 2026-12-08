@@ -7,6 +7,7 @@ import { ChevronDown, Star } from 'lucide-react';
 import { IntentLink } from '@/components/shared/IntentLink';
 import type { Locale } from '@/lib/i18n/config';
 import { isCountryDirectoryPath, lionsAbroadPath } from '@/lib/seo/country-directory-url';
+import { tvScheduleHref } from '@/lib/tv-schedule/paths';
 import { BrandLink } from './BrandLink';
 import { DesktopLangSwitcher } from './DesktopLangSwitcher';
 import { SettingsSheet } from './SettingsSheet';
@@ -23,6 +24,7 @@ export function Topbar() {
   const DestinationLink = intent ? IntentLink : Link;
   const home = pathname === `/${locale}` || pathname === `/${locale}/`;
   const lionsHref = lionsAbroadPath(locale as Locale);
+  const tvHref = tvScheduleHref(locale as Locale);
   const tournamentsHref = `/${locale}/tournaments`;
   const currentSection = navigationSection(pathname);
 
@@ -76,6 +78,14 @@ export function Topbar() {
           >
             {t('lionsAbroad')}
           </DestinationLink>
+          <Link
+            href={tvHref}
+            prefetch={false}
+            className="ds-topbar-link"
+            aria-current={pathname === tvHref ? 'page' : undefined}
+          >
+            {t('tvSchedule')}
+          </Link>
         </div>
 
         <div className="ds-topbar-mobile">

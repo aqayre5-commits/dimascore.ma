@@ -577,6 +577,59 @@
   margin-block-end: -8px;
 }
 
+.pl .tv-schedule-context-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 36px;
+  color: var(--muted);
+  font-size: var(--ds-type-caption-size);
+  font-weight: 580;
+  text-underline-offset: 3px;
+}
+
+.pl .tv-schedule-context-link svg {
+  flex: none;
+}
+
+.pl .tv-schedule-context-link:is(:hover, :focus-visible) {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.pl-fixture-tv-toolbar {
+  display: grid;
+}
+
+.pl-fixture-tv-toolbar > .pl-matchweek-picker {
+  margin-block-end: 0;
+}
+
+.pl-fixture-tv-toolbar > .tv-schedule-context-link {
+  justify-self: end;
+}
+
+@container public-content (min-width: 820px) {
+  .pl-fixture-tv-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    padding-block-start: 4px;
+    margin-block-end: -8px;
+  }
+
+  .pl-fixture-tv-toolbar > .pl-matchweek-picker {
+    grid-column: 2;
+    grid-row: 1;
+    padding-block-start: 0;
+  }
+
+  .pl-fixture-tv-toolbar > .tv-schedule-context-link {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
 .pl-matchweek-controls {
   display: flex;
   align-items: stretch;

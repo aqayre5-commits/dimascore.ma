@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Tv } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
@@ -9,6 +11,7 @@ import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-c
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
 import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
+import { tvScheduleHref } from '@/lib/tv-schedule/paths';
 import {
   MATCHWEEK_QUERY_PARAM,
   parseMatchweekQueryValue,
@@ -172,6 +175,7 @@ export function CompetitionPage({
   teamOfWeek,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
+  const tTopbar = useTranslations('topbar');
   const isBotolaLeague =
     competitionId === LEAGUE_IDS.BOTOLA_PRO_1 || competitionId === LEAGUE_IDS.BOTOLA_2;
   const tTracker = useTranslations('standingsTracker');
@@ -224,6 +228,8 @@ export function CompetitionPage({
       : undefined) ??
     matchweeks[0];
   const fixtureRound = usesMatchweekNavigation ? (currentWeek?.roundNumber ?? defaultRound) : round;
+  const tvMatchweek =
+    currentWeek && currentWeek.roundNumber > 0 ? currentWeek.roundNumber : undefined;
 
   const dayFixtures = useMemo(
     () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
@@ -426,14 +432,30 @@ export function CompetitionPage({
             <div className="pl-mobile-top">{rail}</div>
             <div className="pl-layout">
               <div className="pl-main">
-                {currentWeek &&
-                  (usesMatchweekNavigation ? (
-                    <LeagueMatchweekPicker
-                      weeks={matchweeks}
-                      current={currentWeek}
-                      onChange={selectMatchweek}
-                    />
-                  ) : (
+                {usesMatchweekNavigation ? (
+                  <div className="pl-fixture-tv-toolbar">
+                    {currentWeek && (
+                      <LeagueMatchweekPicker
+                        weeks={matchweeks}
+                        current={currentWeek}
+                        onChange={selectMatchweek}
+                      />
+                    )}
+                    <Link
+                      href={tvScheduleHref(locale, {
+                        competition: competitionId,
+                        season: tvMatchweek === undefined ? undefined : seasonYear,
+                        matchweek: tvMatchweek,
+                      })}
+                      prefetch={false}
+                      className="tv-schedule-context-link"
+                    >
+                      <Tv size={15} aria-hidden="true" />
+                      {tTopbar('tvSchedule')}
+                    </Link>
+                  </div>
+                ) : (
+                  currentWeek && (
                     <div
                       className={
                         isBotolaLeague
@@ -457,7 +479,8 @@ export function CompetitionPage({
                         ))}
                       </PeriodSelect>
                     </div>
-                  ))}
+                  )
+                )}
                 {weekGroups.length === 0 ? (
                   <p className="pl-empty">{t('noFixtures')}</p>
                 ) : (

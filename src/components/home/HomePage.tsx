@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Tv } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
@@ -28,6 +30,7 @@ import {
 } from '@/components/league/template/CompetitionBits';
 import { StagePicker } from '@/components/league/template/StagePicker';
 import { homeDateHref } from '@/lib/home/date-routes';
+import { tvScheduleHref } from '@/lib/tv-schedule/paths';
 import { HomePlayerStats, type HomePlayerStatsLabels } from './HomePlayerStats';
 import {
   filterHome,
@@ -124,6 +127,7 @@ export function HomePage({
 }: HomePageProps) {
   const { followedComps } = useFollows();
   const tMenu = useTranslations('megaMenu');
+  const tTopbar = useTranslations('topbar');
   const mounted = useMounted();
   const livePatches = useLiveFixtures();
   // The app shell can fill the query cache before Home hydrates. Keep its first render
@@ -298,16 +302,26 @@ export function HomePage({
         <section className="matches" aria-labelledby="home-matches-title">
           <div className="sectionhead">
             <FixtureHeading id="home-matches-title">{fixtureHeading}</FixtureHeading>
-            <StagePicker
-              label={labels.chooseDay}
-              current={selectedDay}
-              options={dayKeys.map((k) => ({
-                slug: k,
-                label: shortDate(k, locale),
-                detail: dayWord(k),
-              }))}
-              hrefFor={(k) => (k === todayKey ? `/${locale}` : homeDateHref(locale, k))}
-            />
+            <div className="home-matches-actions">
+              <StagePicker
+                label={labels.chooseDay}
+                current={selectedDay}
+                options={dayKeys.map((k) => ({
+                  slug: k,
+                  label: shortDate(k, locale),
+                  detail: dayWord(k),
+                }))}
+                hrefFor={(k) => (k === todayKey ? `/${locale}` : homeDateHref(locale, k))}
+              />
+              <Link
+                href={tvScheduleHref(locale, { date: selectedDay })}
+                prefetch={false}
+                className="tv-schedule-context-link"
+              >
+                <Tv size={15} aria-hidden="true" />
+                {tTopbar('tvSchedule')}
+              </Link>
+            </div>
           </div>
           <div className="tabs" role="group" aria-label={fixtureHeading}>
             {filters.map((key) => (

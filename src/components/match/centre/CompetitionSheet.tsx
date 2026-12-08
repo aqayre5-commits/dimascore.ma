@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import type { Locale } from '@/lib/i18n/config';
 import { lionsAbroadPath } from '@/lib/seo/country-directory-url';
+import { tvScheduleHref } from '@/lib/tv-schedule/paths';
 import { NavigationTeamList } from '@/components/chrome/NavigationTeamList';
 import {
   browserSections,
@@ -148,6 +149,13 @@ export function CompetitionSheet({
             </Link>
             <Link href={lionsAbroadPath(locale as Locale)} className="hover:underline">
               {t('lionsAbroad')}
+            </Link>
+            <Link
+              href={tvScheduleHref(locale as Locale)}
+              className="hover:underline"
+              prefetch={false}
+            >
+              {t('tvSchedule')}
             </Link>
           </div>
         )}
