@@ -1,13 +1,20 @@
 .pl.tv-schedule {
+  --tv-accent: var(--green);
   --tv-card-border: var(--line);
   --tv-section-fill: color-mix(in srgb, var(--bg-surface-2) 82%, var(--surface));
   --fixture-gap: 5px;
-  --fixture-clock: 68px;
-  --fixture-track-gap: 12px;
-  --row-crest: 24px;
+  --fixture-clock: 76px;
+  --fixture-track-gap: 14px;
+  --row-crest: 27px;
   --row-size: clamp(15px, 1.1vw, 17px);
   min-inline-size: 0;
   padding-block: 22px var(--section);
+  font-synthesis: weight;
+}
+
+html[data-theme='light'] .pl.tv-schedule {
+  --tv-accent: #007738;
+  --tv-section-fill: #edf0f4;
 }
 
 .tv-dashboard {
@@ -46,17 +53,17 @@
 .tv-schedule h1 {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 17px;
   margin: 0;
   font-size: clamp(26px, 2.25vw, 33px);
   line-height: var(--ds-page-lh);
-  font-weight: var(--ds-type-section-weight);
-  letter-spacing: var(--ds-type-section-tracking);
+  font-weight: 760;
+  letter-spacing: -0.025em;
 }
 
 .tv-schedule h1 svg {
   flex: none;
-  color: var(--green);
+  color: var(--tv-accent);
 }
 
 .tv-header__copy p {
@@ -219,8 +226,8 @@
 }
 
 .tv-schedule .tv-date[aria-current='date'] {
-  border-color: var(--green);
-  background: var(--green);
+  border-color: var(--tv-accent);
+  background: var(--tv-accent);
   color: var(--surface);
   font-weight: var(--ds-type-action-weight);
 }
@@ -269,7 +276,9 @@
 }
 
 .tv-schedule .tv-week a,
-.tv-schedule .tv-schedule__empty button {
+.tv-schedule .tv-schedule__empty button,
+.tv-schedule .tv-schedule__scope button,
+.tv-schedule .tv-rail__empty a {
   color: var(--green);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -310,13 +319,12 @@
 }
 
 .tv-schedule .tv-statuses button[aria-pressed='true'] {
-  border-block-end-color: var(--green);
-  color: var(--green);
+  border-block-end-color: var(--tv-accent);
+  color: var(--tv-accent);
   font-weight: var(--ds-type-action-weight);
 }
 
-.tv-schedule .tv-statuses button:focus-visible,
-.tv-schedule .tv-search-toggle:focus-visible {
+.tv-schedule .tv-statuses button:focus-visible {
   outline-offset: -3px;
 }
 
@@ -332,45 +340,12 @@
   background: var(--accent-crimson, var(--live-ink));
 }
 
-.tv-schedule .tv-search-toggle {
-  display: grid;
-  flex: none;
-  place-items: center;
-  align-self: center;
-  inline-size: 44px;
-  block-size: 44px;
-  border-radius: var(--card-radius);
+.tv-schedule__scope {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: var(--muted);
-}
-
-.tv-schedule .tv-search-toggle:hover,
-.tv-schedule .tv-search-toggle[aria-expanded='true'] {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.tv-search {
-  display: grid;
-  max-inline-size: 330px;
-  gap: 4px;
-  font-size: 13px;
-}
-
-.tv-search input {
-  min-inline-size: 0;
-  min-block-size: 40px;
-  padding-inline: 10px;
-  border: 1px solid var(--tv-card-border);
-  border-radius: var(--card-radius);
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-  font-size: 15px;
-}
-
-.tv-search input:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  font-size: 14px;
 }
 
 .tv-schedule__message,
@@ -380,13 +355,18 @@
   font-size: 14px;
 }
 
-.tv-schedule .tv-schedule__empty button {
+.tv-schedule .tv-schedule__empty button,
+.tv-schedule .tv-schedule__scope button {
   margin-inline-start: 8px;
   min-block-size: 44px;
 }
 
 .tv-fixture-list {
   min-inline-size: 0;
+}
+
+.tv-status-bar + .tv-fixture-list {
+  margin-block-start: 8px;
 }
 
 .tv-fixture-list:empty {
@@ -405,13 +385,13 @@
 .tv-schedule .tv-group > summary {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-block-size: 46px;
-  padding: 6px 12px;
+  gap: 16px;
+  min-block-size: 51px;
+  padding: 4px 16px;
   border-radius: var(--card-radius);
   background: var(--tv-section-fill);
   list-style: none;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: var(--ds-type-label-weight);
 }
 
@@ -443,7 +423,7 @@
 
 .tv-group__label small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -484,9 +464,21 @@
 }
 
 .tv-schedule .tv-group__rows > .matchrow {
-  min-block-size: 65px;
-  padding: 6px 10px;
+  min-block-size: 70px;
+  padding: 6px 12px;
   border-color: var(--tv-card-border);
+}
+
+.tv-schedule .tv-group__rows .teamline {
+  column-gap: 12px;
+}
+
+.tv-schedule .tv-group__rows .save path {
+  stroke-width: 1.6;
+}
+
+.tv-schedule .tv-group__rows .save[aria-pressed='false'] path {
+  fill: none;
 }
 
 .tv-schedule .tv-group__rows > .matchrow + .matchrow {
@@ -564,7 +556,7 @@
 @container public-content (min-width: 640px) {
   .tv-schedule .tv-group__rows > .matchrow--with-extra {
     grid-template-areas: 'match channels save';
-    grid-template-columns: minmax(0, 1.3fr) minmax(132px, 1fr) var(--fixture-star);
+    grid-template-columns: minmax(0, 1.2fr) minmax(132px, 1fr) var(--fixture-star);
   }
 
   .tv-broadcasts {
@@ -579,7 +571,7 @@
 .tv-rail {
   display: grid;
   min-inline-size: 0;
-  gap: 18px;
+  gap: 22px;
 }
 
 .tv-rail__card {
@@ -603,7 +595,7 @@
   flex: none;
 }
 .tv-rail__heading > svg {
-  color: var(--green);
+  color: var(--tv-accent);
 }
 
 .tv-rail__heading h2 {
@@ -611,7 +603,7 @@
   font-size: clamp(17px, 1.37vi, 21px);
   line-height: 1.25;
   font-weight: var(--ds-type-section-weight);
-  letter-spacing: -0.022em;
+  letter-spacing: -0.012em;
 }
 
 .tv-rail__empty {
@@ -633,7 +625,7 @@
   justify-content: space-between;
   gap: 10px;
   min-inline-size: 0;
-  min-block-size: 44px;
+  min-block-size: 51px;
   padding-block: 6px;
   font-size: 14px;
 }
@@ -648,9 +640,35 @@
   text-underline-offset: 3px;
 }
 
-.tv-rail__channels li svg {
+.tv-rail__check {
+  display: grid;
   flex: none;
-  color: var(--green);
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: var(--tv-accent);
+  color: var(--surface);
+}
+
+.tv-schedule .tv-rail__more {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 40px;
+  border-block-start: 1px solid var(--tv-card-border);
+  color: var(--tv-accent);
+  font-size: 14px;
+}
+
+.tv-schedule .tv-rail__more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tv-rail__more:dir(rtl) svg {
+  transform: scaleX(-1);
 }
 
 .tv-top-matches {
@@ -662,7 +680,7 @@
 
 .tv-schedule .tv-top-matches .matchrow {
   grid-template-areas: 'match competition';
-  grid-template-columns: minmax(0, 1fr) minmax(0, 48px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27%);
   min-block-size: 57px;
   margin: 0;
   padding: 4px 0;
@@ -683,7 +701,7 @@
   color: var(--muted);
   font-size: 11px;
   text-align: end;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 @container public-content (max-width: 639px) {
@@ -707,6 +725,29 @@
 
   .tv-schedule__content {
     gap: 13px;
+  }
+
+  .tv-schedule h1 {
+    gap: 10px;
+  }
+
+  .tv-schedule h1 svg {
+    inline-size: 29px;
+    block-size: 29px;
+  }
+
+  .tv-schedule .tv-group > summary {
+    gap: 9px;
+    padding-inline: 10px;
+  }
+
+  .tv-schedule .tv-group > summary .mark {
+    inline-size: 29px;
+    block-size: 29px;
+  }
+
+  .tv-schedule .tv-group__rows .teamline {
+    column-gap: 7px;
   }
 
   .tv-header__copy p,
@@ -751,7 +792,4 @@
     padding-inline: 7px;
   }
 
-  .tv-schedule .tv-search-toggle {
-    inline-size: 40px;
-  }
 }

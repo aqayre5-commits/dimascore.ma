@@ -184,6 +184,32 @@
   pointer-events: none;
 }
 
+@media (min-width: 48rem) {
+  .ds-topbar-actions--tv {
+    gap: 8px;
+    border: 0;
+  }
+
+  .ds-topbar-actions--tv > .ds-topbar-action {
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+  }
+
+  .ds-topbar-actions--tv > .ds-topbar-action::before {
+    display: none;
+  }
+
+  .ds-topbar-search {
+    display: grid;
+    place-items: center;
+    color: inherit;
+  }
+
+  .ds-topbar-search:hover {
+    background: var(--bg-surface-2);
+  }
+}
+
 @media (max-width: 360px) {
   .ds-topbar .ds-public-topbar {
     gap: 6px;

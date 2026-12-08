@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import {
+  ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
+  Info,
   Pin,
   RotateCcw,
-  Search,
   Star,
   Trophy,
 } from 'lucide-react';
@@ -30,10 +31,10 @@ import type { VerifiedBroadcast } from '@/lib/tv-schedule/broadcasts';
 import { tvScheduleHref } from '@/lib/tv-schedule/paths';
 import type { parseTvScheduleQuery, TvScheduleLabels } from '@/lib/tv-schedule/query';
 import { INTL_LOCALE, toSiteDateKey } from '@/lib/utils/date';
-import { getTeamDisplayName } from '@/lib/utils/team-name';
 
 type Status = 'all' | 'live' | 'upcoming' | 'onTv' | 'myMatches';
-const statuses: Status[] = ['all', 'live', 'upcoming', 'myMatches', 'onTv'];
+const statuses = ['all', 'live', 'upcoming', 'myMatches'] as const;
+const channelPreviewCount = 3;
 const upcomingCodes = new Set<string>(UPCOMING_CODES_ARRAY);
 const unavailableForBroadcast = new Set(['TBD', 'PST', 'SUSP', 'CANC', 'ABD', 'AWD', 'WO']);
 const noPriority = () => 0;
@@ -43,7 +44,12 @@ type Props = {
   now: number;
   query: ReturnType<typeof parseTvScheduleQuery>;
   labels: TvScheduleLabels;
-  formatMessages: { channelsIn: string; listingsUpdated: string; matchweek: string };
+  formatMessages: {
+    channelsIn: string;
+    allChannelsIn: string;
+    listingsUpdated: string;
+    matchweek: string;
+  };
   heading: ReactNode;
   matchweekLabel?: string;
   fixtures: HomeFixture[];
@@ -213,8 +219,7 @@ export function TvSchedule({
   });
   const [country, setCountry] = useState('MA');
   const [language, setLanguage] = useState('');
-  const [search, setSearch] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [showAllChannels, setShowAllChannels] = useState(false);
   const [clientNow, setClientNow] = useState<number | null>(null);
   const { followedComps, followedMatches } = useFollows();
   const patched = usePatchedFixtures(fixtures);
@@ -278,16 +283,9 @@ export function TvSchedule({
     listingsByFixture.set(entry.fixtureId, list);
   }
 
-  const needle = search.trim().toLocaleLowerCase(localeTag);
-  const filtered = patched.filter((fixture) => {
-    if (selectedLanguage && !listingsByFixture.has(fixture.id)) return false;
-    return (
-      !needle ||
-      [fixture.homeTeam, fixture.awayTeam].some((team) =>
-        getTeamDisplayName(team, locale).toLocaleLowerCase(localeTag).includes(needle),
-      )
-    );
-  });
+  const filtered = selectedLanguage
+    ? patched.filter((fixture) => listingsByFixture.has(fixture.id))
+    : patched;
   const liveFixtures = filtered.filter(
     (fixture) => isLive(fixture.statusCode) && !fixture.awaitingUpdate,
   );
@@ -332,6 +330,7 @@ export function TvSchedule({
       .sort()
       .find((date) => date >= today) ?? today;
   const channels = [...new Map(territoryListings.map((row) => [row.channelName, row])).values()];
+  const visibleChannels = showAllChannels ? channels : channels.slice(0, channelPreviewCount);
   const latestCheck = territoryListings.reduce(
     (latest, row) => Math.max(latest, Date.parse(row.checkedAt)),
     0,
@@ -362,7 +361,7 @@ export function TvSchedule({
   const countryName = regions.of(viewingCountry) ?? viewingCountry;
   const resetEnabled =
     status !== 'all' ||
-    Boolean(search || selectedLanguage || viewingCountry !== 'MA') ||
+    Boolean(selectedLanguage || viewingCountry !== 'MA') ||
     Boolean(query.competition && !query.week);
 
   function listsTv(fixtureId: number) {
@@ -370,8 +369,6 @@ export function TvSchedule({
   }
 
   function clearFilters() {
-    setSearch('');
-    setSearchOpen(false);
     setLanguage('');
     setFilter('all');
   }
@@ -401,6 +398,7 @@ export function TvSchedule({
           {lastUpdated ? (
             <time className="tv-header__updated" dateTime={new Date(latestCheck).toISOString()}>
               {t('listingsUpdated', { date: lastUpdated })}
+              <Info size={15} aria-hidden="true" />
             </time>
           ) : null}
         </header>
@@ -416,6 +414,7 @@ export function TvSchedule({
               onChange={(event) => {
                 setCountry(event.target.value);
                 setLanguage('');
+                setShowAllChannels(false);
               }}
             >
               {countries.map((code) => (
@@ -493,7 +492,6 @@ export function TvSchedule({
               <button
                 key={key}
                 type="button"
-                className={key === 'onTv' ? 'tv-statuses__tv' : undefined}
                 aria-pressed={status === key}
                 onClick={() => setFilter(key)}
               >
@@ -504,38 +502,19 @@ export function TvSchedule({
                   </span>
                 ) : null}
                 {key === 'live' && liveFixtures.length > 0 ? (
-                  <i className="tv-live-dot" aria-hidden="true" />
+                  <span className="tv-live-dot" aria-hidden="true" />
                 ) : null}
                 {key === 'myMatches' ? <Star size={16} aria-hidden="true" /> : null}
               </button>
             ))}
           </div>
-          {fixtures.length > 8 || searchOpen ? (
-            <button
-              type="button"
-              className="tv-search-toggle"
-              aria-label={labels.search}
-              aria-expanded={searchOpen}
-              aria-controls={searchOpen ? 'tv-team-search' : undefined}
-              onClick={() => {
-                setSearchOpen(!searchOpen);
-                if (searchOpen) setSearch('');
-              }}
-            >
-              <Search size={17} aria-hidden="true" />
-            </button>
-          ) : null}
         </div>
-        {searchOpen ? (
-          <div className="tv-search">
-            <input
-              id="tv-team-search"
-              type="search"
-              aria-label={labels.search}
-              placeholder={labels.search}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+        {status === 'onTv' && matching.length > 0 ? (
+          <div className="tv-schedule__scope">
+            <span>{labels.onTv}</span>
+            <button type="button" onClick={clearFilters}>
+              {labels.showAll}
+            </button>
           </div>
         ) : null}
 
@@ -549,7 +528,7 @@ export function TvSchedule({
               : fixtures.length
                 ? labels.noFilterMatches
                 : labels.noFixtures}
-            {fixtures.length && (status !== 'all' || search) ? (
+            {fixtures.length > 0 && status !== 'all' ? (
               <button type="button" onClick={clearFilters}>
                 {labels.showAll}
               </button>
@@ -575,7 +554,7 @@ export function TvSchedule({
                       <details className="tv-group" key={competitionId} open>
                         <summary>
                           {competition?.logoUrl ? (
-                            <CompetitionLogo src={competition.logoUrl} size={26} />
+                            <CompetitionLogo src={competition.logoUrl} size={40} />
                           ) : null}
                           <span className="tv-group__label">
                             <strong>{competition?.name}</strong>
@@ -625,28 +604,44 @@ export function TvSchedule({
             <h2 id="tv-channels-heading">{t('channelsIn', { country: countryName })}</h2>
           </div>
           {channels.length ? (
-            <ul className="tv-rail__channels">
-              {channels.map((channel) => (
+            <ul className="tv-rail__channels" id="tv-viewing-country-channels">
+              {visibleChannels.map((channel) => (
                 <li key={channel.channelName}>
                   {channel.channelUrl ? (
                     <a href={channel.channelUrl}>{channel.channelName}</a>
                   ) : (
                     <span>{channel.channelName}</span>
                   )}
-                  <Check size={16} aria-hidden="true" />
+                  <span className="tv-rail__check" aria-hidden="true">
+                    <Check size={12} strokeWidth={2.6} />
+                  </span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="tv-rail__empty">{labels.noListings}</p>
           )}
+          {channels.length > channelPreviewCount ? (
+            <button
+              type="button"
+              className="tv-rail__more"
+              aria-controls="tv-viewing-country-channels"
+              aria-expanded={showAllChannels}
+              onClick={() => setShowAllChannels(!showAllChannels)}
+            >
+              {showAllChannels
+                ? labels.showFewerChannels
+                : t('allChannelsIn', { country: countryName })}
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          ) : null}
         </section>
-        {topFixtures.length ? (
-          <section className="tv-rail__card" aria-labelledby="tv-top-matches-heading">
-            <div className="tv-rail__heading">
-              <Pin size={19} aria-hidden="true" />
-              <h2 id="tv-top-matches-heading">{labels.topMatches}</h2>
-            </div>
+        <section className="tv-rail__card" aria-labelledby="tv-top-matches-heading">
+          <div className="tv-rail__heading">
+            <Pin size={20} aria-hidden="true" />
+            <h2 id="tv-top-matches-heading">{labels.topMatches}</h2>
+          </div>
+          {topFixtures.length ? (
             <div className="tv-top-matches">
               {topFixtures.map((fixture) => (
                 <CompetitionMatchRow
@@ -663,8 +658,18 @@ export function TvSchedule({
                 />
               ))}
             </div>
-          </section>
-        ) : null}
+          ) : (
+            <p className="tv-rail__empty">
+              {query.date === today || query.week ? (
+                labels.noTopMatches
+              ) : (
+                <Link href={dateHref(today)} prefetch={false}>
+                  {labels.goToToday}
+                </Link>
+              )}
+            </p>
+          )}
+        </section>
       </aside>
     </div>
   );

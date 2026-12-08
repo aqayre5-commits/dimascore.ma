@@ -1036,6 +1036,7 @@
     "subtitle": "Les matchs de football du jour et à venir, avec leurs diffuseurs",
     "channelsIn": "Chaînes disponibles · {country}",
     "listingsUpdated": "Mise à jour des diffusions le {date}",
+    "allChannelsIn": "Toutes les chaînes · {country}",
     "description": "Consultez les matchs de football par date et les chaînes confirmées dans votre pays de visionnage.",
     "loading": "Chargement des matchs…",
     "viewingCountry": "Pays de visionnage",
@@ -1059,7 +1060,9 @@
     "matchweek": "Journée {number}",
     "channels": "Chaînes",
     "topMatches": "Principaux matchs du jour à la TV",
-    "search": "Rechercher un match",
+    "noTopMatches": "Aucun match confirmé à la TV aujourd’hui.",
+    "goToToday": "Voir les matchs du jour",
+    "showFewerChannels": "Afficher moins de chaînes",
     "reset": "Réinitialiser",
     "streaming": "Streaming",
     "matchStatus": "Statut du match"

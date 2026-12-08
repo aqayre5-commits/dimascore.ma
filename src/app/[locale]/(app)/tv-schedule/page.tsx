@@ -85,6 +85,7 @@ async function ScheduleContent({
       labels={labels}
       formatMessages={{
         channelsIn: t.raw('channelsIn'),
+        allChannelsIn: t.raw('allChannelsIn'),
         listingsUpdated: t.raw('listingsUpdated'),
         matchweek: t.raw('matchweek'),
       }}
@@ -99,7 +100,7 @@ export default async function TvSchedulePage({ params, searchParams }: Props) {
   const heading = (
     <div className="tv-header__copy">
       <h1>
-        <Tv size={30} aria-hidden="true" />
+        <Tv size={36} aria-hidden="true" />
         {t('title')}
       </h1>
       <p>{t('subtitle')}</p>

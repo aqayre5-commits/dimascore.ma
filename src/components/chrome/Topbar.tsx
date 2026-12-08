@@ -1,9 +1,11 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { ChevronDown, Star } from 'lucide-react';
+import { ChevronDown, Search, Star } from 'lucide-react';
+import { useState } from 'react';
 import { IntentLink } from '@/components/shared/IntentLink';
 import type { Locale } from '@/lib/i18n/config';
 import { isCountryDirectoryPath, lionsAbroadPath } from '@/lib/seo/country-directory-url';
@@ -15,8 +17,13 @@ import { ThemeToggle } from './ThemeToggle';
 import { navigationSection, primarySections, useSiteNavigation } from './site-navigation';
 import './topbar.css';
 
+const SearchModal = dynamic(() => import('./SearchModal').then((module) => module.SearchModal), {
+  ssr: false,
+});
+
 export function Topbar() {
   const t = useTranslations('topbar');
+  const tSearch = useTranslations('search');
   const locale = useLocale();
   const pathname = usePathname();
   const { section, open, openFlyout, deferFlyoutClose } = useSiteNavigation();
@@ -25,6 +32,8 @@ export function Topbar() {
   const home = pathname === `/${locale}` || pathname === `/${locale}/`;
   const lionsHref = lionsAbroadPath(locale as Locale);
   const tvHref = tvScheduleHref(locale as Locale);
+  const tvSchedule = pathname === tvHref;
+  const [searchOpen, setSearchOpen] = useState(false);
   const tournamentsHref = `/${locale}/tournaments`;
   const currentSection = navigationSection(pathname);
 
@@ -82,7 +91,7 @@ export function Topbar() {
             href={tvHref}
             prefetch={false}
             className="ds-topbar-link ds-topbar-link--tv"
-            aria-current={pathname === tvHref ? 'page' : undefined}
+            aria-current={tvSchedule ? 'page' : undefined}
           >
             {t('tvSchedule')}
           </Link>
@@ -112,7 +121,22 @@ export function Topbar() {
           <SettingsSheet className="ds-topbar-mobile-button" />
         </div>
 
-        <div className="ds-topbar-actions">
+        <div
+          className={tvSchedule ? 'ds-topbar-actions ds-topbar-actions--tv' : 'ds-topbar-actions'}
+        >
+          {tvSchedule ? (
+            <div className="ds-topbar-action">
+              <button
+                type="button"
+                className="ds-topbar-search"
+                aria-label={tSearch('trigger')}
+                aria-haspopup="dialog"
+                onClick={() => setSearchOpen(true)}
+              >
+                <Search size={18} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
           <div className="ds-topbar-action">
             <DesktopLangSwitcher />
           </div>
@@ -121,6 +145,7 @@ export function Topbar() {
           </div>
         </div>
       </div>
+      {tvSchedule && searchOpen ? <SearchModal open onClose={() => setSearchOpen(false)} /> : null}
     </nav>
   );
 }
