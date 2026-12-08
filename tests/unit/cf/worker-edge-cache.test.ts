@@ -190,6 +190,28 @@ describe('worker HTML edge cache', () => {
     ).toBe('HIT');
   });
 
+  it('serves separately cached HTML to agents that need metadata in the head', async () => {
+    const url = 'https://dimascore.ma/fr/match/test-home-vs-test-away-123';
+    const body = matchHtml('FT', NOW - 86400);
+    const canonical = `<link rel="canonical" href="${url}">`;
+    const browserHtml = body.replace('</body>', `${canonical}</body>`);
+    const crawlerHtml = body.replace('<html>', `<html><head>${canonical}</head>`);
+    origin.fetch.mockResolvedValueOnce(page(browserHtml)).mockResolvedValueOnce(page(crawlerHtml));
+
+    expect(await (await get(worker, url)).text()).toBe(browserHtml);
+    expect(await (await get(worker, url, { 'user-agent': 'bingbot/2.0' })).text()).toBe(
+      crawlerHtml,
+    );
+
+    const browser = await get(worker, url);
+    const crawler = await get(worker, url, { 'user-agent': 'Slackbot-LinkExpanding 1.0' });
+    expect(browser.headers.get('x-cf-html-cache')).toBe('HIT');
+    expect(crawler.headers.get('x-cf-html-cache')).toBe('HIT');
+    expect(await browser.text()).toBe(browserHtml);
+    expect(await crawler.text()).toBe(crawlerHtml);
+    expect(origin.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores player and match HTML cached by another deployment', async () => {
     origin.fetch.mockImplementation(async (request: Request) =>
       new URL(request.url).pathname.includes('/match/')
