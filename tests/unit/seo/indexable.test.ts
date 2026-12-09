@@ -63,10 +63,31 @@ describe('match index policy SQL', () => {
     const youthRule = q.indexOf('COALESCE(wc.is_women, false)');
     expect(women).toBeLessThan(youthRule);
     expect(q.slice(women, youthRule)).toMatch(
-      /AND \( "fixtures"\."kickoff_at" >= NOW\(\) - INTERVAL '180 days' AND "fixtures"\."kickoff_at" <= NOW\(\) \+ INTERVAL '14 days' \) \) OR \( NOT EXISTS/,
+      /AND \(\( "fixtures"\."kickoff_at" >= NOW\(\) - INTERVAL '180 days' AND "fixtures"\."kickoff_at" <= NOW\(\) \+ INTERVAL '14 days' \) OR \( CASE WHEN/,
     );
     // …but still behind the finished-with-no-data gate.
     expect(q.indexOf(`"fixtures"."status_code" IN`)).toBeLessThan(women);
+  });
+
+  it('limits the Liga F exception to the three reviewed results with events and two full XIs', () => {
+    expect(q.match(/"fixtures"\."id" IN \(1397198, 1397209, 1397229\)/g)).toHaveLength(1);
+    const pilot = q.slice(
+      q.indexOf('CASE WHEN "fixtures"."id" IN'),
+      q.indexOf('COALESCE(wc.is_women, false)'),
+    );
+    expect(pilot).toContain('"fixtures"."competition_id" = 142');
+    expect(pilot).toContain('"fixtures"."season_year" = 2025');
+    expect(pilot).toContain(`"fixtures"."kickoff_at" < NOW() - INTERVAL '180 days'`);
+    expect(pilot).toContain(`"fixtures"."status_code" = 'FT'`);
+    expect(pilot).toContain('"fixtures"."home_score" >= 0');
+    expect(pilot).toContain('"fixtures"."away_score" >= 0');
+    expect(pilot).toContain('FROM fixture_events pilot_event');
+    expect(pilot).toContain('SELECT count(*) = 2 FROM fixture_lineups pilot_lineup');
+    expect(pilot).toContain(
+      'pilot_lineup.team_id IN ("fixtures"."home_team_id", "fixtures"."away_team_id")',
+    );
+    expect(pilot).toContain("count(DISTINCT lower(btrim(starter->>'name'))) = 11");
+    expect(pilot).toContain('ELSE FALSE END');
   });
 
   it('keeps Morocco and senior national sides', () => {
