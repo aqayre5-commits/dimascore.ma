@@ -10,6 +10,7 @@ export const LEAGUE_IDS = {
 } as const;
 
 export const TEAM_IDS = {
+  NANTES: 83,
   MOROCCO_MEN: 31,
   MOROCCO_WOMEN: 14461,
   MOROCCO_MEN_U23: 10179,

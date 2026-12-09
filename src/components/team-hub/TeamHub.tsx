@@ -410,8 +410,18 @@ export function TeamHub({
 
   const details = () => {
     const rows: [string, ReactNode][] = [];
-    if (data.details.coach)
-      rows.push([t(national ? 'coachNational' : 'coach'), <bdi key="c">{data.details.coach}</bdi>]);
+    if (data.details.coach) {
+      rows.push([
+        t(national ? 'coachNational' : 'coach'),
+        data.details.coachHref ? (
+          <IntentLink key="c" href={data.details.coachHref} className="nt-person-link">
+            <bdi>{data.details.coach}</bdi>
+          </IntentLink>
+        ) : (
+          <bdi key="c">{data.details.coach}</bdi>
+        ),
+      ]);
+    }
     if (data.details.captain) {
       const href = teamPlayerHref(data.details.captain.slug);
       rows.push([

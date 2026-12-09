@@ -31,6 +31,7 @@ import { buildCompetitionHubHref } from '@/lib/competitions/paths';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeason } from '@/lib/utils/date';
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
+import { coachSlug, personHref } from '@/lib/seo/person-paths';
 import { teamHubKind } from './hub-paths';
 import {
   buildTallies,
@@ -110,6 +111,7 @@ export interface TeamHubData {
   progress: HubProgressRow[];
   details: {
     coach: string | null;
+    coachHref?: string;
     captain: { name: string; slug: string } | null;
     venue: string | null;
     founded: number | null;
@@ -408,6 +410,11 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
         ? msg.womenNationalTeam
         : msg.nationalTeam
     : [leagueName, team.venue?.city].filter(Boolean).join(' · ');
+  const { coach } = team;
+  const coachHref =
+    locale === 'ar' && team.id === TEAM_IDS.NANTES && coach
+      ? personHref(locale, 'coach', coachSlug(coach.name, coach.id))
+      : undefined;
 
   return {
     team: hubTeam,
@@ -428,7 +435,8 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     latestScorers,
     progress,
     details: {
-      coach: team.coach?.name ?? null,
+      coach: coach?.name ?? null,
+      coachHref,
       captain: captainRef
         ? { name: nameOfRecord(captainRef.name, locale), slug: captainRef.slug }
         : null,
