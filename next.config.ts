@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { HTML_LIMITED_BOTS } from './src/lib/seo/html-limited-bots';
 
 const withNextIntl = createNextIntlPlugin('./src/lib/i18n/request.ts');
 
@@ -40,6 +41,11 @@ const nextConfig: NextConfig = {
       process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_BUILD_ID_SHA || 'dev',
   },
   cacheComponents: true,
+  // GSC-SEO-001: with cacheComponents (PPR) Next streams title/canonical/robots/hreflang into <body>
+  // for user agents outside htmlLimitedBots, and Next's default list leaves out Googlebot. Google only
+  // accepts rel=canonical in <head>. Crawlers listed here get blocking metadata in <head>; browsers
+  // keep streaming metadata and the PPR shell. Values of the tags are unchanged.
+  htmlLimitedBots: HTML_LIMITED_BOTS,
   // Preserve the existing link prefetch behavior during the Next.js upgrade.
   partialPrefetching: false,
   cacheLife: {

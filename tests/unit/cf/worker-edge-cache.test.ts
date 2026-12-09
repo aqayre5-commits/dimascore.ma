@@ -204,7 +204,7 @@ describe('worker HTML edge cache', () => {
     );
 
     const browser = await get(worker, url);
-    const crawler = await get(worker, url, { 'user-agent': 'Slackbot-LinkExpanding 1.0' });
+    const crawler = await get(worker, url, { 'user-agent': 'Googlebot/2.1' });
     expect(browser.headers.get('x-cf-html-cache')).toBe('HIT');
     expect(crawler.headers.get('x-cf-html-cache')).toBe('HIT');
     expect(await browser.text()).toBe(browserHtml);
