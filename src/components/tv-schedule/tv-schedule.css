@@ -612,6 +612,13 @@ html[data-theme='light'] .pl.tv-schedule {
   font-size: 14px;
 }
 
+.tv-rail__credit {
+  display: block;
+  margin-block-start: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .tv-rail__channels {
   display: grid;
   margin: 0;

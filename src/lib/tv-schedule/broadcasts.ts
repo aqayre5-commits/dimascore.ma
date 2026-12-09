@@ -12,9 +12,10 @@ export interface VerifiedBroadcast {
   kickoffUtc: string;
   checkedAt: string;
   validUntil: string;
+  attribution?: 'SoccersAPI';
 }
 
-interface BroadcastRecord extends VerifiedBroadcast {
+export interface BroadcastRecord extends Omit<VerifiedBroadcast, 'attribution'> {
   competitionId: number;
   seasonYear: number;
   homeTeamId: number;
@@ -27,7 +28,7 @@ interface BroadcastRecord extends VerifiedBroadcast {
   rightsReference: string;
 }
 
-interface BroadcastFixture {
+export interface BroadcastFixture {
   id: number;
   competitionId: number;
   seasonYear: number;
@@ -40,6 +41,10 @@ interface BroadcastFixture {
 // Entries require both fixture evidence and permission to display the listing in this territory.
 const approvedListings: readonly BroadcastRecord[] = [];
 const unavailableStatuses = new Set<string>([...TERMINAL_NON_PLAYED_CODES_ARRAY, 'TBD', 'SUSP']);
+
+export function isBroadcastEligible(fixture: BroadcastFixture): boolean {
+  return !unavailableStatuses.has(fixture.statusCode.toUpperCase());
+}
 
 function normalizedCommentaryLanguage(language: string | null): string | null {
   if (!language) return null;
@@ -80,7 +85,7 @@ export function getVerifiedBroadcasts(
       fixture.homeTeamId !== listing.homeTeamId ||
       fixture.awayTeamId !== listing.awayTeamId ||
       fixture.kickoffAt.getTime() !== Date.parse(listing.kickoffUtc) ||
-      unavailableStatuses.has(fixture.statusCode.toUpperCase()) ||
+      !isBroadcastEligible(fixture) ||
       listing.verification !== 'verified' ||
       listing.programmeType !== 'live' ||
       !listing.redistributionApproved ||
@@ -106,6 +111,7 @@ export function getVerifiedBroadcasts(
         kickoffUtc: listing.kickoffUtc,
         checkedAt: listing.checkedAt,
         validUntil: listing.validUntil,
+        ...(listing.sourceProvider === 'SoccersAPI' ? { attribution: 'SoccersAPI' as const } : {}),
       },
     ];
   });

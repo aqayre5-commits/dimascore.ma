@@ -9,7 +9,8 @@ import { isHomeDateKey } from '@/lib/home/date-routes';
 import { isHomeDisplayableFixture } from '@/lib/home/displayable';
 import { shiftDayKey, type HomeCompetition, type HomeFixture } from '@/lib/home/model';
 import { toSiteDateKey } from '@/lib/utils/date';
-import { getVerifiedBroadcasts, type VerifiedBroadcast } from './broadcasts';
+import type { VerifiedBroadcast } from './broadcasts';
+import { loadScheduleBroadcasts } from './provider-listings';
 
 interface ScheduleOptions {
   date: string;
@@ -162,7 +163,7 @@ export async function loadTvSchedule({
     const weekDates = [
       ...new Set(schedule.fixtures.map((f) => toSiteDateKey(f.kickoffAt, timeZone))),
     ].sort();
-    return { ...schedule, weekDates, broadcasts: getVerifiedBroadcasts(schedule.fixtures) };
+    return { ...schedule, weekDates, broadcasts: await loadScheduleBroadcasts(schedule.fixtures) };
   }
 
   const { from, to } = getScheduleDayBounds(date, timeZone);
@@ -171,5 +172,5 @@ export async function loadTvSchedule({
     competition === undefined
       ? schedule.fixtures
       : schedule.fixtures.filter((fixture) => fixture.competitionId === competition);
-  return { ...schedule, fixtures: selected, broadcasts: getVerifiedBroadcasts(selected) };
+  return { ...schedule, fixtures: selected, broadcasts: await loadScheduleBroadcasts(selected) };
 }

@@ -1061,6 +1061,7 @@
     "channels": "القنوات",
     "topMatches": "أبرز مباريات اليوم على التلفزيون",
     "noTopMatches": "لا توجد مباريات مؤكدة على التلفزيون اليوم.",
+    "soccersApiAttribution": "بيانات البث من SoccersAPI",
     "goToToday": "عرض مباريات اليوم",
     "showFewerChannels": "عرض قنوات أقل",
     "reset": "إعادة ضبط",

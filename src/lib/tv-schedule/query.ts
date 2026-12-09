@@ -25,6 +25,7 @@ export const tvScheduleLabelKeys = [
   'channels',
   'topMatches',
   'noTopMatches',
+  'soccersApiAttribution',
   'goToToday',
   'showFewerChannels',
   'reset',

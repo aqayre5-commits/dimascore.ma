@@ -635,6 +635,9 @@ export function TvSchedule({
               <ArrowRight size={15} aria-hidden="true" />
             </button>
           ) : null}
+          {territoryListings.some((row) => row.attribution === 'SoccersAPI') ? (
+            <small className="tv-rail__credit">{labels.soccersApiAttribution}</small>
+          ) : null}
         </section>
         <section className="tv-rail__card" aria-labelledby="tv-top-matches-heading">
           <div className="tv-rail__heading">

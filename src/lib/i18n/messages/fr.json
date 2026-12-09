@@ -1061,6 +1061,7 @@
     "channels": "Chaînes",
     "topMatches": "Principaux matchs du jour à la TV",
     "noTopMatches": "Aucun match confirmé à la TV aujourd’hui.",
+    "soccersApiAttribution": "Programmes TV fournis par SoccersAPI",
     "goToToday": "Voir les matchs du jour",
     "showFewerChannels": "Afficher moins de chaînes",
     "reset": "Réinitialiser",
