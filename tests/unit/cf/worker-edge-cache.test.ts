@@ -173,6 +173,29 @@ describe('worker HTML edge cache', () => {
     ).toBe('HIT');
   });
 
+  it('keeps crawler (head metadata) and browser (streamed metadata) HTML apart (GSC-SEO-001)', async () => {
+    const googlebot = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+    origin.fetch.mockImplementation(async (r: Request) =>
+      page(`player for ${r.headers.get('user-agent') ?? 'none'}`),
+    );
+    const url = 'https://dimascore.ma/en/joueur/m-hitz-2';
+    const browser = await get(worker, url, { 'user-agent': 'Mozilla/5.0 Chrome/131.0.0.0' });
+    expect(browser.headers.get('x-cf-html-cache')).toBe('MISS');
+    const bot = await get(worker, url, { 'user-agent': googlebot });
+    expect(bot.headers.get('x-cf-html-cache')).toBe('MISS');
+    expect(await bot.text()).toBe(`player for ${googlebot}`);
+    const botAgain = await get(worker, url, { 'user-agent': googlebot });
+    expect(botAgain.headers.get('x-cf-html-cache')).toBe('HIT');
+    expect(await botAgain.text()).toBe(`player for ${googlebot}`);
+    const browserAgain = await get(worker, url, { 'user-agent': 'Mozilla/5.0 Firefox/133.0' });
+    expect(browserAgain.headers.get('x-cf-html-cache')).toBe('HIT');
+    expect(await browserAgain.text()).toBe('player for Mozilla/5.0 Chrome/131.0.0.0');
+    // browser entries keep the existing key; crawler entries get their own
+    expect(fc.store.has(activeHtmlKey(url))).toBe(true);
+    expect(fc.store.has(`${activeHtmlKey(url)}&__cf_html_meta=head`)).toBe(true);
+    expect(origin.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores player and match HTML cached by another deployment', async () => {
     origin.fetch.mockImplementation(async (request: Request) =>
       new URL(request.url).pathname.includes('/match/')
