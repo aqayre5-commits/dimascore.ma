@@ -36,7 +36,7 @@ import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { getDirectoryCountry } from '@/lib/directory/country';
 import { BASE_URL } from '@/lib/constants/site';
-import { buildPlayerMeta } from '@/lib/seo/hub-metadata';
+import { buildPlayerMetaForPilot } from '@/lib/seo/player-title-pilot';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
 import { playerProfileName, teamLabel } from '@/lib/i18n/localized-names';
@@ -74,7 +74,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // previous-season stats. Runs the same SQL as the sitemap, so page and sitemap agree.
   const indexable = await isPlayerIndexable(db, player.id, player.slug);
   const club = player.currentClub ? teamLabel(player.currentClub, typedLocale) : undefined;
-  const { title, description } = buildPlayerMeta({ player: name, club, locale });
+  const { title, description } = await buildPlayerMetaForPilot({
+    playerId: player.id,
+    indexable,
+    player: name,
+    club,
+    locale: typedLocale,
+    position: player.position,
+  });
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
   const pageUrl = `${baseUrl}${playerHref(locale, player.slug)}`;
