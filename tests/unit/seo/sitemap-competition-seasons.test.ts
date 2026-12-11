@@ -3,9 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_URL } from '@/lib/constants/site';
 import { getChunkEntries } from '@/lib/seo/sitemap/data';
 
-const { execute } = vi.hoisted(() => ({ execute: vi.fn() }));
+const { execute, getStandingsTrackerSeasons } = vi.hoisted(() => ({
+  execute: vi.fn(),
+  getStandingsTrackerSeasons: vi.fn<() => Promise<number[]>>(),
+}));
 vi.mock('@/lib/db/client', () => ({ db: { execute } }));
 vi.mock('@/lib/directory/country', () => ({ getDirectoryCountries: async () => [] }));
+vi.mock('@/lib/competitions/standings-tracker-data', () => ({ getStandingsTrackerSeasons }));
 
 const dialect = new PgDialect();
 const edition = {
@@ -23,10 +27,12 @@ const edition = {
 afterEach(() => {
   vi.useRealTimers();
   execute.mockReset();
+  getStandingsTrackerSeasons.mockReset();
 });
 
 describe('competition sitemap season windows', () => {
   function mockEdition(beforeStart = false) {
+    getStandingsTrackerSeasons.mockResolvedValue([]);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(beforeStart ? '2026-09-19T12:00:00Z' : '2026-12-06T12:00:00Z'));
     const fixtureRounds = [
@@ -71,6 +77,26 @@ describe('competition sitemap season windows', () => {
         ),
       );
     }
+  });
+
+  it('lists the published Botola tracker seasons with reciprocal language targets', async () => {
+    mockEdition();
+    getStandingsTrackerSeasons.mockResolvedValue([2025]);
+    const rows = await getChunkEntries({ kind: 'static', id: 'static' });
+    const path = '/football/morocco/botola-pro/tracker?season=2025';
+    const languages = {
+      ar: `${BASE_URL}/ar${path}`,
+      en: `${BASE_URL}/en${path}`,
+      fr: `${BASE_URL}/fr${path}`,
+      'x-default': `${BASE_URL}/ar${path}`,
+    };
+    for (const locale of ['ar', 'en', 'fr'] as const) {
+      expect(rows.find((row) => row.url === languages[locale])?.alternates?.languages).toEqual(
+        languages,
+      );
+    }
+    expect(rows.some(({ url }) => url.includes('/tracker?season=2026'))).toBe(false);
+    expect(rows.some(({ url }) => url.includes('/competition/morocco/botola-pro'))).toBe(false);
   });
 
   it('omits the competition and its rounds before qualifying starts', async () => {

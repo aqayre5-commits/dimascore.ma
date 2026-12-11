@@ -3,6 +3,8 @@ import type { MetadataRoute } from 'next';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
+import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
+import { getStandingsTrackerSeasons } from '@/lib/competitions/standings-tracker-data';
 import { buildMatchSlug, matchPathFromSlug } from '@/lib/seo/match-slug';
 import {
   playerIndexableSitemapCondition,
@@ -197,27 +199,34 @@ export async function getSitemapIndexEntries(): Promise<{ id: string; lastModifi
 // ── Chunk bodies ──
 
 async function staticEntries(): Promise<Entry[]> {
-  const [compLm, globalLm, editionRounds, eligibleEditions, availableTables, playerEditions] =
-    await Promise.all([
-      rows<{ competition_id: number | string; lm: string | Date | null }>(sql`
+  const [
+    compLm,
+    globalLm,
+    editionRounds,
+    eligibleEditions,
+    availableTables,
+    playerEditions,
+    botolaTrackerSeasons,
+  ] = await Promise.all([
+    rows<{ competition_id: number | string; lm: string | Date | null }>(sql`
       SELECT competition_id, MAX(${FIXTURE_LASTMOD}) AS lm
       FROM fixtures WHERE kickoff_at <= NOW() AND competition_id IS NOT NULL
       GROUP BY competition_id`),
-      rows<{ lm: string | Date | null }>(
-        sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
-      ),
-      rows<{
-        competition_id: number | string;
-        year: number;
-        current: boolean | null;
-        start_date: string | null;
-        end_date: string | null;
-        type: string;
-        round: string | null;
-        round_number: number | null;
-        fixture_count: string | number;
-        lm: string | Date | null;
-      }>(sql`
+    rows<{ lm: string | Date | null }>(
+      sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
+    ),
+    rows<{
+      competition_id: number | string;
+      year: number;
+      current: boolean | null;
+      start_date: string | null;
+      end_date: string | null;
+      type: string;
+      round: string | null;
+      round_number: number | null;
+      fixture_count: string | number;
+      lm: string | Date | null;
+    }>(sql`
       SELECT s.competition_id, s.year, s.is_current AS current,
         s.start_date::text AS start_date, s.end_date::text AS end_date, c.type, f.round, f.round_number,
         COUNT(f.id) AS fixture_count, MAX(LEAST(GREATEST(f.updated_at, COALESCE(f.details_synced_at, f.updated_at)), NOW())) AS lm
@@ -227,8 +236,8 @@ async function staticEntries(): Promise<Entry[]> {
       GROUP BY s.competition_id, s.year, s.is_current, s.start_date, s.end_date,
         c.type, f.round, f.round_number
       ORDER BY s.year DESC`),
-      rows<{ competition_id: number | string; year: number }>(indexableCompetitionEditions),
-      rows<{ competition_id: number | string; season_year: number }>(sql`
+    rows<{ competition_id: number | string; year: number }>(indexableCompetitionEditions),
+    rows<{ competition_id: number | string; season_year: number }>(sql`
       SELECT competition_id, season_year FROM standings
       WHERE team_id IS NOT NULL AND lower(trim(group_label)) <> 'group stage'
         AND lower(group_label) NOT LIKE '%ranking%'
@@ -239,14 +248,15 @@ async function staticEntries(): Promise<Entry[]> {
         AND home_score IS NOT NULL AND away_score IS NOT NULL
         AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
       GROUP BY competition_id, season_year`),
-      rows<{ competition_id: number | string; season_year: number }>(sql`
+    rows<{ competition_id: number | string; season_year: number }>(sql`
       SELECT competition_id, season_year FROM player_season_stats
       WHERE stats->>'goals' ~ '^[1-9][0-9]*$'
         OR stats->>'assists' ~ '^[1-9][0-9]*$'
         OR stats->>'yellowCards' ~ '^[1-9][0-9]*$'
         OR stats->>'redCards' ~ '^[1-9][0-9]*$'
       GROUP BY competition_id, season_year`),
-    ]);
+    getStandingsTrackerSeasons(BOTOLA_SEASON_OPENER_COMPETITION_ID),
+  ]);
   const eligible = new Set(eligibleEditions.map((row) => `${row.competition_id}:${row.year}`));
   const tables = new Set(availableTables.map((row) => `${row.competition_id}:${row.season_year}`));
   const leaderboardEditions = new Set(
@@ -372,8 +382,8 @@ async function staticEntries(): Promise<Entry[]> {
       for (const round of indexable) {
         addCompetitionPath(
           (loc) =>
-            id === BOTOLA_SEASON_OPENER_COMPETITION_ID && year === BOTOLA_URL_SEASON
-              ? botolaRoundPath(loc, round)
+            id === BOTOLA_SEASON_OPENER_COMPETITION_ID
+              ? botolaRoundPath(loc, round, year)
               : `${editionPath(loc)}/round/${round}`,
           {
             priority: 0.6,
@@ -432,6 +442,14 @@ async function staticEntries(): Promise<Entry[]> {
       lastModified: botolaPro,
     }),
   );
+  for (const year of botolaTrackerSeasons) {
+    out.push(
+      ...entry((locale) => botolaTrackerPath(locale, year), {
+        priority: 0.7,
+        changeFrequency: 'weekly',
+      }),
+    );
+  }
   // Keep whole locale clusters and prioritize hubs and editions if a very large archive fills
   // the static shard. Older round pages remain reachable through their fixture/stage pickers.
   const roundCapacity = Math.max(

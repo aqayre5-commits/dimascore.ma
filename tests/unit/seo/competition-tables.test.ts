@@ -125,7 +125,7 @@ describe('hub heading and JSON-LD name (SEO Manager notes on #30)', () => {
   });
 
   it('uses that heading as the CollectionPage name', () => {
-    expect(src).toContain('name: competitionHeading(competitionName, seasonLabel)');
+    expect(src).toContain('name: heading ?? competitionHeading(competitionName, seasonLabel)');
   });
 
   it('gives the no-season (coming soon) page the translated name, not the raw stored one', () => {

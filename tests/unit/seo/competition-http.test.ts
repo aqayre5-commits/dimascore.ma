@@ -33,7 +33,7 @@ const loadRounds = async (id: number) => ({
 const resolve = (path: string, query = '') =>
   resolveCompetitionRequest(path, new URLSearchParams(query), loadSeasons, loadRounds);
 
-const BOTOLA = '/en/competition/morocco/botola-pro';
+const BOTOLA = '/en/football/morocco/botola-pro';
 const UCL = '/en/competition/europe/uefa-champions-league';
 
 describe('2027 AFCON U23 qualifying links', () => {
@@ -106,17 +106,17 @@ describe('competition routing before streaming', () => {
 
   it('sends the previous Botola hub to the localized URL and preserves historic seasons', async () => {
     const legacy = '/ar/competition/maroc/botola-pro';
-    const localized = '/ar/competition/morocco/botola-pro';
+    const localized = '/ar/football/morocco/botola-pro';
     expect(await resolve(legacy)).toEqual({
       kind: 'redirect',
       pathname: localized,
       dropSeasonQuery: false,
-      status: 308,
+      status: 301,
     });
     expect(await resolve(encodeURI(localized))).toBeNull();
     expect(await resolve(`${legacy}/2024`)).toMatchObject({
       pathname: `${localized}/2024`,
-      status: 308,
+      status: 301,
     });
     expect(rewriteCompetitionPath(encodeURI(localized), 'en')).toBe(BOTOLA);
   });
@@ -127,7 +127,7 @@ describe('competition routing before streaming', () => {
       const bases = [
         [
           'leagues/botola-pro',
-          'competition/morocco/botola-pro',
+          'football/morocco/botola-pro',
           [
             '',
             '/fixtures',
@@ -167,7 +167,7 @@ describe('competition routing before streaming', () => {
             kind: 'redirect',
             pathname: final,
             dropSeasonQuery: false,
-            status: 308,
+            status: newBase.startsWith('football/') ? 301 : 308,
           });
           expect(await resolve(final)).toBeNull();
         }
@@ -188,7 +188,7 @@ describe('competition routing before streaming', () => {
       status: 308,
     });
     expect(await resolve(archive, 'utm=archive')).toBeNull();
-    const currentTable = '/ar/competition/morocco/botola-pro/standings';
+    const currentTable = '/ar/football/morocco/botola-pro/standings';
     expect(await resolve('/ar/leagues/botola-pro/2026/standings')).toEqual({
       kind: 'redirect',
       pathname: currentTable,
@@ -298,12 +298,12 @@ describe('competition routing before streaming', () => {
   });
 
   it('moves fixed Botola 2026 rounds permanently and keeps the seasonless route flexible', async () => {
-    const target = '/ar/competition/morocco/botola-pro/2026/round/9';
+    const target = '/ar/football/morocco/botola-pro/2026/round/9';
     expect(await resolve('/ar/competition/maroc/botola-pro/2026/round/09')).toEqual({
       kind: 'redirect',
       pathname: target,
       dropSeasonQuery: false,
-      status: 308,
+      status: 301,
     });
     expect(await resolve('/ar/competition/maroc/botola-pro/round/9')).toEqual({
       kind: 'redirect',
@@ -313,8 +313,8 @@ describe('competition routing before streaming', () => {
     });
     expect(await resolve(encodeURI(target))).toBeNull();
     expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/9')).toMatchObject({
-      pathname: '/fr/competition/morocco/botola-pro/2026/round/9',
-      status: 308,
+      pathname: '/fr/football/morocco/botola-pro/2026/round/9',
+      status: 301,
     });
     expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/30')).toEqual({
       kind: 'missing',
@@ -364,15 +364,15 @@ describe('competition routing before streaming', () => {
       await resolve('/ar/competition/المغرب/البطولة-الاحترافية/2024/round/matchday-09'),
     ).toEqual({
       kind: 'redirect',
-      pathname: '/ar/competition/morocco/botola-pro/2024/round/9',
+      pathname: '/ar/football/morocco/botola-pro/2024/round/9',
       dropSeasonQuery: false,
-      status: 308,
+      status: 301,
     });
     expect(await resolve('/fr/competitions/morocco/botola-pro/fixtures')).toEqual({
       kind: 'redirect',
-      pathname: '/fr/competition/morocco/botola-pro/fixtures',
+      pathname: '/fr/football/morocco/botola-pro/fixtures',
       dropSeasonQuery: false,
-      status: 308,
+      status: 301,
     });
     expect(await resolve('/en/competition/uefa/ucl/bracket', 'season=2024&utm=fixture')).toEqual({
       kind: 'redirect',
@@ -525,7 +525,7 @@ describe('edition-aware language paths', () => {
   it('uses the Arabic canonical Botola slug for the same archive and round', () => {
     const entry = resolveCompetitionEntry('botola-pro')!;
     const { canonical, languages } = competitionAlternates(entry, 'ar', 2024, 2026, '/round/9');
-    expect(new URL(canonical).pathname).toBe('/ar/competition/morocco/botola-pro/2024/round/9');
+    expect(new URL(canonical).pathname).toBe('/ar/football/morocco/botola-pro/2024/round/9');
     expect(languages['x-default']).toBe(languages.ar);
     expect(rewriteCompetitionPath(`${BOTOLA}/2024/round/9`, 'ar')).toBe(
       new URL(canonical).pathname,

@@ -1,16 +1,59 @@
 import { describe, expect, it } from 'vitest';
 import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
+import { resolveBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { matchTabByHash } from '@/lib/ui/tab-hash';
 
 describe('localeSwitchPath', () => {
-  it('preserves the selected Tracker season on the approved localized paths', () => {
-    const arabic = '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-الترتيب?season=2025';
-    const french = '/fr/football/maroc/botola-pro/suivi-du-classement?season=2025';
-    const english = '/en/football/morocco/botola-pro/tracker?season=2025';
+  it('resolves localized Tracker aliases and preserves comparison query state', () => {
+    const query = '?season=2025&chartMetric=points&chartRound=9&chartClubs=969%2C971';
+    const arabic = '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-الترتيب';
+    const french = '/fr/football/maroc/botola-pro/suivi-du-classement';
+    const tracker = '/football/morocco/botola-pro/tracker';
+    const url = (source: string) => new URL('https://example.test' + source + query);
 
-    expect(localeSwitchPath(new URL('https://example.test' + arabic), 'fr')).toBe(french);
-    expect(localeSwitchPath(new URL('https://example.test' + french), 'en')).toBe(english);
-    expect(localeSwitchPath(new URL('https://example.test' + english), 'ar')).toBe(arabic);
+    expect(localeSwitchPath(url(arabic), 'fr')).toBe('/fr' + tracker + query);
+    expect(localeSwitchPath(url(french), 'en')).toBe('/en' + tracker + query);
+    expect(localeSwitchPath(url('/en' + tracker), 'ar')).toBe('/ar' + tracker + query);
+  });
+
+  it('resolves the previous Arabic and French Tracker URLs directly to the new owner', () => {
+    expect(
+      resolveBotolaTrackerPath(encodeURI('/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-الترتيب')),
+    ).toEqual({
+      locale: 'ar',
+      canonical: '/ar/football/morocco/botola-pro/tracker',
+      renderer: '/ar/botola-tracker-preview',
+    });
+    expect(resolveBotolaTrackerPath('/fr/football/maroc/botola-pro/suivi-du-classement')).toEqual({
+      locale: 'fr',
+      canonical: '/fr/football/morocco/botola-pro/tracker',
+      renderer: '/fr/football/maroc/botola-pro/suivi-du-classement',
+    });
+    expect(resolveBotolaTrackerPath('/en/football/morocco/botola-pro/tracker')).toMatchObject({
+      locale: 'en',
+      canonical: '/en/football/morocco/botola-pro/tracker',
+    });
+    expect(resolveBotolaTrackerPath('/ar/botola-tracker-preview')).toBeNull();
+  });
+
+  it('preserves the historical Botola page and translates the Teams fragment', () => {
+    const historical = '/football/morocco/botola-pro/2025';
+    const french = new URL('https://example.test/fr' + historical + '#equipes');
+    const ar = new URL(localeSwitchPath(french, 'ar'), french.origin);
+    expect(ar.pathname).toBe('/ar' + historical);
+    expect(decodeURIComponent(ar.hash)).toBe('#الفرق');
+    expect(localeSwitchPath(ar, 'en')).toBe('/en' + historical + '#teams');
+    expect(localeSwitchPath(ar, 'fr')).toBe('/fr' + historical + '#equipes');
+  });
+
+  it('preserves Botola matchweek and calendar context for each locale', () => {
+    const fixtures = '/football/morocco/botola-pro/fixtures?matchweek=9';
+    const from = new URL('https://example.test/ar' + fixtures);
+    expect(localeSwitchPath(from, 'fr')).toBe('/fr' + fixtures);
+    const calendar = '/football/morocco/botola-pro/2026/calendar';
+    expect(localeSwitchPath(new URL('https://example.test/fr' + calendar), 'ar')).toBe(
+      '/ar' + calendar,
+    );
   });
 
   it('maps club and national sections to the correct French route', () => {

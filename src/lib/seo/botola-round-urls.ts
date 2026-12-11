@@ -13,8 +13,12 @@ const legacyRoots = {
   en: '/en/competition/morocco/botola-pro/2026/round',
 } satisfies Record<Locale, string>;
 
-export function botolaRoundPath(locale: Locale, round: string | number): string {
-  return `${BOTOLA_COMPETITION_HUB[locale]}/${BOTOLA_URL_SEASON}/round/${round}`;
+export function botolaRoundPath(
+  locale: Locale,
+  round: string | number,
+  season = BOTOLA_URL_SEASON,
+): string {
+  return `${BOTOLA_COMPETITION_HUB[locale]}/${season}/round/${round}`;
 }
 
 export function botolaRoundRenderer(locale: Locale, round: string): string {

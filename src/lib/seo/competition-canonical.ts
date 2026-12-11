@@ -5,7 +5,8 @@
 
 import { BOTOLA_LEGACY_AR_HUB, resolveBotolaCalendarPath } from './botola-calendar-urls';
 import { parseBotolaSectionPath } from './botola-section-urls';
-import { botolaRoundPath, BOTOLA_URL_SEASON } from './botola-round-urls';
+import { botolaRoundPath } from './botola-round-urls';
+import { isBotolaTrackerPath } from './botola-tracker-paths';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
 import {
@@ -50,7 +51,7 @@ export function competitionAlternates(
   suffix = '',
 ) {
   const botolaRound =
-    entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && year === BOTOLA_URL_SEASON
+    entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && year != null
       ? /^\/round\/([1-9]\d*)$/.exec(suffix)?.[1]
       : undefined;
   const languages: Record<string, string> = Object.fromEntries(
@@ -58,7 +59,7 @@ export function competitionAlternates(
       loc,
       new URL(
         botolaRound
-          ? botolaRoundPath(loc, botolaRound)
+          ? botolaRoundPath(loc, botolaRound, year ?? undefined)
           : `${competitionEditionPath(entry, loc, year, currentYear)}${suffix}`,
         BASE_URL,
       ).href,
@@ -69,6 +70,7 @@ export function competitionAlternates(
 }
 
 const SCOPED_COMPETITION = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
+const SCOPED_BOTOLA_FOOTBALL = /^\/(fr|en|ar)\/football\/(morocco)\/(botola-pro)(\/.*)?$/;
 const COMPETITION_GEOGRAPHIES = new Set([
   ...ALL_ENTRIES.map(competitionGeography),
   'international',
@@ -80,11 +82,12 @@ const LEGACY_AR_BOTOLA = encodeURI(BOTOLA_LEGACY_AR_HUB);
 
 export function parseCompetitionPath(pathname: string) {
   const path = new URL(pathname, BASE_URL).pathname;
-  const scoped = SCOPED_COMPETITION.exec(
-    path === LEGACY_AR_BOTOLA || path.startsWith(`${LEGACY_AR_BOTOLA}/`)
-      ? `/ar/competition/maroc/botola-pro${path.slice(LEGACY_AR_BOTOLA.length)}`
-      : path,
-  );
+  const scoped =
+    SCOPED_COMPETITION.exec(
+      path === LEGACY_AR_BOTOLA || path.startsWith(`${LEGACY_AR_BOTOLA}/`)
+        ? `/ar/competition/maroc/botola-pro${path.slice(LEGACY_AR_BOTOLA.length)}`
+        : path,
+    ) ?? SCOPED_BOTOLA_FOOTBALL.exec(path);
   const legacy = LEGACY_COMPETITION.exec(path);
   if (!scoped && !legacy) return null;
 
@@ -131,6 +134,7 @@ export function competitionPathWithoutTrailingSlash(pathname: string): string | 
   if (
     parseCompetitionPath(normalized)?.entry ||
     resolveBotolaCalendarPath(normalized) ||
+    isBotolaTrackerPath(normalized) ||
     parseBotolaSectionPath(normalized.slice(3))
   ) {
     return normalized;

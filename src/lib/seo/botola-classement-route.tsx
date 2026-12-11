@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { botolaSectionContent } from '@/lib/competitions/botola-page-content';
+import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
 import { permanentRedirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -22,16 +25,23 @@ export async function generateBotolaClassementMetadata(locale: string): Promise<
   const pageUrl = `${BASE_URL}${botolaClassementPath(typed)}`;
   const languages = botolaClassementHreflang(BASE_URL);
 
+  const season =
+    typed === 'ar' ? await resolveCompetitionSeason(BOTOLA_PRO_COMPETITION_ID, null) : null;
+  const description =
+    season?.seasonYear == null
+      ? t('metaDescription')
+      : (botolaSectionContent(typed, 'standings', formatSeasonLabel(season.seasonYear))
+          ?.description ?? t('metaDescription'));
   const ogImage = hubOgImage('botola-classement', locale, t('metaTitle'));
 
   return {
     title: t('metaTitle'),
-    description: t('metaDescription'),
+    description,
     alternates: { canonical: pageUrl, languages },
     robots: { index: true, follow: true },
     openGraph: {
       title: t('metaTitle'),
-      description: t('metaDescription'),
+      description,
       url: pageUrl,
       siteName: 'DimaScore',
       locale: OG_LOCALE[typed],
@@ -41,7 +51,7 @@ export async function generateBotolaClassementMetadata(locale: string): Promise<
     twitter: {
       card: 'summary_large_image' as const,
       title: t('metaTitle'),
-      description: t('metaDescription'),
+      description,
       images: ogImage.twitter,
     },
   };

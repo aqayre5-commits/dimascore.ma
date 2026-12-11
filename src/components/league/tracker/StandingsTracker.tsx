@@ -7,6 +7,7 @@ import { IntentLink } from '@/components/shared/IntentLink';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { TrackerEdition, TrackerTeam } from '@/lib/competitions/standings-tracker';
 import { PositionHistory } from './PositionHistory';
+import { BotolaTrackerV3, type BotolaTrackerV3Config } from './BotolaTrackerV3';
 import {
   BOTOLA_COMPARISON_GROUP_SIZE,
   BOTOLA_POSITION_HISTORY_STYLES,
@@ -20,6 +21,7 @@ interface TrackerProps {
   tableHref: string;
   regularPhaseOnly?: boolean;
   chartSeason?: string;
+  botolaV3?: BotolaTrackerV3Config;
 }
 
 type View = 'top' | 'bottom';
@@ -35,6 +37,7 @@ export function StandingsTracker({
   tableHref,
   regularPhaseOnly,
   chartSeason,
+  botolaV3,
 }: TrackerProps) {
   const t = useTranslations('standingsTracker');
   const titleId = useId();
@@ -51,7 +54,15 @@ export function StandingsTracker({
       {edition?.weeks.length ? (
         <>
           {regularPhaseOnly && <p className="tracker-phase-note">{t('regularPhaseOnly')}</p>}
-          <TrackerEditionView edition={edition} chartSeason={chartSeason} />
+          {botolaV3 ? (
+            <BotolaTrackerV3
+              key={`${botolaV3.initial.round}:${botolaV3.initial.metric}:${botolaV3.initial.clubIds.join(',')}`}
+              edition={edition}
+              config={botolaV3}
+            />
+          ) : (
+            <TrackerEditionView edition={edition} chartSeason={chartSeason} />
+          )}
         </>
       ) : (
         <div className="tracker-empty">

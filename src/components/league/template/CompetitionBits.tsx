@@ -1380,6 +1380,7 @@ export function StatsBoard({
   locale,
   playerCount,
   throughLabel,
+  showMetricHeading = false,
 }: {
   scorers: {
     id: number;
@@ -1401,6 +1402,7 @@ export function StatsBoard({
   locale: Locale;
   playerCount: number;
   throughLabel: string | null;
+  showMetricHeading?: boolean;
 }) {
   const t = useTranslations('leaguePage');
   const [tab, setTab] = useState<StatsSub>('scorers');
@@ -1413,7 +1415,10 @@ export function StatsBoard({
       players: cleanSheets?.leaders ?? [],
     },
   };
-  const { valueLabel, players } = tabs[tab];
+  const { label, valueLabel, players } = tabs[tab];
+  const metricPlayerCount = showMetricHeading
+    ? new Set(players.map((player) => player.id)).size
+    : playerCount;
   const isCleanSheets = tab === 'cleanSheets';
   const emptyMessage = isCleanSheets
     ? cleanSheets?.complete
@@ -1440,18 +1445,22 @@ export function StatsBoard({
       {isCleanSheets && cleanSheets
         ? !cleanSheets.complete &&
           players.length > 0 && <div className="pl-stats-meta">{t('cleanSheetsPartial')}</div>
-        : (playerCount > 0 || throughLabel) && (
+        : (metricPlayerCount > 0 || throughLabel) && (
             <div className="pl-stats-meta">
-              {playerCount > 0 ? <span>{t('playersMeta', { n: playerCount })}</span> : <span />}
+              {metricPlayerCount > 0 ? (
+                <span>{t('playersMeta', { n: metricPlayerCount })}</span>
+              ) : (
+                <span />
+              )}
               {throughLabel ? <span>{t('throughDate', { date: throughLabel })}</span> : null}
             </div>
           )}
       <PlayerRanking
-        title={valueLabel}
+        title={label}
         valueLabel={valueLabel}
         players={players}
         locale={locale}
-        hideTitle
+        hideTitle={!showMetricHeading}
         emptyMessage={emptyMessage}
       />
     </div>

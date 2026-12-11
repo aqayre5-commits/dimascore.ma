@@ -37,11 +37,13 @@ export function parseBotolaSectionPath(pathname: string): BotolaSection | null {
     BotolaSection,
     (typeof sections)[BotolaSection],
   ][]) {
+    const oldPath = section.path.replace('/football/', '/competition/');
     if (
       pathname === section.path ||
-      pathname === section.path.replace('/competition/', '/competitions/') ||
-      pathname === section.path.replace('/competition/', '/leagues/') ||
-      pathname === section.path.replace('/competition/morocco/', '/leagues/') ||
+      pathname === oldPath ||
+      pathname === oldPath.replace('/competition/', '/competitions/') ||
+      pathname === oldPath.replace('/competition/', '/leagues/') ||
+      pathname === oldPath.replace('/competition/morocco/', '/leagues/') ||
       section.aliases.some((alias) => pathname === `/${alias}`)
     ) {
       return key;

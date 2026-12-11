@@ -5,6 +5,8 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { PlayerRanking } from '@/components/league/template/CompetitionBits';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { botolaSectionContent } from '@/lib/competitions/botola-page-content';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import {
@@ -70,7 +72,11 @@ const load = cache(
       tab === 'fixtures' ? 'viewFixtures' : tab === 'standings' ? 'standings' : 'stats',
     );
     const seasonLabel = formatSeasonLabel(seasonYear);
-    const heading = `${name} ${seasonLabel} · ${label}`;
+    const botola =
+      competition.id === LEAGUE_IDS.BOTOLA_PRO_1
+        ? botolaSectionContent(locale, tab, seasonLabel)
+        : null;
+    const title = botola?.title ?? `${name} ${seasonLabel} · ${label}`;
     const [overview, stats, seasonIndexable, cards] = await Promise.all([
       tab === 'stats'
         ? null
@@ -96,13 +102,15 @@ const load = cache(
     );
     return {
       t,
-      heading,
-      description: leagueSectionDescription({
-        competition: name,
-        seasonLabel,
-        locale,
-        section: tab,
-      }),
+      title,
+      description:
+        botola?.description ??
+        leagueSectionDescription({
+          competition: name,
+          seasonLabel,
+          locale,
+          section: tab,
+        }),
       competition,
       entry,
       seasonYear,
@@ -128,12 +136,12 @@ async function route(params: Props['params']) {
 export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
   const { data } = await route(params);
   return {
-    title: data.heading,
+    title: data.title,
     description: data.description,
     alternates: data.alternates,
     robots: { index: data.indexable, follow: true },
     openGraph: {
-      title: data.heading,
+      title: data.title,
       description: data.description,
       url: data.alternates.canonical,
       siteName: 'DimaScore',

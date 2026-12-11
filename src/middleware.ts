@@ -1,7 +1,7 @@
 import { canShowHomeDate, homeDateHref, isHomeDateKey } from '@/lib/home/date-routes';
 import { toSiteDateKey } from '@/lib/utils/date';
 import { botolaRoundRenderer, parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
-import { botolaTrackerRouteLocale, isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
+import { resolveBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { resolveBotolaCalendarPath } from '@/lib/seo/botola-calendar-urls';
 import {
   botolaSectionPath,
@@ -75,14 +75,14 @@ export async function middleware(request: NextRequest) {
 
   const trackerRenderer = /^\/(ar|en|fr)\/botola-tracker-preview$/.exec(pathname);
   if (trackerRenderer) return routeError(trackerRenderer[1] as Locale, 'missing');
-  const trackerLocale = botolaTrackerRouteLocale(pathname);
-  if (trackerLocale) {
-    if (!isBotolaTrackerPath(pathname)) {
-      return routeError(pathname.split('/')[1] as Locale, 'missing');
+  const tracker = resolveBotolaTrackerPath(pathname);
+  if (tracker) {
+    if (pathname !== tracker.canonical) {
+      const url = request.nextUrl.clone();
+      url.pathname = tracker.canonical;
+      return NextResponse.redirect(url, 301);
     }
-    if (trackerLocale === 'ar') {
-      return rewriteLocalizedPage(request, '/ar/botola-tracker-preview', 'ar');
-    }
+    return rewriteLocalizedPage(request, tracker.renderer, tracker.locale);
   }
 
   // Explicit locale URLs never depend on preferences. The bare homepage can honor
@@ -188,7 +188,7 @@ export async function middleware(request: NextRequest) {
     if (calendar.canonical !== pathname) {
       const url = request.nextUrl.clone();
       url.pathname = calendar.canonical;
-      return NextResponse.redirect(url, 308);
+      return NextResponse.redirect(url, 301);
     }
     return rewriteLocalizedPage(request, calendar.renderer, calendar.locale);
   }
@@ -210,7 +210,7 @@ export async function middleware(request: NextRequest) {
     if (canonical !== pathname) {
       const url = request.nextUrl.clone();
       url.pathname = canonical;
-      return NextResponse.redirect(url, 308);
+      return NextResponse.redirect(url, section === 'second-division-standings' ? 308 : 301);
     }
     return rewriteLocalizedPage(request, botolaSectionRenderer(localePart, section), localePart);
   }

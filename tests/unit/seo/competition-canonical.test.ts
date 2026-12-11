@@ -22,19 +22,19 @@ import { locales } from '@/lib/i18n/config';
 describe('canonicalCompetitionRedirect', () => {
   it('maps an English URL that used the French country slug', () => {
     expect(canonicalCompetitionRedirect('/en/competition/maroc/botola-pro')).toBe(
-      '/en/competition/morocco/botola-pro',
+      '/en/football/morocco/botola-pro',
     );
   });
 
   it('maps a French URL that used the English country slug, and keeps a season suffix', () => {
     expect(canonicalCompetitionRedirect('/fr/competitions/morocco/botola-pro/2025')).toBe(
-      '/fr/competition/morocco/botola-pro/2025',
+      '/fr/football/morocco/botola-pro/2025',
     );
   });
 
   it('redirects the earlier Arabic Botola URL to the localized hub', () => {
     const target = canonicalCompetitionRedirect('/ar/competition/المغرب/البطولة-الاحترافية');
-    expect(target).toBe('/ar/competition/morocco/botola-pro');
+    expect(target).toBe('/ar/football/morocco/botola-pro');
     const languages = botolaProCompetitionHreflang('https://dimascore.ma');
     for (const locale of locales) {
       const entry = resolveCompetitionEntry('botola-pro');
@@ -46,7 +46,7 @@ describe('canonicalCompetitionRedirect', () => {
   });
 
   it('leaves the canonical URL alone and ignores unknown tournaments', () => {
-    expect(canonicalCompetitionRedirect('/en/competition/morocco/botola-pro')).toBeNull();
+    expect(canonicalCompetitionRedirect('/en/football/morocco/botola-pro')).toBeNull();
     expect(canonicalCompetitionRedirect('/en/competition/england/not-a-league')).toBeNull();
     expect(canonicalCompetitionRedirect('/en/equipe/raja-ca-31')).toBeNull();
   });
@@ -65,7 +65,8 @@ describe('canonicalCompetitionRedirect', () => {
       expect(code).toBeDefined();
       expect(country).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
       for (const locale of locales) {
-        const path = `/${locale}/competition/${country}/${entry.slugs.en}`;
+        const prefix = entry.labelKey === 'botolaPro' ? 'football' : 'competition';
+        const path = `/${locale}/${prefix}/${country}/${entry.slugs.en}`;
         expect(canonicalCompetitionPath(entry, locale)).toBe(path);
         expect(countryDirectoryPath(locale, code!)).toBe(`/${locale}/country/${country}`);
         expect(canonicalCompetitionRedirect(path)).toBeNull();

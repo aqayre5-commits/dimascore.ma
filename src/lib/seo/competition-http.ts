@@ -76,6 +76,9 @@ export async function resolveCompetitionRequest(
   if (!route?.entry || !isCompetitionCountryAlias(route.entry, route.country)) return MISSING;
   const { entry, locale, suffix } = route;
   const competitionId = entry.competitionId;
+  const migratingBotola =
+    competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID &&
+    !pathname.startsWith(`/${locale}/football/`);
   const base = canonicalCompetitionPath(entry, locale);
   const redirect = (
     target: string,
@@ -83,7 +86,12 @@ export async function resolveCompetitionRequest(
     status: 301 | 307 | 308 = 308,
   ): Resolution | null =>
     dropSeasonQuery || !samePath(pathname, target)
-      ? { kind: 'redirect', pathname: target, dropSeasonQuery, status }
+      ? {
+          kind: 'redirect',
+          pathname: target,
+          dropSeasonQuery,
+          status: migratingBotola && status !== 307 ? 301 : status,
+        }
       : null;
 
   const leagueSection = isDomesticLeague(entry) && parseLeagueSection(suffix);
@@ -170,8 +178,12 @@ export async function resolveCompetitionRequest(
             ? THIRD_PLACE_SLUG
             : normalized;
         if (!available.has(canonicalRound)) return MISSING;
-        if (competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID && season === BOTOLA_URL_SEASON) {
-          return redirect(botolaRoundPath(locale, canonicalRound), false, seasonPath ? 308 : 307);
+        if (competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID) {
+          return redirect(
+            botolaRoundPath(locale, canonicalRound, season),
+            false,
+            seasonPath ? 308 : 307,
+          );
         }
         canonicalSection = `/round/${canonicalRound}`;
       }
