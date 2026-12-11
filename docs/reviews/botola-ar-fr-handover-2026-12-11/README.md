@@ -26,7 +26,7 @@ The Arabic and French programme shows the published date index and its own seaso
 
 Botola inherits the six-tab layout and existing match, team, player and TV service contracts. The football namespace covers all three existing Botola competition locales so the alternates and legacy routes remain coherent. The two former localized Tracker paths remain redirect inputs. Rankings with unpublished data stay unavailable, and the statistical headings describe supported metrics.
 
-The [route inventory](route-inventory-audit.json) supplies 253 source/target pairs from the handover. The route-only resolver check evaluated those pairs with a fixture-backed inventory substitute. It confirmed direct redirects and target admission for that test input. It does not attest to live HTTP availability of every historical row. The mapped 2025 round 37 is an inventory anomaly that requires actual edition data before release.
+The [route inventory](route-inventory-audit.json) supplies 253 source/target pairs from the handover. The route-only resolver check evaluated those pairs with a fixture-backed inventory substitute. It confirmed direct redirects and target admission for that test input. It does not attest to live HTTP availability of every historical row. The French 2025 round 37 destination returned HTTP 200 with four stored fixtures. Confirm whether those fixtures represent a separately named playoff stage before changing the round label or URL.
 
 ## Tracker V3 and sharing
 
@@ -45,15 +45,21 @@ node_modules/.bin/tsc --noEmit --incremental false
 git diff --check
 ```
 
-The integrated suite passed 1,644 tests, TypeScript and the Next.js webpack build. [Preview HTTP evidence](preview-http-audit.json) covers 25 Arabic, French and English documents and seven one-hop legacy 301s with 200 destinations. Raw head fields, season canonicals, reciprocal language alternatives and the two contextual calendar links were checked. The seasonless legacy round alias retains its temporary current-season redirect.
+The integrated suite passed 1,644 tests, TypeScript and the Next.js webpack build. [Preview HTTP evidence](preview-http-audit.json) covers 25 Arabic, French and English documents and seven one-hop legacy 301s with 200 destinations. Raw head fields, season canonicals, reciprocal language alternatives and the two contextual calendar links were checked. The seasonless legacy round alias retains its temporary current-season redirect and reached the 2026 round in one hop. The preview static sitemap contained 258 unique Botola URLs and no sampled legacy competition or French Tracker URLs. The current Stats page remains discoverable through ordinary links. Its sitemap listing still requires stored nonzero leaderboard data.
 
-The route-only inventory audit passed 253 resolver cases. The local browser rendered the Arabic and French chart exports in all eight locale-format combinations at the expected pixel dimensions and generated both PNG and SVG links. The French browser showed the comparison link success message. The Arabic chart restored its points, club and selected-round state and exposed three matching table rows. The preview browser restricted saving the generated data URL, so browser download persistence and native system sharing remain release QA.
+The route-only inventory audit passed 253 resolver cases. The local browser rendered the Arabic and French chart exports in all eight locale-format combinations at the expected pixel dimensions and generated both PNG and SVG links. The French browser showed the comparison link success message. The Arabic chart restored its points, club and selected-round state and exposed three matching table rows. At 390px the Arabic viewport and document widths both measured 390px. The Arabic calendar round 9 link opened Fixtures with four match rows. An earlier fresh load briefly showed the calendar’s no-data fallback, so include a cold-cache check in the release preview. The preview browser restricted saving the generated data URL, so browser download persistence and native system sharing remain release QA.
 
 Before production approval, verify the final server response and raw HTML for each locale and representative current and historical services. Follow old hrefs once to their final target, check direct redirect status and query preservation, and compare canonical, reciprocal hreflang, robots and sitemap paths. Include Arabic mobile, French desktop, historical points/rank charts and PNG/SVG downloads. Test Teams language switching in a new tab, and verify a season calendar link opens the intended round’s match list.
 
 After an approved release, compare a bounded crawl to the baseline, then review canonical selection, indexing, search performance and real user paths. Use equivalent periods, consistent property dimensions and comparable matchday context. Log AI observations separately. Use free tools and leave sitemap submission and indexing requests outside this review.
 
 Rollback is a deployment of the prior tested Worker source. Restore the previous serving build, then verify canonical, redirect, sitemap, locale-switch and shared Tracker behavior before invalidating only the affected cached HTML. Since clients can cache permanent redirects, include a check of the affected legacy entry points during rollback rehearsal.
+
+## Preview screenshots
+
+[Arabic mobile sharing](tracker-ar-mobile-share.jpg) · [French desktop chart](tracker-fr-chart.jpg)
+
+![French desktop Tracker chart with three clubs](tracker-fr-chart.jpg)
 
 ## Decisions still open
 
