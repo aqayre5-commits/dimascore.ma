@@ -1,3 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NextIntlClientProvider } from 'next-intl';
+import { createElement, type ComponentProps } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FixtureRow } from '@/components/shared/FixtureRow';
 import {
   resolveBotolaCalendarPath,
   rewriteBotolaSeasonOpenerPath,
@@ -133,16 +138,18 @@ describe('botola season opener copy (LANG-018)', () => {
     expect(packs.ar.metaTitle).toBe('برنامج البطولة الاحترافية 2026/2027 | المباريات والنتائج');
     expect(packs.fr.h1).toBe('Calendrier Botola Pro 2026/2027 : date de reprise & affiches');
     expect(packs.en.h1).toBe('Botola Pro 2026/27 season start');
-    expect(packs.ar.h1).toBe('برنامج البطولة الاحترافية 2026/2027');
+    expect(packs.ar.h1).toBe('برنامج البطولة الاحترافية إنوي 2026/2027 – القسم الأول');
   });
 
-  it('SSR lead answers the LNFP 24 Sep 2026 start without inventing kickoffs', () => {
+  it('keeps the verified season start without inventing kickoffs', () => {
     expect(BOTOLA_SEASON_OPENER_YEAR).toBe(2026);
     expect(BOTOLA_SEASON_OPENER_START_ISO).toBe('2026-09-24');
     expect(packs.fr.lead).toMatch(/LNFP/);
     expect(packs.fr.lead).toMatch(/24 septembre 2026/);
     expect(packs.en.lead).toMatch(/24 September 2026/);
-    expect(packs.ar.lead).toMatch(/24 شتنبر 2026/);
+    expect(packs.ar.lead).toContain('اختر جولة');
+    expect(packs.ar.lead).not.toContain('24 شتنبر 2026');
+    expect(packs.ar.startDateBody).toBe('انطلق الموسم يوم الخميس 24 شتنبر 2026.');
     for (const pack of Object.values(packs)) {
       const blob = Object.entries(pack)
         .filter(([key]) => key !== 'widgetNote')
@@ -171,5 +178,52 @@ describe('botola season opener copy (LANG-018)', () => {
     for (const pack of Object.values(packs)) {
       expect(Object.values(pack).join('\n')).not.toMatch(ODDS_UI_RE);
     }
+  });
+});
+
+describe('Arabic calendar kickoff labels', () => {
+  function renderFixture(statusCode: string, kickoffAt: string) {
+    const row = createElement(FixtureRow, {
+      fixtureId: 1,
+      kickoffAt: new Date(kickoffAt),
+      statusCode,
+      homeTeam: null,
+      awayTeam: null,
+      homeScore: null,
+      awayScore: null,
+      locale: 'ar',
+      unconfirmedKickoffLabel: ar.botolaSeasonOpener.kickoffTbc,
+    });
+    const children = createElement(QueryClientProvider, { client: new QueryClient() }, row);
+
+    const intlProps = {
+      locale: 'ar',
+      messages: ar,
+      timeZone: 'Africa/Casablanca',
+    } as unknown as ComponentProps<typeof NextIntlClientProvider>;
+
+    return renderToStaticMarkup(createElement(NextIntlClientProvider, intlProps, children));
+  }
+
+  it.each(['2000-06-01T00:00:00Z', '2100-06-01T16:00:00Z'])(
+    'uses the feed status for an unconfirmed kickoff at %s',
+    (kickoffAt) => {
+      const html = renderFixture('TBD', kickoffAt);
+      expect(html).toContain('التوقيت غير مؤكد');
+      expect(html).not.toContain('<time');
+      expect(html).not.toContain(ar.matchDetail.fullTime);
+    },
+  );
+
+  it('keeps the clock for an ordinary scheduled fixture', () => {
+    const html = renderFixture('NS', '2100-06-01T00:00:00Z');
+    expect(html).toContain('<time');
+    expect(html).not.toContain('التوقيت غير مؤكد');
+  });
+
+  it('keeps the postponed label when the provider postpones a fixture', () => {
+    const html = renderFixture('PST', '2100-06-01T00:00:00Z');
+    expect(html).toContain(ar.matchDetail.postponed);
+    expect(html).not.toContain('التوقيت غير مؤكد');
   });
 });

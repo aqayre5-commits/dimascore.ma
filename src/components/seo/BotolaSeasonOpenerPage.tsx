@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { botolaSectionPath } from '@/lib/seo/botola-section-urls';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
@@ -51,18 +52,30 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
     getTranslations({ locale, namespace: 'leaguePage' }),
   ]);
 
+  const arabicProgramme = locale === 'ar';
   const hubHref = BOTOLA_COMPETITION_HUB[locale];
   const fixturesHref = botolaCompetitionFixturesHref(locale);
-  const standingsHref = botolaCompetitionStandingsHref(locale);
+  const standingsHref = arabicProgramme
+    ? botolaSectionPath(locale, 'standings')
+    : botolaCompetitionStandingsHref(locale);
   const marocHref = countryDirectoryPath(locale, 'MA');
   const homeHref = `/${locale}`;
 
-  const faqs = [
-    { q: t('faq1q'), a: t('faq1a') },
-    { q: t('faq2q'), a: t('faq2a') },
-    { q: t('faq3q'), a: t('faq3a') },
-    { q: t('faq4q'), a: t('faq4a') },
-  ];
+  const faqs = arabicProgramme
+    ? []
+    : [
+        { q: t('faq1q'), a: t('faq1a') },
+        { q: t('faq2q'), a: t('faq2a') },
+        { q: t('faq3q'), a: t('faq3a') },
+        { q: t('faq4q'), a: t('faq4a') },
+      ];
+
+  const seasonStart = (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold text-text-primary">{t('startDateTitle')}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('startDateBody')}</p>
+    </section>
+  );
 
   return (
     <div className="mx-auto w-full max-w-[800px] px-4 py-6">
@@ -79,41 +92,42 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
       <h1 className="mt-2 text-2xl font-bold text-text-primary">{t('h1')}</h1>
       <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('lead')}</p>
 
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold text-text-primary">{t('startDateTitle')}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('startDateBody')}</p>
-      </section>
+      {!arabicProgramme && (
+        <>
+          {seasonStart}
 
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold text-text-primary">{t('highlightsTitle')}</h2>
-        <ul className="mt-3 divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-bg-surface">
-          {BOTOLA_SEASON_OPENER_HIGHLIGHTS.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
-                  {t(item.roundKey)}
-                </p>
-                <p className="text-sm font-medium text-text-primary">{t(item.pairingKey)}</p>
-                <p className="text-xs text-text-tertiary">{t('kickoffTbc')}</p>
-              </div>
-              <Link
-                href={fixturesHref}
-                className="text-sm font-medium text-accent-azure hover:underline"
-              >
-                {t('highlightCalendarCta')}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+          <section className="mt-8">
+            <h2 className="text-lg font-semibold text-text-primary">{t('highlightsTitle')}</h2>
+            <ul className="mt-3 divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-bg-surface">
+              {BOTOLA_SEASON_OPENER_HIGHLIGHTS.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
+                      {t(item.roundKey)}
+                    </p>
+                    <p className="text-sm font-medium text-text-primary">{t(item.pairingKey)}</p>
+                    <p className="text-xs text-text-tertiary">{t('kickoffTbc')}</p>
+                  </div>
+                  <Link
+                    href={fixturesHref}
+                    className="text-sm font-medium text-accent-azure hover:underline"
+                  >
+                    {t('highlightCalendarCta')}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold text-text-primary">{t('j1Title')}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('j1Body')}</p>
-      </section>
+          <section className="mt-8">
+            <h2 className="text-lg font-semibold text-text-primary">{t('j1Title')}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('j1Body')}</p>
+          </section>
+        </>
+      )}
 
       <section className="mt-8">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
@@ -125,40 +139,48 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
             {t('ctaFixtures')}
           </Link>
         </div>
-        <p className="mb-3 text-xs text-text-tertiary">{t('widgetNote')}</p>
+        {!arabicProgramme && (
+          <p className="mb-3 text-xs text-text-tertiary">{t('widgetNote')}</p>
+        )}
         <Suspense>
-          {embed.then((data) => (
-            <>
-              {data && data.rounds.length > 0 && (
-                <nav
-                  aria-label={t('fixturesTitle')}
-                  className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-sm"
-                >
-                  {data.rounds.map(({ roundNumber }) => (
-                    <Link
-                      key={roundNumber}
-                      href={botolaRoundPath(locale, roundNumber)}
-                      className="underline"
-                    >
-                      {tLeague('roundNumber', { n: roundNumber })}
-                    </Link>
-                  ))}
-                </nav>
-              )}
-              {data && (data.rounds.length > 0 || data.fixtures.length > 0) ? (
-                <LeagueFixturesTab
-                  fixtures={data.fixtures}
-                  rounds={data.rounds}
-                  defaultRound={data.defaultRound}
-                  locale={locale}
-                />
-              ) : (
-                <p className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-6 text-center text-sm text-text-tertiary">
-                  {t('fixturesEmpty')}
-                </p>
-              )}
-            </>
-          ))}
+          {embed.then((data) => {
+            const roundLinks = data && data.rounds.length > 0 && (
+              <nav
+                aria-label={t('fixturesTitle')}
+                className={`flex flex-wrap gap-x-4 gap-y-2 text-sm ${arabicProgramme ? 'mt-3' : 'mb-3'}`}
+              >
+                {data.rounds.map(({ roundNumber }) => (
+                  <Link
+                    key={roundNumber}
+                    href={botolaRoundPath(locale, roundNumber)}
+                    className="underline"
+                  >
+                    {tLeague('roundNumber', { n: roundNumber })}
+                  </Link>
+                ))}
+              </nav>
+            );
+
+            return (
+              <>
+                {!arabicProgramme && roundLinks}
+                {data && (data.rounds.length > 0 || data.fixtures.length > 0) ? (
+                  <LeagueFixturesTab
+                    fixtures={data.fixtures}
+                    rounds={data.rounds}
+                    defaultRound={data.defaultRound}
+                    locale={locale}
+                    unconfirmedKickoffLabel={arabicProgramme ? t('kickoffTbc') : undefined}
+                  />
+                ) : (
+                  <p className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-6 text-center text-sm text-text-tertiary">
+                    {t('fixturesEmpty')}
+                  </p>
+                )}
+                {arabicProgramme && roundLinks}
+              </>
+            );
+          })}
         </Suspense>
       </section>
 
@@ -185,44 +207,48 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
         </Suspense>
       </section>
 
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold text-text-primary">{t('followTitle')}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('followBody')}</p>
-        <nav className="mt-4 flex flex-wrap gap-3 text-sm">
-          <Link href={fixturesHref} className="text-accent-azure hover:underline">
-            {t('ctaFixtures')}
-          </Link>
-          <Link href={standingsHref} className="text-accent-azure hover:underline">
-            {t('ctaStandings')}
-          </Link>
-          <Link href={hubHref} className="text-accent-azure hover:underline">
-            {t('linkBotola')}
-          </Link>
-          <Link href={marocHref} className="text-accent-azure hover:underline">
-            {t('linkMaroc')}
-          </Link>
-          <Link href={homeHref} className="text-accent-azure hover:underline">
-            {t('linkHome')}
-          </Link>
-        </nav>
-      </section>
+      {arabicProgramme ? seasonStart : (
+        <>
+          <section className="mt-8">
+            <h2 className="text-lg font-semibold text-text-primary">{t('followTitle')}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('followBody')}</p>
+            <nav className="mt-4 flex flex-wrap gap-3 text-sm">
+              <Link href={fixturesHref} className="text-accent-azure hover:underline">
+                {t('ctaFixtures')}
+              </Link>
+              <Link href={standingsHref} className="text-accent-azure hover:underline">
+                {t('ctaStandings')}
+              </Link>
+              <Link href={hubHref} className="text-accent-azure hover:underline">
+                {t('linkBotola')}
+              </Link>
+              <Link href={marocHref} className="text-accent-azure hover:underline">
+                {t('linkMaroc')}
+              </Link>
+              <Link href={homeHref} className="text-accent-azure hover:underline">
+                {t('linkHome')}
+              </Link>
+            </nav>
+          </section>
 
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold text-text-primary">{t('vsNewsTitle')}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('vsNewsBody')}</p>
-      </section>
+          <section className="mt-8">
+            <h2 className="text-lg font-semibold text-text-primary">{t('vsNewsTitle')}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('vsNewsBody')}</p>
+          </section>
 
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold text-text-primary">{t('faqTitle')}</h2>
-        <dl className="mt-4 divide-y divide-border-subtle">
-          {faqs.map((item) => (
-            <div key={item.q} className="py-3">
-              <dt className="text-sm font-semibold text-text-primary">{item.q}</dt>
-              <dd className="mt-1 text-sm leading-relaxed text-text-secondary">{item.a}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+          <section className="mt-10">
+            <h2 className="text-lg font-semibold text-text-primary">{t('faqTitle')}</h2>
+            <dl className="mt-4 divide-y divide-border-subtle">
+              {faqs.map((item) => (
+                <div key={item.q} className="py-3">
+                  <dt className="text-sm font-semibold text-text-primary">{item.q}</dt>
+                  <dd className="mt-1 text-sm leading-relaxed text-text-secondary">{item.a}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </>
+      )}
 
       <JsonLd
         graph={buildGraph(
@@ -233,7 +259,7 @@ export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
             baseUrl: BASE_URL,
             hasBreadcrumb: true,
           }),
-          buildFaqPage(
+          faqs.length > 0 && buildFaqPage(
             faqs.map((it) => ({ question: it.q, answer: it.a })),
             `${BASE_URL}${botolaSeasonOpenerPath(locale)}`,
           ),

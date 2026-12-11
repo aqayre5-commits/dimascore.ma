@@ -34,6 +34,7 @@ interface FixtureRowProps {
   homeScorePen?: number | null;
   awayScorePen?: number | null;
   locale: Locale;
+  unconfirmedKickoffLabel?: string;
   /** Competition label (logo + name) — shown ONLY on mobile and ONLY for multi-competition lists
    *  (e.g. team page, mixed lists). Omit on single-competition pages (it's in the hero). */
   competition?: { name: string; logoUrl: string | null };
@@ -58,9 +59,11 @@ export function FixtureRow({
   awayScorePen = null,
   locale,
   competition,
+  unconfirmedKickoffLabel,
 }: FixtureRowProps) {
   const t = useTranslations('matchDetail');
-  const state = getMatchState(statusCode, kickoffAt);
+  const showUnconfirmedKickoff = Boolean(unconfirmedKickoffLabel) && statusCode.toUpperCase() === 'TBD';
+  const state = showUnconfirmedKickoff ? 'upcoming' : getMatchState(statusCode, kickoffAt);
   const isLive = state === 'live';
   const isFinished = state === 'finished';
   const isInterrupted = state === 'interrupted';
@@ -176,6 +179,10 @@ export function FixtureRow({
           <div className="flex w-12 shrink-0 flex-col items-center justify-center text-center leading-tight">
             {isLive ? (
               <span className="text-sm font-bold tabular-nums text-score-live">{statusLabel}</span>
+            ) : showUnconfirmedKickoff ? (
+              <span className="text-[10px] font-medium leading-tight text-text-tertiary">
+                {unconfirmedKickoffLabel}
+              </span>
             ) : isInterrupted ? (
               <span className="text-[10px] font-medium leading-tight text-text-tertiary">
                 {interruptedKey ? t(interruptedKey) : t('fullTime')}

@@ -16,6 +16,7 @@ interface LeagueFixturesCardProps {
   rounds: RoundInfo[];
   defaultRound: number;
   locale: Locale;
+  unconfirmedKickoffLabel?: string;
 }
 
 function formatRoundLabel(round: string): string {
@@ -66,6 +67,7 @@ export function LeagueFixturesCard({
   rounds,
   defaultRound,
   locale,
+  unconfirmedKickoffLabel,
 }: LeagueFixturesCardProps) {
   const t = useTranslations('leaguePage');
   const timeZone = useViewerTimeZone();
@@ -187,6 +189,7 @@ export function LeagueFixturesCard({
                   homeScorePen={f.homeScorePen}
                   awayScorePen={f.awayScorePen}
                   locale={locale}
+                  unconfirmedKickoffLabel={unconfirmedKickoffLabel}
                 />
               ))}
             </div>
