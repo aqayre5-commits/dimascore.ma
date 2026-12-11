@@ -1,6 +1,7 @@
 import { canShowHomeDate, homeDateHref, isHomeDateKey } from '@/lib/home/date-routes';
 import { toSiteDateKey } from '@/lib/utils/date';
 import { botolaRoundRenderer, parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { botolaTrackerRouteLocale, isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { resolveBotolaCalendarPath } from '@/lib/seo/botola-calendar-urls';
 import {
   botolaSectionPath,
@@ -71,6 +72,18 @@ function rewriteLocalizedPage(request: NextRequest, pathname: string, locale: Lo
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const trackerRenderer = /^\/(ar|en|fr)\/botola-tracker-preview$/.exec(pathname);
+  if (trackerRenderer) return routeError(trackerRenderer[1] as Locale, 'missing');
+  const trackerLocale = botolaTrackerRouteLocale(pathname);
+  if (trackerLocale) {
+    if (!isBotolaTrackerPath(pathname)) {
+      return routeError(pathname.split('/')[1] as Locale, 'missing');
+    }
+    if (trackerLocale === 'ar') {
+      return rewriteLocalizedPage(request, '/ar/botola-tracker-preview', 'ar');
+    }
+  }
 
   // Explicit locale URLs never depend on preferences. The bare homepage can honor
   // a saved choice, while a first visit or crawler gets the stable default.

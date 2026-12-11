@@ -222,3 +222,274 @@ html:not([data-theme='light']) .tracker-position-chart {
     min-height: 44px;
   }
 }
+
+html .tracker-position-chart[data-tracker-share-chart] {
+  --tracker-blue: var(--accent-azure-ink);
+  --tracker-amber: var(--accent-amber);
+  --tracker-magenta: var(--accent-violet);
+  --tracker-teal: var(--green);
+}
+
+[data-tracker-share-chart] .tracker-chart-heading {
+  align-items: flex-start;
+  padding-block: 16px 12px;
+}
+
+.tracker-chart-title {
+  min-inline-size: 0;
+  flex: 1 1 17rem;
+}
+
+.tracker-chart-heading h2.tracker-chart-title--branded {
+  font-family: var(--ds-type-family);
+  font-size: var(--ds-type-section-size);
+  font-weight: var(--ds-type-section-weight);
+  letter-spacing: var(--ds-type-section-tracking);
+  line-height: var(--ds-type-section-leading);
+}
+
+[dir='rtl'] .tracker-chart-heading h2.tracker-chart-title--branded {
+  /* Noto Kufi is regular-only. Match the season and brand to that weight. */
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: var(--ds-type-body-leading);
+}
+
+.tracker-chart-title--branded,
+.tracker-chart-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tracker-chart-brand {
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+}
+
+.tracker-chart-brand img {
+  flex: none;
+  inline-size: 1.25em;
+  block-size: auto;
+  border-radius: 2px;
+}
+
+.tracker-chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-block-end: 8px;
+}
+
+.tracker-chart-club-menu {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.pl .tracker-chart-club-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 44px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: var(--ds-type-action-weight);
+  list-style: none;
+}
+
+.tracker-chart-club-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tracker-chart-club-menu[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.tracker-chart-club-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block-end: 4px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.tracker-chart-primary-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.pl .tracker-chart-club-editor .tracker-chart-remove {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 44px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+.tracker-chart-club-editor .tracker-chart-remove:hover {
+  text-decoration: underline;
+}
+
+[data-tracker-share-chart] .tracker-chart-controls {
+  margin-block-end: 10px;
+}
+
+[data-tracker-share-chart] .tracker-chart-legend {
+  gap: 3px 14px;
+}
+
+[data-tracker-share-chart] .tracker-chart-selected {
+  gap: 5px;
+  min-block-size: 28px;
+  font-size: var(--ds-type-caption-size);
+  font-weight: 500;
+}
+
+[data-tracker-share-chart] .tracker-chart-svg text {
+  font-size: var(--ds-type-caption-size);
+}
+
+[data-tracker-share-chart] .tracker-chart-legend .mark {
+  --m: 20px;
+  flex: none;
+}
+
+[data-tracker-share-chart] .tracker-chart-key {
+  width: 28px;
+}
+
+[data-tracker-share-chart] .tracker-chart-plot {
+  margin-block: 0;
+}
+
+.tracker-chart-caption {
+  padding: 0 var(--card-inset, 16px) 14px;
+  color: var(--muted);
+  font-size: var(--ds-type-caption-size);
+  font-weight: 500;
+  text-align: center;
+}
+
+.pl .tracker-chart-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: var(--ds-type-action-weight);
+}
+
+.tracker-chart-share-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--live-ink);
+  font-size: 0.875rem;
+}
+
+.tracker-share-dialog {
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 8px);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.tracker-share-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.tracker-share-dialog > header,
+.tracker-share-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tracker-share-dialog > header {
+  margin-block-end: 8px;
+}
+
+.tracker-share-dialog h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.tracker-share-preview {
+  display: block;
+  width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+}
+
+.tracker-share-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-block-start: 8px;
+}
+
+.pl .tracker-share-dialog button,
+.pl .tracker-share-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.tracker-position-chart [data-tracker-style='crimson'] {
+  --tracker-stroke: var(--accent-crimson);
+  --tracker-dash: 5 4;
+}
+
+.tracker-position-chart [data-tracker-style='slate'] {
+  --tracker-stroke: var(--muted);
+  --tracker-dash: 1 5;
+}
+
+.tracker-position-chart [data-tracker-style='indigo'] {
+  --tracker-stroke: color-mix(in srgb, var(--accent-azure-ink) 60%, var(--ink));
+  --tracker-dash: 12 4 2 4 2 4;
+}
+
+.tracker-position-chart [data-tracker-style='ochre'] {
+  --tracker-stroke: color-mix(in srgb, var(--accent-amber) 55%, var(--ink));
+  --tracker-dash: 3 3 8 3;
+}
+
+.tracker-chart-legend-groups {
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: 4px;
+}
+
+.tracker-chart-legend-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.tracker-chart-legend-title {
+  color: var(--muted);
+  font-size: var(--ds-type-caption-size);
+  font-weight: 500;
+}

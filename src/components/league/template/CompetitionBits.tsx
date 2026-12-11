@@ -239,6 +239,7 @@ export function PeriodSelect({
 export function CompetitionIdentity({
   competitionId,
   name,
+  heading,
   logoSrc,
   invertLogo,
   countryName,
@@ -252,6 +253,7 @@ export function CompetitionIdentity({
 }: {
   competitionId: number;
   name: string;
+  heading?: string;
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
@@ -324,7 +326,7 @@ export function CompetitionIdentity({
     <div className="pl-identity">
       <Crest src={logoSrc} invert={invertLogo} name={name} variant="competition" priority />
       <div>
-        <h1>{name}</h1>
+        <h1>{heading ?? name}</h1>
         {countryName &&
           (countryHref ? (
             <Link className="byline pl-country-link" href={countryHref} prefetch={false}>

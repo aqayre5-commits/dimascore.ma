@@ -37,6 +37,7 @@ import { getLeagueXIOverview } from '@/lib/db/queries/premier-league-matchweek';
 import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
+import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
@@ -340,7 +341,11 @@ export async function renderLeaguePage(
             basePath={basePath}
             hashes={hashes}
             seasonLinks={seasonLinks}
-            trackerHref={leagueTrackerHref(basePath, seasonYear)}
+            trackerHref={
+              competition.id === LEAGUE_IDS.BOTOLA_PRO_1
+                ? botolaTrackerPath(locale, seasonYear)
+                : leagueTrackerHref(basePath, seasonYear)
+            }
             sectionHrefs={{
               overview: editionPath,
               fixtures: `${editionPath}/fixtures`,

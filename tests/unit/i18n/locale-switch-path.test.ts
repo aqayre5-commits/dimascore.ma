@@ -3,6 +3,16 @@ import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 import { matchTabByHash } from '@/lib/ui/tab-hash';
 
 describe('localeSwitchPath', () => {
+  it('preserves the selected Tracker season on the approved localized paths', () => {
+    const arabic = '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-الترتيب?season=2025';
+    const french = '/fr/football/maroc/botola-pro/suivi-du-classement?season=2025';
+    const english = '/en/football/morocco/botola-pro/tracker?season=2025';
+
+    expect(localeSwitchPath(new URL('https://example.test' + arabic), 'fr')).toBe(french);
+    expect(localeSwitchPath(new URL('https://example.test' + french), 'en')).toBe(english);
+    expect(localeSwitchPath(new URL('https://example.test' + english), 'ar')).toBe(arabic);
+  });
+
   it('maps club and national sections to the correct French route', () => {
     expect(localeSwitchPath(new URL('https://example.test/en/club/wydad-ac-968/squad'), 'fr')).toBe(
       '/fr/team/morocco/wydad-ac/squad',

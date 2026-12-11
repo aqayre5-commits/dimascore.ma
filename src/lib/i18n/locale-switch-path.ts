@@ -12,6 +12,7 @@ import { rewriteCountryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { canonicalCompetitionPath, rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { parsedHubPath, parseHubPath } from '@/lib/team/hub-paths';
+import { botolaTrackerPath, isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 
 export const PLAYER_TAB_HASHES = {
   fr: { season: 'saison', career: 'carriere', trophies: 'palmares' },
@@ -34,6 +35,7 @@ function playerHash(hash: string, locale: Locale) {
 
 /** Server-rendered language links may receive the internal rewrite path from Next. */
 function localizedRendererPath(pathname: string, locale: Locale): string | null {
+  if (pathname === '/ar/botola-tracker-preview') return botolaTrackerPath(locale);
   if (pathname === '/ar/botola-2026-render/calendar') return BOTOLA_CALENDAR_PATHS[locale];
   const round = /^\/ar\/botola-2026-render\/round\/([1-9]\d*)$/.exec(pathname)?.[1];
   if (round) return botolaRoundPath(locale, round);
@@ -52,6 +54,10 @@ export function localeSwitchPath(
   { pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>,
   locale: Locale,
 ): string {
+  if (isBotolaTrackerPath(pathname)) {
+    return `${botolaTrackerPath(locale)}${search}${hash}`;
+  }
+
   const hub = parseHubPath(pathname);
   const localizedHub = hub?.tab && parsedHubPath(locale, hub, hub.tab);
   const botolaRound = parseBotolaRoundPath(pathname);

@@ -259,3 +259,68 @@
     grid-area: standings;
   }
 }
+
+.tracker-snapshot-grid {
+  display: grid;
+  gap: var(--table-stack);
+  align-items: start;
+}
+
+.tracker-snapshot-grid > * {
+  min-inline-size: 0;
+}
+
+.tracker-snapshot-heading {
+  margin-block-end: 10px;
+}
+
+.tracker-snapshot-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(18px, 1.5vw, 24px);
+  font-weight: 730;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.tracker-snapshot-heading p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.tracker-results-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
+[data-botola-tracker] .tracker-standing-card {
+  overflow: clip;
+}
+
+[data-botola-tracker] .tracker-standings tr > :nth-child(4) {
+  text-align: center;
+}
+
+[data-botola-tracker] .tracker-standings tbody tr[data-selected='true'] {
+  background: var(--hover);
+}
+
+[data-botola-tracker] .tracker-standings td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-botola-tracker] .tracker-result-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container standings-tracker (min-width: 740px) {
+  .tracker-snapshot-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: var(--table-gutter);
+  }
+}
