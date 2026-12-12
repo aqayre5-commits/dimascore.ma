@@ -147,7 +147,7 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
     : undefined;
   const chartSeason = localizedBotola && year != null ? formatSeasonLabel(year) : undefined;
   const botolaV3: BotolaTrackerV3Config | undefined =
-    chartSeason && year != null && edition?.weeks.length && (locale === 'ar' || locale === 'fr')
+    chartSeason && year != null && edition?.weeks.length
       ? {
           locale,
           season: chartSeason,
@@ -155,7 +155,9 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
           initial: resolveTrackerComparison(edition, chartQuery),
           sourceHref: trackerHref(year),
           roundHrefs: Object.fromEntries(
-            edition.weeks.map(({ number }) => [number, botolaRoundPath(locale, number, year)]),
+            edition.weeks
+              .filter(({ number }) => edition.roundPageNumbers?.includes(number))
+              .map(({ number }) => [number, botolaRoundPath(locale, number, year)]),
           ),
         }
       : undefined;

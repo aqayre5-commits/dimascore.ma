@@ -736,6 +736,19 @@
     "playerRating": "{name}, {club}, {rating} out of 10"
   },
   "standingsTracker": {
+    "v3": {
+      "rank": "Position",
+      "points": "Points",
+      "rankMeaning": "Positions run from 1 at the top to {count, number} at the bottom.",
+      "previousRound": "Previous matchweek",
+      "nextRound": "Next matchweek",
+      "gap": "A break in the line means standings are unavailable for that matchweek.",
+      "viewData": "View data",
+      "unavailable": "Standings are unavailable for this matchweek.",
+      "metricDelta": "{metric} change since the previous matchweek",
+      "roundResults": "Matchweek {number, number} results",
+      "seasonToDate": "Full season so far"
+    },
     "tab": "Tracker",
     "title": "Standings tracker",
     "botolaSeasonTitle": "Botola Pro standings tracker {season}",

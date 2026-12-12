@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { IntentLink } from '@/components/shared/IntentLink';
+import type { Locale } from '@/lib/i18n/config';
 import type { TrackerEdition } from '@/lib/competitions/standings-tracker';
 import {
   TRACKER_CLUB_LIMIT,
@@ -23,7 +24,7 @@ import { TrackerShare } from './TrackerShare';
 import './botola-tracker-v3.css';
 
 export interface BotolaTrackerV3Config {
-  locale: 'ar' | 'fr';
+  locale: Locale;
   seasonStart: number;
   season: string;
   initial: TrackerComparison;
@@ -51,6 +52,8 @@ export function BotolaTrackerV3({
   const lastRound = edition.weeks.at(-1)?.number ?? 1;
   const observed = new Map(edition.weeks.map((week) => [week.number, week]));
   const week = observed.get(round);
+  const previousRound = edition.weeks.findLast(({ number }) => number < round)?.number;
+  const nextRound = edition.weeks.find(({ number }) => number > round)?.number;
   const weeks = Array.from({ length: lastRound }, (_, index) => ({
     number: index + 1,
     ranks: Object.fromEntries(
@@ -117,8 +120,9 @@ export function BotolaTrackerV3({
     changeCustomClubs([...clubIds, teamId]);
   }
 
-  function selectRound(next: number) {
-    if (next >= 1 && next <= lastRound && next !== round) change({ ...comparison, round: next });
+  function selectRound(next: number | undefined) {
+    if (next != null && observed.has(next) && next !== round)
+      change({ ...comparison, round: next });
   }
 
   if (!focus) return null;
@@ -135,8 +139,8 @@ export function BotolaTrackerV3({
       <button
         type="button"
         aria-label={t('v3.previousRound')}
-        disabled={round <= 1}
-        onClick={() => selectRound(round - 1)}
+        disabled={previousRound == null}
+        onClick={() => selectRound(previousRound)}
       >
         <PrevIcon size={16} aria-hidden="true" />
       </button>
@@ -145,7 +149,12 @@ export function BotolaTrackerV3({
         value={round}
         onChange={(event) => selectRound(Number(event.target.value))}
       >
-        {weeks.map(({ number: item }) => (
+        {!week && (
+          <option value={round} disabled>
+            {roundLabel}
+          </option>
+        )}
+        {edition.weeks.map(({ number: item }) => (
           <option value={item} key={item}>
             {t('matchweek', { number: number(item) })}
           </option>
@@ -154,8 +163,8 @@ export function BotolaTrackerV3({
       <button
         type="button"
         aria-label={t('v3.nextRound')}
-        disabled={round >= lastRound}
-        onClick={() => selectRound(round + 1)}
+        disabled={nextRound == null}
+        onClick={() => selectRound(nextRound)}
       >
         <NextIcon size={16} aria-hidden="true" />
       </button>
@@ -164,11 +173,6 @@ export function BotolaTrackerV3({
 
   return (
     <div className="tracker-v3" data-botola-tracker-v3="">
-      <header className="tracker-v3-intro">
-        <h2>{t('v3.heading')}</h2>
-        <p>{t('v3.intro')}</p>
-      </header>
-
       <PositionHistory
         teams={edition.teams.map(({ id, name, logo }) => ({ id, name, logoUrl: logo }))}
         weeks={weeks}
@@ -227,8 +231,6 @@ export function BotolaTrackerV3({
         <p aria-live="polite">
           {roundLabel} <span aria-hidden="true">·</span> {cutoff}
         </p>
-        <p>{t('v3.rankMeaning', { count: edition.teams.length })}</p>
-        <p>{t('v3.gap')}</p>
       </div>
 
       <details className="tracker-v3-data">
@@ -238,6 +240,10 @@ export function BotolaTrackerV3({
             <bdi>{roundLabel}</bdi> <Plus size={16} aria-hidden="true" />
           </span>
         </summary>
+        <div className="tracker-v3-data-note">
+          <p>{t('v3.rankMeaning', { count: edition.teams.length })}</p>
+          <p>{t('v3.gap')}</p>
+        </div>
         <table className="tracker-v3-table">
           <caption className="sr-only">{t('snapshotTableTitle', { number: round })}</caption>
           <thead>

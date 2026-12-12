@@ -737,6 +737,7 @@
   },
   "standingsTracker": {
     "v3": {
+      "seasonToDate": "Toute la saison à ce jour",
       "heading": "Le championnat, journée après journée",
       "intro": "Comparez jusqu’à quatre clubs. Choisissez une journée pour retrouver leur classement, leurs points et leur évolution.",
       "metric": "Mesure de la comparaison",

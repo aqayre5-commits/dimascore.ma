@@ -160,7 +160,8 @@ export function PositionHistory({
   );
   const clubLimit = POSITION_HISTORY_STYLES.length;
   const recentLabel = t(chartSeason ? 'lastEightMatchweeks' : 'lastEightWeeks');
-  const rangeLabel = range === 'recent' ? recentLabel : t('fullSeason');
+  const fullSeasonLabel = rangeSelection && chartSeason ? t('v3.seasonToDate') : t('fullSeason');
+  const rangeLabel = range === 'recent' ? recentLabel : fullSeasonLabel;
   const guideRanks = Array.from({ length: max - min + 1 }, (_, i) => min + i).filter(
     (rank) => !chartSeason || max - min < 10 || rank === min || rank === max || rank % 2 === 0,
   );
@@ -271,7 +272,7 @@ export function PositionHistory({
       }}
     >
       <option value="recent">{recentLabel}</option>
-      <option value="whole">{t('fullSeason')}</option>
+      <option value="whole">{fullSeasonLabel}</option>
     </PeriodSelect>
   );
   const comparisonSelect = selected.length < clubLimit && restrictedTeams.length > 0 && (
