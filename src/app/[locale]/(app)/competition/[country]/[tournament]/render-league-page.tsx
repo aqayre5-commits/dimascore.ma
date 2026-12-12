@@ -14,7 +14,11 @@ import { Suspense, type ReactNode } from 'react';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
-import { botolaPageContent, botolaSectionContent } from '@/lib/competitions/botola-page-content';
+import {
+  botolaPageContent,
+  botolaRoundStageLabel,
+  botolaSectionContent,
+} from '@/lib/competitions/botola-page-content';
 import { CompetitionPage, LeagueStatsPanel } from '@/components/league/template/CompetitionPage';
 import { CompetitionXI } from '@/components/league/template/PremierLeagueMatchweek';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
@@ -263,9 +267,10 @@ export async function renderLeaguePage(
   const roundTitle =
     requestedRound == null
       ? null
-      : storedRound && matchweekNumber(storedRound) == null
-        ? localizeRound(storedRound, locale)
-        : tL('roundNumber', { n: requestedRound });
+      : (botolaRoundStageLabel(competition.id, seasonYear, requestedRound, locale) ??
+        (storedRound && matchweekNumber(storedRound) == null
+          ? localizeRound(storedRound, locale)
+          : tL('roundNumber', { n: requestedRound })));
   const roundIndex = exactRound
     ? rounds.findIndex((round) => round.roundNumber === requestedRound)
     : -1;

@@ -1,3 +1,4 @@
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
 
@@ -6,6 +7,7 @@ const content = {
     identity: 'البطولة الاحترافية هي القسم الأول من الدوري المغربي لكرة القدم.',
     programme: 'برنامج الموسم',
     roundPage: 'صفحة الجولة',
+    promotionPlayoffs: 'مباريات السد',
     roundDatesPending: 'المواعيد قيد التأكيد',
     fixtures: (season: string) => `مباريات ونتائج البطولة الاحترافية ${season}`,
     standings: (season: string) => `ترتيب البطولة الاحترافية ${season}`,
@@ -21,6 +23,7 @@ const content = {
     identity: 'La Botola Pro est la première division du championnat marocain de football.',
     programme: 'Calendrier de la saison',
     roundPage: 'Page de la journée',
+    promotionPlayoffs: 'Barrages d’accession et de maintien',
     roundDatesPending: 'Dates à confirmer',
     fixtures: (season: string) => `Matchs et résultats de la Botola Pro ${season}`,
     standings: (season: string) => `Classement de la Botola Pro ${season}`,
@@ -51,4 +54,17 @@ export function botolaSectionContent(locale: Locale, section: CompetitionTab, se
           ? labels.standingsDescription?.(season)
           : undefined,
   };
+}
+
+export function botolaRoundStageLabel(
+  competitionId: number,
+  seasonYear: number,
+  roundNumber: number,
+  locale: Locale,
+) {
+  // The 2025/26 promotion and retention playoffs are stored under round 37.
+  if (competitionId !== LEAGUE_IDS.BOTOLA_PRO_1 || seasonYear !== 2025 || roundNumber !== 37) {
+    return undefined;
+  }
+  return botolaPageContent(locale)?.promotionPlayoffs;
 }

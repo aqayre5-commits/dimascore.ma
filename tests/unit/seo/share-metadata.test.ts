@@ -4,6 +4,7 @@ import { generateMetadata as competitionHubMetadata } from '@/app/[locale]/(app)
 import { generateMetadata as competitionSeasonMetadata } from '@/app/[locale]/(app)/competition/[country]/[tournament]/[season]/page';
 import { competitionBracketMetadata } from '@/app/[locale]/(app)/competition/[country]/[tournament]/competition-bracket';
 import { generateMetadata as leagueSectionMetadata } from '@/app/[locale]/(app)/league-view/[tournament]/[tab]/[[...edition]]/page';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { BASE_URL } from '@/lib/constants/site';
 import { locales } from '@/lib/i18n/config';
 import { competitionRoundMetadata } from '@/lib/seo/competition-round-metadata';
@@ -56,7 +57,7 @@ vi.mock('@/lib/seo/competition-season-indexability', () => ({
   isCompetitionEditionIndexable: async () => true,
 }));
 vi.mock('@/lib/seo/competition-season-lookup', () => ({
-  lookupCompetitionRounds: async (competitionId: number) => ({
+  lookupCompetitionRounds: async (competitionId: number, year: number) => ({
     type: competitionId === 2 || competitionId === 525 ? 'Cup' : 'League',
     rounds:
       competitionId === 525
@@ -64,7 +65,12 @@ vi.mock('@/lib/seo/competition-season-lookup', () => ({
             { round: '1st Qualifying Round Semi-finals', roundNumber: null },
             { round: '2nd Qualifying Round 3rd Place Finals', roundNumber: null },
           ]
-        : [{ round: 'Regular Season - 8', roundNumber: 8 }],
+        : [
+            { round: 'Regular Season - 8', roundNumber: 8 },
+            ...(competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && year === 2025
+              ? [{ round: 'Final', roundNumber: 37 }]
+              : []),
+          ],
     groupLabels: [],
   }),
 }));
@@ -205,4 +211,20 @@ it.each([
   expect(metadata.title).toBe(`uwcl 2026/27 · ${label}`);
   expect(metadata.openGraph).toMatchObject({ title: metadata.title });
   expect(metadata.description).toContain(round.replace(/-/g, ' '));
+});
+
+it.each([
+  ['ar', 'مباريات السد'],
+  ['fr', 'Barrages d’accession et de maintien'],
+  ['en', 'matchday 37'],
+] as const)('labels the archived Botola playoffs on the existing %s URL', async (locale, label) => {
+  const metadata = await competitionRoundMetadata(locale, 'botola-pro', '37', { year: 2025 });
+  expect(metadata.title).toBe(`botolaPro 2025/26 · ${label}`);
+  expect(metadata.description).toContain(label);
+  expect(metadata.openGraph).toMatchObject({ title: metadata.title });
+  expect(metadata.alternates?.canonical).toBe(
+    new URL(`/${locale}/football/morocco/botola-pro/2025/round/37`, BASE_URL).href,
+  );
+  const regularRound = await competitionRoundMetadata(locale, 'botola-pro', '8', { year: 2025 });
+  expect(regularRound.title).toBe('botolaPro 2025/26 · matchday 8');
 });
