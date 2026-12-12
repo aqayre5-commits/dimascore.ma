@@ -24,7 +24,14 @@ import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
+import {
+  buildGraph,
+  buildWebPage,
+  buildBreadcrumbList,
+  buildFixtureItemList,
+} from '@/lib/seo/jsonld';
+import { groupFixturesByDay, listedRoundFixtures } from '@/lib/competitions/template-model';
+import { matchHref } from '@/lib/seo/match-slug';
 import { BASE_URL } from '@/lib/constants/site';
 import { isDomesticLeague, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
 import { getDirectoryCountry } from '@/lib/directory/country';
@@ -326,6 +333,27 @@ export async function renderLeaguePage(
     currentSeasonYear,
     section ? `/${section}` : requestedRound == null ? '' : `/round/${requestedRound}`,
   ).canonical;
+  const pageHeading = heading ?? competitionHeading(competitionName, seasonLabel);
+  // Pilot the canonical round page only. The Fixtures tab can change rounds without a new page.
+  const fixtureList =
+    isBotolaPilot && requestedRound === 9
+      ? buildFixtureItemList(
+          pageUrl,
+          pageHeading,
+          groupFixturesByDay(listedRoundFixtures(fixtures, requestedRound, storedRound)).flatMap(
+            ({ fixtures: dayFixtures }) =>
+              dayFixtures.map(
+                (fixture) =>
+                  BASE_URL +
+                  matchHref(locale, {
+                    id: fixture.id,
+                    homeSlug: fixture.homeTeam?.slug,
+                    awaySlug: fixture.awayTeam?.slug,
+                  }),
+              ),
+          ),
+        )
+      : null;
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -430,12 +458,14 @@ export async function renderLeaguePage(
         graph={buildGraph(
           buildWebPage({
             url: pageUrl,
-            name: heading ?? competitionHeading(competitionName, seasonLabel),
+            name: pageHeading,
             locale,
             baseUrl: BASE_URL,
-            type: activeSection ? 'WebPage' : 'CollectionPage',
+            type: activeSection && !fixtureList ? 'WebPage' : 'CollectionPage',
             hasBreadcrumb: true,
+            mainEntityId: fixtureList?.['@id'],
           }),
+          fixtureList,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />

@@ -138,6 +138,19 @@ function formatRange(keys: string[], locale: Locale): string {
     : `${fmt(first, true)} – ${fmt(last, true)}`;
 }
 
+export function listedRoundFixtures(
+  fixtures: FixtureWithTeams[],
+  roundNumber: number,
+  roundLabel?: string,
+): FixtureWithTeams[] {
+  return fixtures.filter(
+    (fixture) =>
+      isListedFixture(fixture.statusCode) &&
+      (fixture.roundNumber === roundNumber ||
+        (roundLabel !== undefined && fixture.round === roundLabel)),
+  );
+}
+
 export function buildMatchweekOptions(
   fixtures: FixtureWithTeams[],
   rounds: { roundNumber: number; round: string }[],
@@ -146,10 +159,7 @@ export function buildMatchweekOptions(
 ): MatchweekOption[] {
   return rounds
     .map((r) => {
-      const inRound = fixtures.filter(
-        (f) =>
-          isListedFixture(f.statusCode) && (f.roundNumber === r.roundNumber || f.round === r.round),
-      );
+      const inRound = listedRoundFixtures(fixtures, r.roundNumber, r.round);
       const keys = uniqueDayKeys(inRound);
       const rangeLabel = formatRange(keys, locale);
       return {

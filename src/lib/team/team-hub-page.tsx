@@ -13,7 +13,13 @@ import {
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildGraph, buildWebPage, buildSportsTeam, buildBreadcrumbList } from '@/lib/seo/jsonld';
+import {
+  botolaPilotTeamEntityId,
+  buildGraph,
+  buildWebPage,
+  buildSportsTeam,
+  buildBreadcrumbList,
+} from '@/lib/seo/jsonld';
 import { sameAsForTeam } from '@/lib/constants/entity-links';
 import { db } from '@/lib/db/client';
 import { getTeamBySlug } from '@/lib/db/queries/team';
@@ -176,6 +182,7 @@ export async function TeamHubPage({
           }),
           buildSportsTeam({
             url: `${baseUrl}${hubPath(typedLocale, kind, team.slug, 'overview', team.countryCode)}`,
+            entityId: botolaPilotTeamEntityId(baseUrl, team.id),
             name: team.name,
             logo: team.logoUrl,
             competitionName: crumbComp?.name ?? null,

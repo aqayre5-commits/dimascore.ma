@@ -1,6 +1,10 @@
 import { assert, describe, expect, it } from 'vitest';
 import {
+  botolaPilotTeamEntityId,
+  buildFixtureItemList,
   buildGraph,
+  buildSportsTeam,
+  buildWebPage,
   buildSportsEventMatch,
   buildWebSite,
   sportsEventStatus,
@@ -203,5 +207,62 @@ describe('buildWebSite', () => {
     expect(node).not.toHaveProperty('potentialAction');
     expect(JSON.stringify(buildGraph(node))).not.toContain('recherche');
     expect(JSON.stringify(node)).not.toContain('SearchAction');
+  });
+});
+
+describe('Botola semantic triples pilot', () => {
+  it('uses one entity ID across languages and in eligible match markup', () => {
+    const entityId = botolaPilotTeamEntityId(base, 968);
+    expect(entityId).toBe(`${base}/#team-968`);
+    expect(botolaPilotTeamEntityId(base, 3449)).toBe(`${base}/#team-3449`);
+    expect(botolaPilotTeamEntityId(base, 49)).toBeUndefined();
+    for (const locale of ['ar', 'fr', 'en']) {
+      const url = `${base}/${locale}/team/morocco/wydad-ac`;
+      const club = buildSportsTeam({ url, name: 'Wydad AC', entityId });
+      expect(club).toMatchObject({
+        '@id': entityId,
+        url,
+        mainEntityOfPage: { '@id': `${url}#webpage` },
+      });
+    }
+    const event = buildSportsEventMatch({
+      url: `${base}/en/match/example-1`,
+      homeName: 'Wydad AC',
+      awayName: 'Other club',
+      homeTeamEntityId: entityId,
+      kickoffAt: new Date('2026-12-06T16:00:00Z'),
+      statusCode: 'FT',
+      venue,
+    });
+    expect(event?.homeTeam).toEqual({ '@id': entityId });
+    expect(event?.awayTeam).toEqual({ '@id': `${base}/en/match/example-1#away-team` });
+    expect(event?.competitor).toMatchObject([{ '@id': entityId }, { name: 'Other club' }]);
+    expect(event?.performer).toMatchObject([{ '@id': entityId }, { name: 'Other club' }]);
+  });
+
+  it('links the collection page to its ordered list of match URLs', () => {
+    const url = `${base}/en/football/morocco/botola-pro/2026/round/9`;
+    const urls = ['1651749', '1651750'].map((id) => `${base}/en/match/example-${id}`);
+    const list = buildFixtureItemList(url, 'Matchweek 9', urls);
+    expect(list).toMatchObject({
+      '@type': 'ItemList',
+      '@id': `${url}#fixtures`,
+      numberOfItems: 2,
+      itemListElement: urls.map((url, position) => ({
+        '@type': 'ListItem',
+        position: position + 1,
+        url,
+      })),
+    });
+    expect(
+      buildWebPage({
+        url,
+        name: 'Matchweek 9',
+        locale: 'en',
+        baseUrl: base,
+        mainEntityId: list?.['@id'],
+      }).mainEntity,
+    ).toEqual({ '@id': `${url}#fixtures` });
+    expect(buildFixtureItemList(url, 'Matchweek 9', [])).toBeNull();
   });
 });

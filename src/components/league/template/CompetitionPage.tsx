@@ -27,7 +27,7 @@ import {
   uniqueDayKeys,
   defaultDayKey,
   buildMatchweekOptions,
-  isListedFixture,
+  listedRoundFixtures,
   groupFixturesByDay,
   fixtureDayKey,
   type TableSplit,
@@ -250,7 +250,7 @@ export function CompetitionPage({
     const ids = new Set(currentWeek?.fixtureIds ?? []);
     return ids.size > 0
       ? patched.filter((f) => ids.has(f.id))
-      : patched.filter((f) => f.roundNumber === fixtureRound && isListedFixture(f.statusCode));
+      : listedRoundFixtures(patched, fixtureRound);
   }, [patched, currentWeek, fixtureRound]);
   const weekGroups = useMemo(
     () => groupFixturesByDay(weekFixtures, timeZone),

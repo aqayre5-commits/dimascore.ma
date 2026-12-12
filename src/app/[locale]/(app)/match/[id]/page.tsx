@@ -32,6 +32,7 @@ import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
+  botolaPilotTeamEntityId,
   buildGraph,
   buildWebPage,
   buildSportsEventMatch,
@@ -387,6 +388,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
             locale: typedLocale,
             homeName: home,
             awayName: away,
+            homeTeamEntityId: botolaPilotTeamEntityId(BASE_URL, homeTeamId),
+            awayTeamEntityId: botolaPilotTeamEntityId(BASE_URL, awayTeamId),
             homeUrl: match.homeTeam?.slug ? `${BASE_URL}${teamHref(match.homeTeam)}` : null,
             awayUrl: match.awayTeam?.slug ? `${BASE_URL}${teamHref(match.awayTeam)}` : null,
             // The 1200×630 share image (og:image) is the event image; crests stay on the teams.

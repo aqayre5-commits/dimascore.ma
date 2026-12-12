@@ -14,6 +14,7 @@ import { matchupLabel } from '@/lib/i18n/feed-labels';
 import { defaultLocale } from '@/lib/i18n/config';
 import type { VerifiedMatchVenue } from './verified-match-venues';
 import { SOCIAL_ALLOWLIST } from '@/lib/constants/social-links';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 
 export interface JsonLdNode {
   '@type': string | string[];
@@ -102,6 +103,35 @@ const bcp47 = (locale: string): string =>
 export const webPageId = (url: string): string => `${url}#webpage`;
 const breadcrumbId = (url: string): string => `${url}#breadcrumb`;
 
+/** Locale-independent identities for the two teams reviewed in the Botola pilot. */
+export function botolaPilotTeamEntityId(
+  baseUrl: string,
+  teamId: number | null | undefined,
+): string | undefined {
+  // 3449 is CR Khemis Zemamra. The fragment is independent of its slug and language.
+  if (teamId !== TEAM_IDS.WYDAD && teamId !== 3449) return undefined;
+  return `${baseUrl}/#team-${teamId}`;
+}
+
+export function buildFixtureItemList(
+  pageUrl: string,
+  name: string,
+  matchUrls: readonly string[],
+): (JsonLdNode & { '@id': string }) | null {
+  if (matchUrls.length === 0) return null;
+  return {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#fixtures`,
+    name,
+    numberOfItems: matchUrls.length,
+    itemListElement: matchUrls.map((url, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url,
+    })),
+  };
+}
+
 /**
  * schema.org EventStatusType only lists EventCancelled, EventMovedOnline, EventPostponed,
  * EventRescheduled and EventScheduled. A match that was played (FT/AET/PEN), awarded or
@@ -156,6 +186,7 @@ export function buildWebPage(args: {
   hasBreadcrumb?: boolean;
   primaryImage?: string | null;
   about?: JsonLdNode;
+  mainEntityId?: string;
 }): JsonLdNode {
   return {
     '@type': args.type ?? 'WebPage',
@@ -166,6 +197,7 @@ export function buildWebPage(args: {
     isPartOf: { '@id': webSiteId(args.baseUrl) },
     ...(args.hasBreadcrumb ? { breadcrumb: { '@id': breadcrumbId(args.url) } } : {}),
     ...(args.about ? { about: args.about } : {}),
+    ...(args.mainEntityId ? { mainEntity: { '@id': args.mainEntityId } } : {}),
     ...(args.primaryImage
       ? { primaryImageOfPage: { '@type': 'ImageObject', url: args.primaryImage } }
       : {}),
@@ -180,6 +212,8 @@ export function buildSportsEventMatch(args: {
   url: string;
   homeName: string;
   awayName: string;
+  homeTeamEntityId?: string;
+  awayTeamEntityId?: string;
   /** Visible heading. Defaults to "Home vs Away" (in `locale`) when the caller has no on-page H1. */
   name?: string;
   /** Page language, for the default name's connector ("vs" / "ضد"). */
@@ -205,19 +239,34 @@ export function buildSportsEventMatch(args: {
   const team = (
     side: 'home' | 'away',
     name: string,
+    entityId?: string,
     logo?: string | null,
     teamUrl?: string | null,
     sameAs?: string[],
   ): JsonLdNode => ({
     '@type': 'SportsTeam',
-    '@id': `${args.url}#${side}-team`,
+    '@id': entityId ?? `${args.url}#${side}-team`,
     name,
     ...(logo ? { logo } : {}),
     ...(teamUrl ? { url: teamUrl } : {}),
     ...(sameAs && sameAs.length > 0 ? { sameAs } : {}),
   });
-  const home = team('home', args.homeName, args.homeLogo, args.homeUrl, args.homeSameAs);
-  const away = team('away', args.awayName, args.awayLogo, args.awayUrl, args.awaySameAs);
+  const home = team(
+    'home',
+    args.homeName,
+    args.homeTeamEntityId,
+    args.homeLogo,
+    args.homeUrl,
+    args.homeSameAs,
+  );
+  const away = team(
+    'away',
+    args.awayName,
+    args.awayTeamEntityId,
+    args.awayLogo,
+    args.awayUrl,
+    args.awaySameAs,
+  );
   const ref = (n: JsonLdNode) => ({ '@id': n['@id'] as string });
   // performer carries its name too, so a reader doesn't have to follow the @id.
   const named = (n: JsonLdNode) => ({
@@ -259,6 +308,7 @@ export function buildSportsEventMatch(args: {
 /** SportsTeam node for team pages — club / national-team entity. */
 export function buildSportsTeam(args: {
   url: string;
+  entityId?: string;
   name: string;
   logo?: string | null;
   competitionName?: string | null;
@@ -266,7 +316,7 @@ export function buildSportsTeam(args: {
 }): JsonLdNode {
   return {
     '@type': 'SportsTeam',
-    '@id': `${args.url}#team`,
+    '@id': args.entityId ?? `${args.url}#team`,
     name: args.name,
     sport: 'Football',
     mainEntityOfPage: { '@id': webPageId(args.url) },
