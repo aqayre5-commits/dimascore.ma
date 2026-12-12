@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveTrackerComparison,
   trackerComparisonHref,
+  trackerComparisonPreset,
   trackerComparisonQuery,
+  trackerPresetClubIds,
   trackerSnapshotDelta,
 } from '@/components/league/tracker/botola-tracker-comparison';
 import type { TrackerEdition, TrackerRow } from '@/lib/competitions/standings-tracker';
@@ -37,19 +39,29 @@ const edition: TrackerEdition = {
     {
       number: 4,
       cutoff: '2026-10-18',
-      rows: [row(29, 1, 8), row(14, 2, 7), row(37, 3, 4), row(42, 4, 2)],
+      rows: [row(29, 1, 8), row(14, 2, 7), row(37, 3, 4), row(42, 4, 2), row(61, 5, 0)],
       results: [],
     },
   ],
 };
 
 describe('Botola Tracker comparison', () => {
-  it('defaults to the leader in the latest snapshot', () => {
+  it('defaults to the top four from the latest snapshot', () => {
     expect(resolveTrackerComparison(edition, {})).toEqual({
-      clubIds: [29],
+      clubIds: [29, 14, 37, 42],
       round: 4,
       range: 'recent',
     });
+  });
+
+  it('uses ordered standings for both presets and identifies restored custom selections', () => {
+    const top = trackerPresetClubIds(edition, 'top');
+    const bottom = trackerPresetClubIds(edition, 'bottom');
+    expect(top).toEqual([29, 14, 37, 42]);
+    expect(bottom).toEqual([14, 37, 42, 61]);
+    expect(trackerComparisonPreset(edition, top)).toBe('top');
+    expect(trackerComparisonPreset(edition, bottom)).toBe('bottom');
+    expect(trackerComparisonPreset(edition, [29, 61, 37, 42])).toBe('custom');
   });
 
   it('opens old points links with the same clubs and round in the rank chart', () => {
@@ -69,7 +81,7 @@ describe('Botola Tracker comparison', () => {
         chartClubs: ['14', '29'],
         chartRound: '5',
       }),
-    ).toEqual({ clubIds: [29], round: 4, range: 'recent' });
+    ).toEqual({ clubIds: [29, 14, 37, 42], round: 4, range: 'recent' });
   });
 
   it('retains the season, clubs, round and range in copied links', () => {

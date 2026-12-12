@@ -82,7 +82,7 @@ function shareSupported(file: File) {
   }
 }
 
-export function TrackerShare({ snapshot }: { snapshot: TrackerShareSnapshot }) {
+export function TrackerShare({ snapshot }: { snapshot: Omit<TrackerShareSnapshot, 'theme'> }) {
   const strings = copy[snapshot.locale];
   const titleId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -128,7 +128,8 @@ export function TrackerShare({ snapshot }: { snapshot: TrackerShareSnapshot }) {
 
   function open() {
     if (!dialog.current || dialog.current.open) return;
-    const captured = captureTrackerShareSnapshot(snapshot);
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const captured = captureTrackerShareSnapshot({ ...snapshot, theme });
     setFrozen(captured);
     setFormat('portrait');
     setResult(undefined);

@@ -28,6 +28,7 @@ interface ShareClub {
 
 export interface TrackerShareSnapshot {
   locale: 'ar' | 'fr' | 'en';
+  theme: 'light' | 'dark';
   season: string;
   seasonStart: number;
   metric: 'rank' | 'points';
@@ -43,13 +44,23 @@ export interface TrackerShareSnapshot {
   isDemo?: boolean;
 }
 
-const brand = {
-  background: '#141917',
-  surface: '#1a201f',
-  ink: '#eef2f0',
-  muted: '#aebbb6',
-  border: '#687972',
-  grid: '#343e3a',
+const brands = {
+  light: {
+    background: '#f7f9f8',
+    surface: '#ffffff',
+    ink: '#15201b',
+    muted: '#4f5e55',
+    border: '#a6b6ad',
+    grid: '#e0e9e3',
+  },
+  dark: {
+    background: '#131817',
+    surface: '#1b2120',
+    ink: '#f0f3f1',
+    muted: '#afbab5',
+    border: '#67746d',
+    grid: '#404946',
+  },
 } as const;
 
 const labels = {
@@ -103,7 +114,7 @@ function trackerShareFirstRound(snapshot: TrackerShareSnapshot) {
   return Math.max(1, Math.min(firstRound, snapshot.selectedRound));
 }
 
-/** Each dialog opening retains the comparison that was displayed at that instant. */
+/** Each dialog opening retains the comparison and page theme shown at that instant. */
 export function captureTrackerShareSnapshot(snapshot: TrackerShareSnapshot): TrackerShareSnapshot {
   const firstRound = trackerShareFirstRound(snapshot);
   const clubs = snapshot.clubs.map((club) =>
@@ -225,13 +236,17 @@ function axis(snapshot: TrackerShareSnapshot, values: readonly number[]) {
   };
 }
 
-const seriesDefaults = ['#90a3ff', '#ffad57', '#ad70ca', '#62d6c5'] as const;
+const seriesDefaults = {
+  light: ['#3853c8', '#b86100', '#873ba2', '#007354'],
+  dark: ['#8ea3ff', '#ff9f43', '#ad70ca', '#71dbab'],
+} as const;
 const dashDefaults = ['', '17 7', '5 9', '16 7 2 7'] as const;
 
-function seriesColor(club: ShareClub, index: number) {
+function seriesColor(club: ShareClub, index: number, theme: TrackerShareSnapshot['theme']) {
+  const colors = seriesDefaults[theme];
   return club.color && /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(club.color)
     ? club.color
-    : seriesDefaults[index % seriesDefaults.length];
+    : colors[index % colors.length];
 }
 
 function seriesDash(club: ShareClub, index: number) {
@@ -249,8 +264,15 @@ function trackerValue(snapshot: TrackerShareSnapshot, entry: SharePoint | undefi
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function seriesMarker(x: number, y: number, radius: number, color: string, index: number) {
-  const paint = `fill="${brand.surface}" stroke="${color}" stroke-width="${radius * 0.42}" stroke-linejoin="round"`;
+function seriesMarker(
+  x: number,
+  y: number,
+  radius: number,
+  color: string,
+  index: number,
+  surface: string,
+) {
+  const paint = `fill="${surface}" stroke="${color}" stroke-width="${radius * 0.42}" stroke-linejoin="round"`;
   switch (index) {
     case 1:
       return `<rect x="${x - radius * 0.8}" y="${y - radius * 0.8}" width="${radius * 1.6}" height="${radius * 1.6}" rx="1.5" ${paint}/>`;
@@ -269,6 +291,7 @@ export function renderTrackerShareSvg(
   assets: ShareAssets,
 ) {
   const output = trackerShareFormats[format];
+  const brand = brands[snapshot.theme];
   const { width, height, top, bottom } = artboard;
   const copy = labels[snapshot.locale];
   const rtl = snapshot.locale === 'ar';
@@ -284,7 +307,12 @@ export function renderTrackerShareSvg(
     const values = Array.from({ length: roundCount }, (_, offset) =>
       trackerValue(snapshot, snapshots.get(firstRound + offset)),
     );
-    return { club, values, color: seriesColor(club, index), dash: seriesDash(club, index) };
+    return {
+      club,
+      values,
+      color: seriesColor(club, index, snapshot.theme),
+      dash: seriesDash(club, index),
+    };
   });
   const values = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
@@ -332,7 +360,7 @@ export function renderTrackerShareSvg(
       const crestMarkup = crest
         ? `<image x="${crestX - 21}" y="143" width="42" height="42" href="${xml(crest)}"/>`
         : `<circle cx="${crestX}" cy="164" r="19" fill="${brand.background}" stroke="${color}"/><g font-size="14">${label(initials, crestX, 170, 'middle', rtl ? 'rtl' : 'ltr')}</g>`;
-      return `<g data-club-legend="${club.id}"><title>${xml(club.name)}</title><path d="M${x} 164H${lineEndX}" stroke="${color}" stroke-width="4" stroke-linecap="round"${dashAttribute(dash)}/>${seriesMarker(x + 27 * direction, 164, 5, color, index)}${crestMarkup}</g>`;
+      return `<g data-club-legend="${club.id}"><title>${xml(club.name)}</title><path d="M${x} 164H${lineEndX}" stroke="${color}" stroke-width="4" stroke-linecap="round"${dashAttribute(dash)}/>${seriesMarker(x + 27 * direction, 164, 5, color, index, brand.surface)}${crestMarkup}</g>`;
     })
     .join('');
   const axisRows = domain.ticks
@@ -374,7 +402,7 @@ export function renderTrackerShareSvg(
         .flatMap((segment, offset) =>
           segment.length === 1 || offset === segments.length - 1 ? segment.slice(-1) : [],
         )
-        .map(([x, y]) => seriesMarker(x, y, 9, color, index))
+        .map(([x, y]) => seriesMarker(x, y, 9, color, index, brand.surface))
         .join('');
       return `<g data-club="${club.id}"><path d="${path}" fill="none" stroke="${color}" stroke-width="${index === 0 ? 6 : 5.5}" stroke-linecap="round" stroke-linejoin="round"${dashAttribute(dash)}/>${markers}</g>`;
     })

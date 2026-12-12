@@ -19,7 +19,7 @@ A fresh read-only URL Inspection on 11 December confirmed that Google indexed an
 | Dates for the 2026/27 season | `/2026/calendar` |
 | A specific round with real fixtures | `/{year}/round/{round}` |
 | Current standings and player rankings | `/standings` and `/stats` |
-| Rank and cumulative points comparison | `/tracker?season={year}`, with comparison parameters treated as state |
+| Rank comparison | `/tracker?season={year}`, with comparison parameters treated as state |
 | A historical edition | `/{year}` and data-backed edition services |
 
 The Arabic and French programme shows the published date index and its own season copy. Its main round links open the applicable season’s Fixtures view with the round selected. A separate ordinary link exposes each published exact-round URL. The Fixtures view owns the live match list. A calendar link appears below it for the supported edition. The revised calendar retains the Arabic title, description and visible copy. French retains its calendar metadata and uses current, concise visible copy.
@@ -30,12 +30,18 @@ The [route inventory](route-inventory-audit.json) supplies 253 source/target pai
 
 ## Tracker chart and sharing
 
-- The selected rank chart opens with one club and supports up to four. It restores the earlier smooth curves and uses right-to-left chronology in Arabic. The Arabic and French optional data table still provides points and matches played. The existing SEO copy, research register and page ownership remain in place.
-- The selected round determines the chart endpoint, optional data table and exact-round link. Missing values stay missing. First-round deltas and deltas without a consecutive earlier snapshot display an em dash.
-- The same URL restores supported clubs, round and the visible range. Older points-chart links open the same clubs and round in the rank chart. The intended season document owns the canonical and language alternatives.
-- Local exports use one frozen chart payload for portrait, square, story and landscape. PNG and SVG include the DimaScore mark, names, season and cutoff. Clipboard and native file sharing are capability dependent. Hosted social images and immutable public snapshots need their own storage and retention decision.
+- The rank chart starts with the top four clubs from the latest standings snapshot of the selected season. Bottom four and custom picks from the season’s roster are available in Arabic, French and English. The chart uses right-to-left chronology in Arabic.
+- On the Arabic and French Tracker, the selected round determines the chart endpoint, optional table and exact-round link. The table includes matches played, points and rank movement. First-round deltas and deltas without a consecutive earlier snapshot display an em dash.
+- Arabic and French comparison links restore supported clubs, round and the visible range. Older points-chart links open the same clubs and round in the rank chart. The season document owns the canonical and language alternatives.
+- Arabic and French exports capture the page’s light or dark theme when the share dialog opens. Portrait, square, story and landscape use the same chart composition, crest-only legend and theme in PNG and SVG. Native file sharing uses the generated PNG. Copying a comparison link retains the displayed selection. Hosted social images and immutable public snapshots need a separate storage decision.
 
 ## Verification and release
+
+The four-club update passed 1,649 unit tests and a production-mode webpack build. The read-only local preview returned 42 successful documents across Arabic, French and English. Eleven legacy URLs reached their destinations in one hop. Ten used 301 responses and the seasonless round alias kept its 307. The preview verified raw titles, descriptions, H1s, robots, season canonicals, reciprocal hreflang with Arabic as `x-default`, query preservation, and the calendar and round links.
+
+The browser checked Top four, Bottom four and custom selection in each language. The Arabic and French previews preserved round navigation, range settings, existing comparison links and copying the current comparison. All 32 Arabic and French PNG/SVG downloads covered the two page themes and four image formats. A browser test intercepted native sharing and verified that its PNG matched the download. The English preview retained its standings and results layout.
+
+### Earlier preview evidence
 
 Run the normal unit and TypeScript checks from this checkout. Provider API calls in the unit suite are mocked.
 

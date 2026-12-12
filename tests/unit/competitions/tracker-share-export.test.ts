@@ -6,10 +6,9 @@ import {
   type TrackerShareSnapshot,
 } from '@/components/league/tracker/tracker-share-export';
 
-const crest = 'data:image/svg+xml;base64,club-crest';
+const crest = 'data:image/png;base64,club-crest';
 const assets = {
   crests: new Map([[42, crest]]),
-  emblem: 'data:image/svg+xml;base64,emblem',
   latin: 'data:font/woff2;base64,latin',
   latinExtended: 'data:font/woff2;base64,extended',
   arabicCore: 'data:font/woff2;base64,arabic',
@@ -18,6 +17,7 @@ const assets = {
 function exampleSnapshot(): TrackerShareSnapshot {
   return {
     locale: 'fr',
+    theme: 'light',
     season: '2026/27',
     seasonStart: 2026,
     metric: 'rank',
@@ -31,7 +31,6 @@ function exampleSnapshot(): TrackerShareSnapshot {
       {
         id: 42,
         name: 'Raja & Précision',
-        color: '#006747',
         snapshots: [
           { round: 1, rank: 2, points: 7, played: 3 },
           { round: 2, rank: null, points: null, played: null },
@@ -49,25 +48,37 @@ function clubTrack(svg: string) {
 }
 
 describe('Tracker social sharing', () => {
-  it('freezes a fresh snapshot at the selected round', () => {
+  it('freezes a fresh snapshot with its theme and comparison link', () => {
     const original = exampleSnapshot();
+    original.theme = 'dark';
+    const comparisonHref = original.comparisonHref;
     const saved = captureTrackerShareSnapshot(original);
     expect(Object.isFrozen(saved.clubs[0].snapshots[0])).toBe(true);
     expect(saved.clubs[0].snapshots.map(({ round }) => round)).toEqual([1, 2, 3]);
     original.clubs[0].snapshots[0].rank = 12;
+    original.theme = 'light';
+    original.comparisonHref = '/fr/football/morocco/botola-pro/tracker?season=2026&chartRound=4';
     expect(saved.clubs[0].snapshots[0].rank).toBe(2);
-    expect(saved.comparisonHref).toBe(original.comparisonHref);
+    expect(saved.comparisonHref).toBe(comparisonHref);
+    expect(saved.theme).toBe('dark');
   });
 
-  it.each(['fr', 'ar'] as const)(
-    'uses the same dark chart composition for every %s export format',
-    (locale) => {
-      const snapshot = { ...exampleSnapshot(), locale, isDemo: true };
+  it.each([
+    { locale: 'ar', theme: 'light', background: '#f7f9f8', surface: '#ffffff', line: '#3853c8' },
+    { locale: 'ar', theme: 'dark', background: '#131817', surface: '#1b2120', line: '#8ea3ff' },
+    { locale: 'fr', theme: 'light', background: '#f7f9f8', surface: '#ffffff', line: '#3853c8' },
+    { locale: 'fr', theme: 'dark', background: '#131817', surface: '#1b2120', line: '#8ea3ff' },
+  ] as const)(
+    'uses the same $theme chart composition for every $locale export format',
+    ({ locale, theme, background, surface, line }) => {
+      const snapshot = { ...exampleSnapshot(), locale, theme, isDemo: true };
       const formats = Object.keys(trackerShareFormats) as (keyof typeof trackerShareFormats)[];
       const compositions = formats.map((format) => {
         const svg = renderTrackerShareSvg(snapshot, format, assets);
         const { width, height } = trackerShareFormats[format];
         expect(svg).toContain(`width="${width}" height="${height}" viewBox=`);
+        expect(svg).toContain(`<rect width="100%" height="100%" fill="${background}"/>`);
+        expect(svg).toContain(`fill="${surface}" stroke="${line}"`);
         expect(svg).toContain(locale === 'ar' ? 'بيانات توضيحية' : 'Données illustratives');
         const chart = svg.match(/<svg\b[^>]*viewBox="0 0 1388 944"[^>]*>/);
         expect(chart?.[0]).toContain('preserveAspectRatio="xMidYMid meet"');
@@ -124,7 +135,6 @@ describe('Tracker social sharing', () => {
       selectedRound: 6,
       maxRound: 7,
       rtlTimeline: true,
-      smoothRank: true,
     });
     snapshot.clubs = [
       {

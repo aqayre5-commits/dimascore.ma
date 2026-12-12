@@ -10,12 +10,14 @@ import {
   resolveTrackerComparison,
   setTrackerComparisonParams,
   trackerComparisonHref,
+  trackerComparisonPreset,
   trackerComparisonQuery,
+  trackerPresetClubIds,
   trackerSnapshot,
   trackerSnapshotDelta,
   type TrackerComparison,
 } from './botola-tracker-comparison';
-import { POSITION_HISTORY_STYLES } from './position-history-model';
+import { POSITION_HISTORY_STYLES, type BotolaComparisonPreset } from './position-history-model';
 import { PositionHistory } from './PositionHistory';
 import { TrackerShare } from './TrackerShare';
 import './botola-tracker-v3.css';
@@ -39,6 +41,12 @@ export function BotolaTrackerV3({
   const t = useTranslations('standingsTracker');
   const { number, dateTime } = useFormatter();
   const [comparison, setComparison] = useState(config.initial);
+  const [preset, setPreset] = useState(() =>
+    trackerComparisonPreset(edition, config.initial.clubIds),
+  );
+  const [customIds, setCustomIds] = useState<number[] | null>(() =>
+    preset === 'custom' ? config.initial.clubIds : null,
+  );
   const { clubIds, round, range } = comparison;
   const lastRound = edition.weeks.at(-1)?.number ?? 1;
   const observed = new Map(edition.weeks.map((week) => [week.number, week]));
@@ -61,13 +69,16 @@ export function BotolaTrackerV3({
   const NextIcon = rtl ? ChevronLeft : ChevronRight;
 
   useEffect(() => {
-    const restore = () =>
-      setComparison(
-        resolveTrackerComparison(
-          edition,
-          trackerComparisonQuery(new URLSearchParams(window.location.search)),
-        ),
+    const restore = () => {
+      const next = resolveTrackerComparison(
+        edition,
+        trackerComparisonQuery(new URLSearchParams(window.location.search)),
       );
+      const nextPreset = trackerComparisonPreset(edition, next.clubIds);
+      if (nextPreset === 'custom') setCustomIds(next.clubIds);
+      setPreset(nextPreset);
+      setComparison(next);
+    };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, [edition]);
@@ -79,25 +90,31 @@ export function BotolaTrackerV3({
     setComparison(next);
   }
 
-  function chooseClub(teamId: number) {
-    if (!teams.has(teamId) || teamId === clubIds[0]) return;
-    const existingIndex = clubIds.indexOf(teamId);
-    const next = [...clubIds];
-    if (existingIndex !== -1) next[existingIndex] = clubIds[0];
-    next[0] = teamId;
-    change({ ...comparison, clubIds: next });
+  function choosePreset(next: BotolaComparisonPreset) {
+    const ids = next === 'custom' ? (customIds ?? clubIds) : trackerPresetClubIds(edition, next);
+    setPreset(next);
+    if (next === 'custom') setCustomIds(ids);
+    if (ids.length !== clubIds.length || ids.some((id, index) => id !== clubIds[index])) {
+      change({ ...comparison, clubIds: ids });
+    }
+  }
+
+  function changeCustomClubs(ids: number[]) {
+    setPreset('custom');
+    setCustomIds(ids);
+    change({ ...comparison, clubIds: ids });
+  }
+
+  function replaceClub(currentId: number, nextId: number) {
+    if (!teams.has(nextId) || clubIds.includes(nextId)) return;
+    changeCustomClubs(clubIds.map((id) => (id === currentId ? nextId : id)));
   }
 
   function addClub(teamId: number) {
     if (!teams.has(teamId) || clubIds.includes(teamId) || clubIds.length >= TRACKER_CLUB_LIMIT) {
       return;
     }
-    change({ ...comparison, clubIds: [...clubIds, teamId] });
-  }
-
-  function removeClub(teamId: number) {
-    if (clubIds.length <= 1) return;
-    change({ ...comparison, clubIds: clubIds.filter((candidate) => candidate !== teamId) });
+    changeCustomClubs([...clubIds, teamId]);
   }
 
   function selectRound(next: number) {
@@ -160,9 +177,8 @@ export function BotolaTrackerV3({
         chartSeason={config.season}
         focus={focus}
         comparisons={otherClubs}
-        onChooseClub={chooseClub}
+        botolaComparison={{ preset, onPresetChange: choosePreset, onReplaceClub: replaceClub }}
         onAddComparison={addClub}
-        onRemoveComparison={removeClub}
         rangeSelection={{
           value: range,
           onChange: (value) => change({ ...comparison, range: value }),

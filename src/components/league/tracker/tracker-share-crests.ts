@@ -4,6 +4,8 @@ import { teamCrestUrl } from '@/lib/utils/crest';
 
 const MAX_CREST_BYTES = 1024 * 1024;
 const CREST_SIZE = 128;
+// The production proxy redirects these provider crests. Load the bundled originals for exports.
+const LOCAL_EXPORT_CRESTS = new Set([965, 968, 3449]);
 
 type Asset = { path: string; mime: 'image/png' | 'image/webp' | 'image/svg+xml' };
 
@@ -11,6 +13,9 @@ function crestAssets(id: number): Asset[] {
   const curated = resolveTeamLogo(id, teamCrestUrl(id));
   const compact = compactTeamLogoSrc(curated, 32);
   const assets: Asset[] = [];
+  if (LOCAL_EXPORT_CRESTS.has(id)) {
+    assets.push({ path: `/logos/teams/${id}.png`, mime: 'image/png' });
+  }
   for (const path of new Set([compact, curated])) {
     if (path === `/logos/teams/${id}.svg`) {
       assets.push({ path, mime: 'image/svg+xml' });

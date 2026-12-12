@@ -4,6 +4,8 @@ export interface PositionHistoryWeek {
 }
 
 export const POSITION_HISTORY_STYLES = ['blue', 'amber', 'magenta', 'teal'] as const;
+export const BOTOLA_COMPARISON_PRESETS = ['top', 'bottom', 'custom'] as const;
+export type BotolaComparisonPreset = (typeof BOTOLA_COMPARISON_PRESETS)[number];
 
 export interface PositionHistoryClub {
   id: number;

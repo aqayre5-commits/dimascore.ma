@@ -1,5 +1,5 @@
 import type { TrackerEdition } from '@/lib/competitions/standings-tracker';
-import { POSITION_HISTORY_STYLES } from './position-history-model';
+import { POSITION_HISTORY_STYLES, type BotolaComparisonPreset } from './position-history-model';
 
 export type TrackerRange = 'recent' | 'whole';
 
@@ -16,6 +16,33 @@ export interface TrackerComparison {
 }
 
 export const TRACKER_CLUB_LIMIT = POSITION_HISTORY_STYLES.length;
+
+export function trackerPresetClubIds(
+  edition: TrackerEdition,
+  preset: Exclude<BotolaComparisonPreset, 'custom'>,
+): number[] {
+  const teams = new Set(edition.teams.map(({ id }) => id));
+  const rankedIds = (edition.weeks.at(-1)?.rows ?? []).flatMap(({ teamId }) =>
+    teams.has(teamId) ? [teamId] : [],
+  );
+  if (!rankedIds.length) return [...teams].slice(0, TRACKER_CLUB_LIMIT);
+  return preset === 'bottom'
+    ? rankedIds.slice(-TRACKER_CLUB_LIMIT)
+    : rankedIds.slice(0, TRACKER_CLUB_LIMIT);
+}
+
+export function trackerComparisonPreset(
+  edition: TrackerEdition,
+  clubIds: readonly number[],
+): BotolaComparisonPreset {
+  for (const preset of ['top', 'bottom'] as const) {
+    const ranked = trackerPresetClubIds(edition, preset);
+    if (ranked.length === clubIds.length && ranked.every((id, index) => id === clubIds[index])) {
+      return preset;
+    }
+  }
+  return 'custom';
+}
 
 function positiveInteger(value: string | string[] | undefined): number | null {
   if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null;
@@ -40,10 +67,8 @@ export function resolveTrackerComparison(
   }
 
   const requestedRound = positiveInteger(query.chartRound);
-  const defaultClub = latest?.rows.find(({ teamId }) => teams.has(teamId))?.teamId;
-  const fallback = defaultClub ?? edition.teams[0]?.id;
   return {
-    clubIds: ids.size ? [...ids] : fallback == null ? [] : [fallback],
+    clubIds: ids.size ? [...ids] : trackerPresetClubIds(edition, 'top'),
     round: requestedRound != null && requestedRound <= maxRound ? requestedRound : maxRound,
     range: query.chartRange === 'whole' ? 'whole' : 'recent',
   };

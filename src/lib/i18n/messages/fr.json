@@ -738,7 +738,7 @@
   "standingsTracker": {
     "v3": {
       "heading": "Le championnat, journée après journée",
-      "intro": "Comparez jusqu’à trois clubs. Choisissez une journée pour retrouver leur classement, leurs points et leur évolution.",
+      "intro": "Comparez jusqu’à quatre clubs. Choisissez une journée pour retrouver leur classement, leurs points et leur évolution.",
       "metric": "Mesure de la comparaison",
       "rank": "Classement",
       "points": "Points cumulés",
@@ -793,9 +793,9 @@
     "moroccoFlag": "Drapeau du Maroc",
     "chartTopFour": "Quatre premiers",
     "chartBottomFour": "Quatre derniers",
-    "chartOtherClubs": "Autres clubs",
-    "chooseChartClubs": "Choisir les clubs",
-    "focusClub": "Club principal",
+    "chartClubComparison": "Comparaison des clubs",
+    "chartCustom": "Sélection personnalisée",
+    "chartClubSlot": "Club {number, number}",
     "matchweekAxis": "Journée",
     "snapshotTableTitle": "Classement à la {number, number}ᵉ journée",
     "snapshotDate": "Résultats au {date}",
