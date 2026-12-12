@@ -98,4 +98,44 @@ describe('Tracker social sharing', () => {
     );
     expect(missing).toContain('Données indisponibles');
   });
+
+  it('crops a smooth Arabic timeline, preserving its gaps and direction', () => {
+    const snapshot = exampleSnapshot();
+    Object.assign(snapshot, {
+      locale: 'ar',
+      firstRound: 2,
+      selectedRound: 6,
+      maxRound: 7,
+      rtlTimeline: true,
+      smoothRank: true,
+    });
+    snapshot.clubs = [
+      {
+        ...snapshot.clubs[0],
+        name: 'الرجاء الرياضي',
+        snapshots: [8, 2, 1, null, 4, 5, 15].map((rank, index) => ({
+          round: index + 1,
+          rank,
+          points: null,
+          played: null,
+        })),
+      },
+    ];
+
+    const captured = captureTrackerShareSnapshot(snapshot);
+    expect(captured.clubs[0].snapshots.map(({ round }) => round)).toEqual([2, 3, 4, 5, 6]);
+    const svg = renderTrackerShareSvg(snapshot, 'portrait', assets);
+    const track = svg.match(/data-club="42"[^\n]+/)?.[0] ?? '';
+    const curve = track.match(/<path d="([^"]+)"/)?.[1] ?? '';
+    const dots = [...track.matchAll(/<circle cx="([\d.]+)"/g)].map(([, x]) => Number(x));
+    expect(curve.match(/M/g)).toHaveLength(2);
+    expect(curve.match(/C/g)).toHaveLength(2);
+    expect(dots).toHaveLength(4);
+    expect(dots).toEqual([...dots].sort((a, b) => b - a));
+    expect(svg).toContain('2–6');
+    expect(svg).not.toContain('1–6');
+
+    const clamped = captureTrackerShareSnapshot({ ...snapshot, firstRound: 100 });
+    expect(clamped.clubs[0].snapshots.map(({ round }) => round)).toEqual([6]);
+  });
 });

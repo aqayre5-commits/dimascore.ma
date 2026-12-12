@@ -8,12 +8,7 @@ import { TeamMark } from '@/components/shared/TeamMark';
 import type { TrackerEdition, TrackerTeam } from '@/lib/competitions/standings-tracker';
 import { PositionHistory } from './PositionHistory';
 import { BotolaTrackerV3, type BotolaTrackerV3Config } from './BotolaTrackerV3';
-import {
-  BOTOLA_COMPARISON_GROUP_SIZE,
-  BOTOLA_POSITION_HISTORY_STYLES,
-  POSITION_HISTORY_STYLES,
-  type PositionHistoryClub,
-} from './position-history-model';
+import { POSITION_HISTORY_STYLES, type PositionHistoryClub } from './position-history-model';
 import './standings-tracker.css';
 
 interface TrackerProps {
@@ -56,7 +51,7 @@ export function StandingsTracker({
           {regularPhaseOnly && <p className="tracker-phase-note">{t('regularPhaseOnly')}</p>}
           {botolaV3 ? (
             <BotolaTrackerV3
-              key={`${botolaV3.initial.round}:${botolaV3.initial.metric}:${botolaV3.initial.clubIds.join(',')}`}
+              key={`${botolaV3.initial.round}:${botolaV3.initial.range}:${botolaV3.initial.clubIds.join(',')}`}
               edition={edition}
               config={botolaV3}
             />
@@ -89,7 +84,7 @@ function TrackerEditionView({
   const viewTabs = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>('top');
   const [selectedClub, setSelectedClub] = useState<PositionHistoryClub | null>(null);
-  const [comparisonSelection, setComparisons] = useState<PositionHistoryClub[] | null>(null);
+  const [comparisons, setComparisons] = useState<PositionHistoryClub[]>([]);
   const [allResults, setAllResults] = useState(false);
   const { teams, weeks } = edition;
   const weekIndex = weeks.length - 1;
@@ -100,17 +95,6 @@ function TrackerEditionView({
   const firstRelegation = rows.find(({ zone }) => zone === 'relegation');
   const legacyDefault = view === 'top' ? rows.at(-1)?.teamId : firstRelegation?.teamId;
   const defaultClub = (chartSeason ? null : legacyDefault) ?? rows[0]?.teamId ?? teams[0]?.id;
-  const groupSize = BOTOLA_COMPARISON_GROUP_SIZE;
-  const defaultComparisons = chartSeason
-    ? [
-        ...rows.slice(1, groupSize),
-        ...rows.slice(Math.max(groupSize, rows.length - groupSize)),
-      ].map(({ teamId }, index) => ({
-        id: teamId,
-        style: BOTOLA_POSITION_HISTORY_STYLES[index + 1],
-      }))
-    : [];
-  const comparisons = comparisonSelection ?? defaultComparisons;
   const focus =
     selectedClub ??
     (defaultClub == null ? null : { id: defaultClub, style: POSITION_HISTORY_STYLES[0] });
@@ -152,7 +136,7 @@ function TrackerEditionView({
       const comparison = comparisons.find((club) => club.id === teamId);
       if (comparison) {
         setComparisons((items) =>
-          (items ?? defaultComparisons).map((club) => (club.id === teamId ? focus : club)),
+          items.map((club) => (club.id === teamId ? focus : club)),
         );
       }
       setSelectedClub(comparison ?? { id: teamId, style: focus.style });
@@ -169,8 +153,7 @@ function TrackerEditionView({
 
   function addComparison(teamId: number) {
     if (!focus || teamId === focus.id || comparisons.some((club) => club.id === teamId)) return;
-    const styles = chartSeason ? BOTOLA_POSITION_HISTORY_STYLES : POSITION_HISTORY_STYLES;
-    const style = styles.find(
+    const style = POSITION_HISTORY_STYLES.find(
       (style) => style !== focus.style && comparisons.every((club) => club.style !== style),
     );
     if (!style) return;
@@ -276,7 +259,7 @@ function TrackerEditionView({
         comparisons={comparisons}
         onAddComparison={addComparison}
         onRemoveComparison={(id) =>
-          setComparisons((items) => (items ?? defaultComparisons).filter((club) => club.id !== id))
+          setComparisons((items) => items.filter((club) => club.id !== id))
         }
       />
     </div>

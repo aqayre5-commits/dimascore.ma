@@ -3,12 +3,11 @@ import {
   resolveTrackerComparison,
   trackerComparisonHref,
   trackerComparisonQuery,
-  trackerMetricAxis,
   trackerSnapshotDelta,
 } from '@/components/league/tracker/botola-tracker-comparison';
 import type { TrackerEdition, TrackerRow } from '@/lib/competitions/standings-tracker';
 
-const teams = [14, 29, 37, 42].map((id) => ({
+const teams = [14, 29, 37, 42, 61].map((id) => ({
   id,
   name: String(id),
   logo: null,
@@ -45,38 +44,42 @@ const edition: TrackerEdition = {
 };
 
 describe('Botola Tracker comparison', () => {
-  it('defaults to the latest snapshot and three real clubs', () => {
+  it('defaults to the leader in the latest snapshot', () => {
     expect(resolveTrackerComparison(edition, {})).toEqual({
-      clubIds: [29, 14, 37],
-      metric: 'rank',
+      clubIds: [29],
       round: 4,
+      range: 'recent',
     });
   });
 
-  it('keeps validated unique clubs and allows missing rounds as explicit gaps', () => {
-    expect(
-      resolveTrackerComparison(edition, {
-        chartClubs: '29,900,29,37',
-        chartMetric: 'points',
-        chartRound: '2',
-      }),
-    ).toEqual({ clubIds: [29, 37], metric: 'points', round: 2 });
+  it('opens old points links with the same clubs and round in the rank chart', () => {
+    const params = new URLSearchParams(
+      'chartClubs=29,900,29,37,14&chartMetric=points&chartRound=2',
+    );
+    expect(resolveTrackerComparison(edition, trackerComparisonQuery(params))).toEqual({
+      clubIds: [29, 37, 14],
+      round: 2,
+      range: 'recent',
+    });
+    expect(resolveTrackerComparison(edition, { chartClubs: '29,37,14,42,61' }).clubIds).toEqual([
+      29, 37, 14, 42,
+    ]);
     expect(
       resolveTrackerComparison(edition, {
         chartClubs: ['14', '29'],
-        chartMetric: 'wrong',
         chartRound: '5',
       }),
-    ).toEqual({ clubIds: [29, 14, 37], metric: 'rank', round: 4 });
+    ).toEqual({ clubIds: [29], round: 4, range: 'recent' });
   });
 
-  it('retains the season and selection in copied links and rejects duplicated query keys', () => {
-    const selected = { clubIds: [29, 42], metric: 'points' as const, round: 2 };
-    const source = '/ar/football/morocco/botola-pro/tracker?season=2026';
+  it('retains the season, clubs, round and range in copied links', () => {
+    const selected = { clubIds: [29, 42], round: 2, range: 'whole' as const };
+    const source = '/ar/football/morocco/botola-pro/tracker?season=2026&chartMetric=points';
     const href = trackerComparisonHref(source, selected, 2026);
     const url = new URL(href, 'https://dimascore.ma');
     expect(url.pathname).toBe('/ar/football/morocco/botola-pro/tracker');
     expect(url.searchParams.get('season')).toBe('2026');
+    expect(url.searchParams.get('chartMetric')).toBe('rank');
     expect(resolveTrackerComparison(edition, trackerComparisonQuery(url.searchParams))).toEqual(
       selected,
     );
@@ -85,23 +88,9 @@ describe('Botola Tracker comparison', () => {
     ).toBeUndefined();
   });
 
-  it('displays deltas only between adjacent snapshots with values for that club', () => {
-    expect(trackerSnapshotDelta(edition, 14, 1, 'rank')).toBeNull();
-    expect(trackerSnapshotDelta(edition, 14, 3, 'rank')).toBeNull();
-    expect(trackerSnapshotDelta(edition, 14, 4, 'rank')).toBe(-1);
-    expect(trackerSnapshotDelta(edition, 29, 4, 'points')).toBe(3);
-    expect(trackerSnapshotDelta(edition, 42, 4, 'points')).toBe(2);
-  });
-
-  it('covers all ranks and uses observed cumulative points, including deductions', () => {
-    expect(trackerMetricAxis('rank', 16, [1, 2, 3])).toEqual({
-      min: 1,
-      max: 16,
-      ticks: Array.from({ length: 16 }, (_, index) => index + 1),
-    });
-    const points = trackerMetricAxis('points', 16, [-3, 12, 72]);
-    expect(points.min).toBeLessThanOrEqual(-3);
-    expect(points.max).toBeGreaterThanOrEqual(72);
-    expect(points.ticks).toContain(0);
+  it('displays rank deltas only between adjacent snapshots with values for that club', () => {
+    expect(trackerSnapshotDelta(edition, 14, 1)).toBeNull();
+    expect(trackerSnapshotDelta(edition, 14, 3)).toBeNull();
+    expect(trackerSnapshotDelta(edition, 14, 4)).toBe(-1);
   });
 });

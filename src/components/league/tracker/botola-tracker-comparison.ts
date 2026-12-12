@@ -1,26 +1,21 @@
 import type { TrackerEdition } from '@/lib/competitions/standings-tracker';
+import { POSITION_HISTORY_STYLES } from './position-history-model';
 
-export type TrackerMetric = 'rank' | 'points';
+export type TrackerRange = 'recent' | 'whole';
 
 export type TrackerComparisonQuery = {
   chartClubs?: string | string[];
-  chartMetric?: string | string[];
+  chartRange?: string | string[];
   chartRound?: string | string[];
 };
 
 export interface TrackerComparison {
   clubIds: number[];
-  metric: TrackerMetric;
   round: number;
+  range: TrackerRange;
 }
 
-export const TRACKER_CLUB_LIMIT = 3;
-
-export const BOTOLA_CHART_SERIES = [
-  { color: '#006f4d', dash: '', marker: 'circle' },
-  { color: '#b82440', dash: '8 4', marker: 'square' },
-  { color: '#3853c8', dash: '2 5', marker: 'diamond' },
-] as const;
+export const TRACKER_CLUB_LIMIT = POSITION_HISTORY_STYLES.length;
 
 function positiveInteger(value: string | string[] | undefined): number | null {
   if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null;
@@ -45,11 +40,12 @@ export function resolveTrackerComparison(
   }
 
   const requestedRound = positiveInteger(query.chartRound);
-  const defaults = latest?.rows.map(({ teamId }) => teamId) ?? edition.teams.map(({ id }) => id);
+  const defaultClub = latest?.rows.find(({ teamId }) => teams.has(teamId))?.teamId;
+  const fallback = defaultClub ?? edition.teams[0]?.id;
   return {
-    clubIds: ids.size ? [...ids] : defaults.slice(0, TRACKER_CLUB_LIMIT),
-    metric: query.chartMetric === 'points' ? 'points' : 'rank',
+    clubIds: ids.size ? [...ids] : fallback == null ? [] : [fallback],
     round: requestedRound != null && requestedRound <= maxRound ? requestedRound : maxRound,
+    range: query.chartRange === 'whole' ? 'whole' : 'recent',
   };
 }
 
@@ -57,10 +53,8 @@ export function trackerComparisonQuery(search: URLSearchParams): TrackerComparis
   return {
     chartClubs:
       search.getAll('chartClubs').length > 1 ? undefined : (search.get('chartClubs') ?? undefined),
-    chartMetric:
-      search.getAll('chartMetric').length > 1
-        ? undefined
-        : (search.get('chartMetric') ?? undefined),
+    chartRange:
+      search.getAll('chartRange').length > 1 ? undefined : (search.get('chartRange') ?? undefined),
     chartRound:
       search.getAll('chartRound').length > 1 ? undefined : (search.get('chartRound') ?? undefined),
   };
@@ -73,8 +67,10 @@ export function setTrackerComparisonParams(
 ) {
   search.set('season', String(seasonStart));
   search.set('chartClubs', comparison.clubIds.join(','));
-  search.set('chartMetric', comparison.metric);
+  search.set('chartMetric', 'rank');
   search.set('chartRound', String(comparison.round));
+  if (comparison.range === 'whole') search.set('chartRange', 'whole');
+  else search.delete('chartRange');
 }
 
 export function trackerComparisonHref(
@@ -93,36 +89,8 @@ export function trackerSnapshot(edition: TrackerEdition, teamId: number, round: 
     ?.rows.find((row) => row.teamId === teamId);
 }
 
-export function trackerSnapshotDelta(
-  edition: TrackerEdition,
-  teamId: number,
-  round: number,
-  metric: TrackerMetric,
-) {
+export function trackerSnapshotDelta(edition: TrackerEdition, teamId: number, round: number) {
   const selected = trackerSnapshot(edition, teamId, round);
   const previous = trackerSnapshot(edition, teamId, round - 1);
-  if (!selected || !previous) return null;
-  return metric === 'rank' ? previous.rank - selected.rank : selected.points - previous.points;
-}
-
-export function trackerMetricAxis(metric: TrackerMetric, rankCount: number, values: number[]) {
-  if (metric === 'rank') {
-    return {
-      min: 1,
-      max: Math.max(2, rankCount),
-      ticks: Array.from({ length: rankCount }, (_, index) => index + 1),
-    };
-  }
-
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, min + 1, ...values);
-  const quantum = Math.pow(10, Math.floor(Math.log10((max - min) / 6)));
-  const step = Math.max(1, Math.ceil((max - min) / 6 / quantum) * quantum);
-  const floor = Math.floor(min / step) * step;
-  const ceiling = Math.ceil(max / step) * step;
-  return {
-    min: floor,
-    max: ceiling,
-    ticks: Array.from({ length: (ceiling - floor) / step + 1 }, (_, index) => floor + index * step),
-  };
+  return selected && previous ? previous.rank - selected.rank : null;
 }

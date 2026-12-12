@@ -1,7 +1,5 @@
 .tracker-v3 {
   --v3-green: #006f4d;
-  --v3-red: #b82440;
-  --v3-blue: #3853c8;
   --v3-accent: var(--v3-green);
   display: grid;
   gap: 16px;
@@ -10,8 +8,6 @@
 
 html:not([data-theme='light']) .tracker-v3 {
   --v3-green: #6ddcb4;
-  --v3-red: #ff90a9;
-  --v3-blue: #93a6ff;
 }
 
 .tracker-v3 :is(h2, h3, p) {
@@ -29,105 +25,20 @@ html:not([data-theme='light']) .tracker-v3 {
   line-height: 1.3;
 }
 
-.tracker-v3 :is(.tracker-v3-intro p, .tracker-v3-chart-text p, .tracker-v3-gap) {
+.tracker-v3-intro p {
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.tracker-v3-clubs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
-.tracker-v3-club-label {
-  flex-basis: 100%;
-  font-size: 0.8125rem;
-  font-weight: 650;
-}
-
-.tracker-v3-club-label bdi,
-.tracker-v3-summary-meta {
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.tracker-v3-club-label bdi {
-  margin-inline-start: 4px;
-}
-
-.tracker-v3-clubs ul {
-  display: flex;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tracker-v3-clubs li {
+.tracker-v3-rounds {
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-inline-size: 100%;
-  min-block-size: 42px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding-inline: 8px 3px;
-  font-size: 0.8125rem;
-}
-
-.tracker-v3-club-mark {
-  inline-size: 20px;
-  block-size: 20px;
-  flex: none;
-  object-fit: contain;
-}
-
-.tracker-v3-clubs li bdi {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
 }
 
-.tracker-v3 [data-series='0'] {
-  --v3-series: var(--v3-green);
-}
-
-.tracker-v3 [data-series='1'] {
-  --v3-series: var(--v3-red);
-}
-
-.tracker-v3 [data-series='2'] {
-  --v3-series: var(--v3-blue);
-}
-
-.tracker-v3-swatch {
-  inline-size: 7px;
-  block-size: 7px;
-  flex: none;
-  background: var(--v3-series);
-  border-radius: 50%;
-}
-
-.tracker-v3 [data-series='1'] .tracker-v3-swatch {
-  border-radius: 0;
-}
-
-.tracker-v3 [data-series='2'] .tracker-v3-swatch {
-  border-radius: 0;
-  transform: rotate(45deg);
-}
-
-.tracker-v3 :is(select, .tracker-v3-toggle, .tracker-v3-clubs button) {
+.tracker-v3-rounds select {
   min-block-size: 36px;
   max-inline-size: 100%;
-}
-
-.tracker-v3 select {
   border: 1px solid var(--border);
   border-radius: 5px;
   background: var(--surface);
@@ -137,158 +48,43 @@ html:not([data-theme='light']) .tracker-v3 {
   font-size: 0.8125rem;
 }
 
-.tracker-v3 :is(.tracker-v3-clubs button, .tracker-v3-rounds button) {
+.pl .tracker-v3-rounds button {
   display: inline-grid;
   place-items: center;
   min-block-size: 36px;
   min-inline-size: 36px;
-  border: 0;
   border-radius: 5px;
-  background: transparent;
-  cursor: pointer;
 }
 
-.tracker-v3 :is(button, select, summary, a):focus-visible {
-  outline: 2px solid var(--focus, var(--v3-accent));
-  outline-offset: 2px;
-}
-
-.tracker-v3 button:not(:disabled):hover {
+.tracker-v3-rounds button:not(:disabled):hover {
   background: var(--hover);
 }
 
-.tracker-v3 button:disabled {
+.tracker-v3-rounds button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.tracker-v3-card,
+.tracker-v3-summary-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.tracker-v3 .tracker-v3-cutoff {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .tracker-v3-data,
 .tracker-v3-results {
   min-inline-size: 0;
   border: 1px solid var(--border);
   border-radius: var(--card-radius, 8px);
   background: var(--surface);
-}
-
-.tracker-v3-card {
-  padding: var(--card-inset, 14px);
-}
-
-.tracker-v3-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  border-block-end: 1px solid var(--line);
-  margin-block-end: 12px;
-  padding-block-end: 12px;
-}
-
-.tracker-v3-toggle {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.pl .tracker-v3-toggle button {
-  padding: 5px 8px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.8125rem;
-}
-
-.pl .tracker-v3-toggle button + button {
-  border-inline-start: 1px solid var(--border);
-}
-
-.pl .tracker-v3-toggle button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--v3-accent) 13%, var(--surface));
-  color: var(--v3-accent);
-  font-weight: 700;
-}
-
-.tracker-v3-rounds {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.tracker-v3-chart-text {
-  display: grid;
-  gap: 4px;
-}
-
-.tracker-v3-chart-text h3 {
-  font-size: 1.0625rem;
-  line-height: 1.35;
-  font-weight: 700;
-}
-
-.tracker-v3-card .tracker-v3-cutoff {
-  color: var(--v3-accent);
-  font-size: 0.75rem;
-}
-
-.tracker-v3-plot {
-  display: block;
-  inline-size: 100%;
-  overflow: hidden;
-  margin-block-start: 6px;
-}
-
-.tracker-v3-plot text {
-  font-family: inherit;
-  font-size: 11px;
-  fill: var(--muted);
-}
-
-.tracker-v3-plot text[data-current='true'] {
-  fill: var(--v3-accent);
-  font-weight: 700;
-}
-
-.tracker-v3-rule {
-  stroke: var(--line);
-  stroke-width: 1;
-}
-
-.tracker-v3-round-guide {
-  stroke: var(--v3-accent);
-  stroke-width: 1.25;
-  stroke-dasharray: 3 3;
-  opacity: 0.8;
-}
-
-.tracker-v3-series polyline {
-  fill: none;
-  stroke: var(--v3-series);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
-}
-
-.tracker-v3-series :is(circle, path, rect) {
-  fill: var(--surface);
-  stroke: var(--v3-series);
-  stroke-width: 1.45;
-}
-
-.tracker-v3-axis,
-.tracker-v3-gap {
-  color: var(--muted);
-}
-
-.tracker-v3-axis {
-  text-align: center;
-  font-size: 0.75rem;
-}
-
-.tracker-v3-card .tracker-v3-gap {
-  margin-block-start: 6px;
-  font-size: 0.75rem;
 }
 
 .tracker-v3-data summary,
@@ -310,12 +106,6 @@ html:not([data-theme='light']) .tracker-v3 {
 
 .tracker-v3-data summary::-webkit-details-marker {
   display: none;
-}
-
-.tracker-v3-summary-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .tracker-v3-data[open] summary svg {
@@ -351,14 +141,13 @@ html:not([data-theme='light']) .tracker-v3 {
 }
 
 @media (max-width: 460px) {
-  .tracker-v3-toolbar .tracker-v3-rounds {
-    order: 2;
-    flex-basis: 100%;
+  .tracker-v3 .tracker-chart-toolbar .tracker-v3-rounds {
+    margin-inline-start: 0;
   }
 }
 
 @media (pointer: coarse) {
-  .tracker-v3 :is(select, .tracker-v3-toggle, .tracker-v3-rounds button, .tracker-v3-clubs button) {
+  .tracker-v3-rounds :is(select, button) {
     min-block-size: 44px;
   }
 }

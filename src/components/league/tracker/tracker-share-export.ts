@@ -1,3 +1,5 @@
+import { positionSegments, smoothPositionPath } from './position-history-model';
+
 export const trackerShareFormats = {
   portrait: { width: 1080, height: 1350, ratio: '4:5' },
   square: { width: 1080, height: 1080, ratio: '1:1' },
@@ -28,6 +30,9 @@ export interface TrackerShareSnapshot {
   seasonStart: number;
   metric: 'rank' | 'points';
   selectedRound: number;
+  firstRound?: number;
+  rtlTimeline?: boolean;
+  smoothRank?: boolean;
   maxRound: number;
   rankCount: number;
   cutoff: string;
@@ -91,14 +96,21 @@ const labels = {
   },
 } as const;
 
+function trackerShareFirstRound(snapshot: TrackerShareSnapshot) {
+  const firstRound = snapshot.firstRound ?? 1;
+  if (!Number.isSafeInteger(firstRound)) return 1;
+  return Math.max(1, Math.min(firstRound, snapshot.selectedRound));
+}
+
 /** Each dialog opening retains the comparison that was displayed at that instant. */
 export function captureTrackerShareSnapshot(snapshot: TrackerShareSnapshot): TrackerShareSnapshot {
+  const firstRound = trackerShareFirstRound(snapshot);
   const clubs = snapshot.clubs.map((club) =>
     Object.freeze({
       ...club,
       snapshots: Object.freeze(
         club.snapshots
-          .filter(({ round }) => round >= 1 && round <= snapshot.selectedRound)
+          .filter(({ round }) => round >= firstRound && round <= snapshot.selectedRound)
           .map((entry) => Object.freeze({ ...entry })),
       ),
     }),
@@ -125,7 +137,11 @@ const ltr = (value: string | number) => '\u2066' + value + '\u2069';
 
 function seasonLine(snapshot: TrackerShareSnapshot) {
   const copy = labels[snapshot.locale];
-  const range = snapshot.selectedRound === 1 ? '1' : `1–${snapshot.selectedRound}`;
+  const firstRound = trackerShareFirstRound(snapshot);
+  const range =
+    snapshot.selectedRound === firstRound
+      ? String(firstRound)
+      : `${firstRound}–${snapshot.selectedRound}`;
   return `${copy.season} ${ltr(snapshot.season)} · ${copy.range} ${ltr(range)}`;
 }
 
@@ -295,18 +311,25 @@ export function renderTrackerShareSvg(
   const { height, width, margin, textSize } = frame;
   const copy = labels[snapshot.locale];
   const rtl = snapshot.locale === 'ar';
-  const start = rtl ? width - margin : margin;
-  const left = margin + Math.round(textSize * 2);
-  const right = width - margin;
+  const rtlTimeline = snapshot.rtlTimeline === true;
+  const contentRight = width - margin;
+  const start = rtl ? contentRight : margin;
+  const rankLabelSpace = Math.round(textSize * 2);
+  const left = rtlTimeline ? margin : margin + rankLabelSpace;
+  const right = rtlTimeline ? contentRight - rankLabelSpace : contentRight;
   const chartWidth = right - left;
+  const axisX = rtlTimeline ? right + 13 : left - 13;
   const chartHeight = frame.chartBottom - frame.chartTop;
   const cutoff = cutoffLine(snapshot);
   const localeDirection = rtl ? 'rtl' : 'ltr';
+  const firstRound = trackerShareFirstRound(snapshot);
   const lastRound = snapshot.selectedRound;
+  const roundCount = lastRound - firstRound + 1;
+  const smoothRank = snapshot.metric === 'rank' && snapshot.smoothRank === true;
   const series = snapshot.clubs.map((club, i) => {
     const snapshots = new Map(club.snapshots.map((entry) => [entry.round, entry]));
-    const values = Array.from({ length: lastRound }, (_, round) =>
-      trackerValue(snapshot, snapshots.get(round + 1)),
+    const values = Array.from({ length: roundCount }, (_, index) =>
+      trackerValue(snapshot, snapshots.get(firstRound + index)),
     );
     return { club, values, color: seriesColor(club, i), dash: seriesDash(club, i) };
   });
@@ -314,8 +337,11 @@ export function renderTrackerShareSvg(
     item.values.filter((value): value is number => value !== null),
   );
   const domain = axis(snapshot, values);
-  const plotX = (round: number) =>
-    lastRound === 1 ? left + chartWidth / 2 : left + ((round - 1) * chartWidth) / (lastRound - 1);
+  const plotX = (round: number) => {
+    if (roundCount === 1) return left + chartWidth / 2;
+    const offset = ((round - firstRound) * chartWidth) / (roundCount - 1);
+    return rtlTimeline ? right - offset : left + offset;
+  };
   const plotY = (value: number) => {
     if (domain.min === domain.max) return frame.chartTop + chartHeight / 2;
     const fraction =
@@ -362,15 +388,14 @@ export function renderTrackerShareSvg(
   const axisRows = domain.ticks
     .map((tick) => {
       const y = plotY(tick);
-      return `<path d="M${left} ${y}H${right}" stroke="${brand.grid}"/>${text(tick, left - 13, y + 6, { direction: 'ltr', anchor: 'end', size: textSize * 0.84, color: brand.muted })}`;
+      return `<path d="M${left} ${y}H${right}" stroke="${brand.grid}"/>${text(tick, axisX, y + 6, { direction: 'ltr', anchor: rtlTimeline ? 'start' : 'end', size: textSize * 0.84, color: brand.muted })}`;
     })
     .join('');
-  const tickStep = Math.max(1, Math.ceil(lastRound / 10));
-  const xTicks = Array.from({ length: lastRound }, (_, i) => i + 1).filter(
-    (round) =>
+  const tickStep = Math.max(1, Math.ceil(roundCount / 10));
+  const xTicks = Array.from({ length: roundCount }, (_, index) => firstRound + index).filter(
+    (round, index) =>
       round === lastRound ||
-      ((round === 1 || (round - 1) % tickStep === 0) &&
-        (lastRound - round >= tickStep || lastRound < 4)),
+      (index % tickStep === 0 && (lastRound - round >= tickStep || roundCount < 4)),
   );
   const weekPrefix = { en: 'MW', fr: 'J', ar: '' }[snapshot.locale];
   const rounds = xTicks
@@ -386,23 +411,24 @@ export function renderTrackerShareSvg(
     .join('');
   const tracks = series
     .map(({ club, values: entries, color, dash }) => {
-      let previous = false;
-      const path: string[] = [];
-      const dots: string[] = [];
-      entries.forEach((value, index) => {
-        if (value === null) {
-          previous = false;
-          return;
-        }
-        const x = plotX(index + 1).toFixed(2);
-        const y = plotY(value).toFixed(2);
-        path.push(`${previous ? 'L' : 'M'} ${x} ${y}`);
-        dots.push(
-          `<circle cx="${x}" cy="${y}" r="${index + 1 === lastRound ? 6 : 3.5}" fill="${color}" stroke="white" stroke-width="1.5"/>`,
-        );
-        previous = true;
+      const points = entries.map((value, index) =>
+        value === null ? null : ([plotX(firstRound + index), plotY(value)] as const),
+      );
+      const path = positionSegments(points)
+        .map((segment) =>
+          smoothRank
+            ? smoothPositionPath(segment)
+            : segment
+                .map(([x, y], index) => `${index ? 'L' : 'M'} ${x.toFixed(2)} ${y.toFixed(2)}`)
+                .join(' '),
+        )
+        .join(' ');
+      const dots = points.map((point, index) => {
+        if (!point) return '';
+        const [x, y] = point;
+        return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${index + 1 === roundCount ? 6 : 3.5}" fill="${color}" stroke="white" stroke-width="1.5"/>`;
       });
-      return `<g data-club="${xml(club.id)}"><path d="${path.join(' ')}" fill="none" stroke="${color}" stroke-width="${format === 'landscape' ? 3.5 : 5}" stroke-linecap="round" stroke-linejoin="round"${dashAttribute(dash)}/>${dots.join('')}</g>`;
+      return `<g data-club="${xml(club.id)}"><path d="${path}" fill="none" stroke="${color}" stroke-width="${format === 'landscape' ? 3.5 : 5}" stroke-linecap="round" stroke-linejoin="round"${dashAttribute(dash)}/>${dots.join('')}</g>`;
     })
     .join('');
   const footerSize = format === 'landscape' ? 17 : 24;
@@ -418,15 +444,15 @@ ${text(copy.league, start, frame.titleY, { size: frame.titleSize, weight: 700 })
 ${text(copy[snapshot.metric], start, frame.subtitleY, { size: frame.subtitleSize })}
 ${text(seasonLine(snapshot), start, frame.seasonY, { color: brand.muted })}
 ${legend}
-${text(snapshot.metric === 'rank' ? copy.rankUnit : copy.pointsUnit, left, frame.chartTop - 11, { direction: localeDirection, anchor: rtl ? 'end' : 'start', size: Math.round(textSize * 0.88), color: brand.muted })}
+${text(snapshot.metric === 'rank' ? copy.rankUnit : copy.pointsUnit, rtlTimeline ? right : left, frame.chartTop - 11, { direction: localeDirection, anchor: rtlTimeline === rtl ? 'start' : 'end', size: Math.round(textSize * 0.88), color: brand.muted })}
 <rect x="${plotX(lastRound) - 10}" y="${frame.chartTop - 7}" width="20" height="${chartHeight + 14}" rx="9" fill="${brand.highlight}"/>
 ${axisRows}
 ${values.length ? tracks : text(copy.noValues, (left + right) / 2, frame.chartTop + chartHeight / 2, { anchor: 'middle', color: brand.muted, weight: 700 })}
 ${rounds}
 ${frame.changedNoteY ? text(copy.gap, start, frame.changedNoteY, { size: textSize * 0.83, color: brand.muted }) : ''}
-<path d="M${margin} ${frame.footerY - 24}H${right}" stroke="${brand.grid}"/>
+<path d="M${margin} ${frame.footerY - 24}H${contentRight}" stroke="${brand.grid}"/>
 ${text('dimascore.ma', margin, frame.footerY, { direction: 'ltr', size: footerSize, color: brand.green, weight: 700 })}
-${text(cutoff, right, frame.footerY, { anchor: rtl ? 'start' : 'end', size: footerSize, color: brand.muted })}
+${text(cutoff, contentRight, frame.footerY, { anchor: rtl ? 'start' : 'end', size: footerSize, color: brand.muted })}
 </g>
 </svg>`;
 }

@@ -4,18 +4,10 @@ export interface PositionHistoryWeek {
 }
 
 export const POSITION_HISTORY_STYLES = ['blue', 'amber', 'magenta', 'teal'] as const;
-export const BOTOLA_POSITION_HISTORY_STYLES = [
-  ...POSITION_HISTORY_STYLES,
-  'crimson',
-  'slate',
-  'indigo',
-  'ochre',
-] as const;
-export const BOTOLA_COMPARISON_GROUP_SIZE = 4;
 
 export interface PositionHistoryClub {
   id: number;
-  style: (typeof BOTOLA_POSITION_HISTORY_STYLES)[number];
+  style: (typeof POSITION_HISTORY_STYLES)[number];
 }
 
 export function matchweekLabelIndexes(weekCount: number, plotWidth: number): Set<number> {
