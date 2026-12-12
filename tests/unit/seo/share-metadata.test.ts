@@ -6,6 +6,7 @@ import { competitionBracketMetadata } from '@/app/[locale]/(app)/competition/[co
 import { generateMetadata as leagueSectionMetadata } from '@/app/[locale]/(app)/league-view/[tournament]/[tab]/[[...edition]]/page';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { BASE_URL } from '@/lib/constants/site';
+import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { locales } from '@/lib/i18n/config';
 import { competitionRoundMetadata } from '@/lib/seo/competition-round-metadata';
 import { directoryIndexMetadata } from '@/lib/seo/country-directory-metadata';
@@ -216,14 +217,14 @@ it.each([
 it.each([
   ['ar', 'مباريات السد'],
   ['fr', 'Barrages d’accession et de maintien'],
-  ['en', 'matchday 37'],
+  ['en', 'Promotion and relegation play-offs'],
 ] as const)('labels the archived Botola playoffs on the existing %s URL', async (locale, label) => {
   const metadata = await competitionRoundMetadata(locale, 'botola-pro', '37', { year: 2025 });
   expect(metadata.title).toBe(`botolaPro 2025/26 · ${label}`);
   expect(metadata.description).toContain(label);
   expect(metadata.openGraph).toMatchObject({ title: metadata.title });
   expect(metadata.alternates?.canonical).toBe(
-    new URL(`/${locale}/football/morocco/botola-pro/2025/round/37`, BASE_URL).href,
+    new URL(botolaRoundPath(locale, 37, 2025), BASE_URL).href,
   );
   const regularRound = await competitionRoundMetadata(locale, 'botola-pro', '8', { year: 2025 });
   expect(regularRound.title).toBe('botolaPro 2025/26 · matchday 8');

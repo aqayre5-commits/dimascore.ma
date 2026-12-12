@@ -16,8 +16,8 @@ describe('Morocco hub cross-links', () => {
       expect.arrayContaining([
         '/fr/team/morocco/men',
         '/fr/country/morocco',
-        '/fr/football/morocco/botola-pro/standings',
-        '/fr/football/morocco/botola-pro',
+        '/fr/football/maroc/botola-pro/classement',
+        '/fr/football/maroc/botola-pro',
       ]),
     );
     expect(moroccoHubHref('botolaStandings', 'en')).toBe(
@@ -31,8 +31,8 @@ describe('Morocco hub cross-links', () => {
     const href = (locale: 'en' | 'fr' | 'ar', key: string) =>
       moroccoHubLinks(locale).find((l) => l.key === key)?.href;
     expect(href('en', 'botola')).toBe('/en/football/morocco/botola-pro');
-    expect(href('fr', 'botola')).toBe('/fr/football/morocco/botola-pro');
-    expect(href('ar', 'botola')).toBe('/ar/football/morocco/botola-pro');
+    expect(href('fr', 'botola')).toBe('/fr/football/maroc/botola-pro');
+    expect(href('ar', 'botola')).toBe('/ar/كرة-القدم/المغرب/البطولة-الاحترافية');
     expect(href('en', 'afcon')).toBe('/en/competition/africa/afcon/2025');
     expect(href('fr', 'afcon')).toBe('/fr/competition/africa/afcon/2025');
     expect(href('ar', 'afcon')).toBe('/ar/competition/africa/afcon/2025');

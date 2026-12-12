@@ -116,17 +116,33 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
   const seasonLinks = Object.fromEntries(
     availableSeasons.map(({ year }) => [year, trackerHref(year)]),
   );
-  const leagueHref =
-    year != null && year !== season.currentSeasonYear && hasLeaguePage(year)
-      ? competitionEditionPath(entry, locale, year, season.currentSeasonYear)
-      : basePath;
+  const leagueYear = year != null && hasLeaguePage(year) ? year : null;
+  const leagueHref = competitionEditionPath(entry, locale, leagueYear, season.currentSeasonYear);
   const hashes = LEAGUE_TAB_HASHES[locale];
   const sectionHrefs = localizedBotola
     ? {
         overview: leagueHref,
-        fixtures: `${leagueHref}/fixtures`,
-        standings: `${leagueHref}/standings`,
-        stats: `${leagueHref}/stats`,
+        fixtures: competitionEditionPath(
+          entry,
+          locale,
+          leagueYear,
+          season.currentSeasonYear,
+          '/fixtures',
+        ),
+        standings: competitionEditionPath(
+          entry,
+          locale,
+          leagueYear,
+          season.currentSeasonYear,
+          '/standings',
+        ),
+        stats: competitionEditionPath(
+          entry,
+          locale,
+          leagueYear,
+          season.currentSeasonYear,
+          '/stats',
+        ),
       }
     : undefined;
   const chartSeason = localizedBotola && year != null ? formatSeasonLabel(year) : undefined;

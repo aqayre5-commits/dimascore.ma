@@ -83,12 +83,14 @@ describe('competition sitemap season windows', () => {
     mockEdition();
     getStandingsTrackerSeasons.mockResolvedValue([2025]);
     const rows = await getChunkEntries({ kind: 'static', id: 'static' });
-    const path = '/football/morocco/botola-pro/tracker?season=2025';
+    const arabic = encodeURI(
+      `${BASE_URL}/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-ترتيب-البطولة?season=2025`,
+    );
     const languages = {
-      ar: `${BASE_URL}/ar${path}`,
-      en: `${BASE_URL}/en${path}`,
-      fr: `${BASE_URL}/fr${path}`,
-      'x-default': `${BASE_URL}/ar${path}`,
+      ar: arabic,
+      en: `${BASE_URL}/en/football/morocco/botola-pro/tracker?season=2025`,
+      fr: `${BASE_URL}/fr/football/maroc/botola-pro/evolution-du-classement?season=2025`,
+      'x-default': arabic,
     };
     for (const locale of ['ar', 'en', 'fr'] as const) {
       expect(rows.find((row) => row.url === languages[locale])?.alternates?.languages).toEqual(

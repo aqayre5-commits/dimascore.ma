@@ -28,16 +28,22 @@ const ODDS_UI_RE = /\b(odds|cotes?)\b.*\b(bookmaker|pari|betting)\b/i;
 
 describe('botola season opener routes', () => {
   it('uses the canonical FR/EN/AR slugs from IMP-006', () => {
-    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/football/morocco/botola-pro/2026/calendar');
+    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/football/maroc/botola-pro/2026/calendrier');
     expect(botolaSeasonOpenerPath('en')).toBe('/en/football/morocco/botola-pro/2026/calendar');
-    expect(botolaSeasonOpenerPath('ar')).toBe('/ar/football/morocco/botola-pro/2026/calendar');
+    expect(botolaSeasonOpenerPath('ar')).toBe(
+      '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2026/البرنامج',
+    );
   });
 
   it('maps hreflang with x-default to Arabic', () => {
     const languages = botolaSeasonOpenerHreflang('https://dimascore.ma');
-    expect(languages.fr).toBe('https://dimascore.ma/fr/football/morocco/botola-pro/2026/calendar');
+    expect(languages.fr).toBe(
+      encodeURI('https://dimascore.ma/fr/football/maroc/botola-pro/2026/calendrier'),
+    );
     expect(languages.en).toBe('https://dimascore.ma/en/football/morocco/botola-pro/2026/calendar');
-    expect(languages.ar).toBe('https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar');
+    expect(languages.ar).toBe(
+      encodeURI('https://dimascore.ma/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2026/البرنامج'),
+    );
     expect(languages['x-default']).toBe(languages.ar);
   });
 
@@ -62,7 +68,7 @@ describe('botola season opener routes', () => {
     }
     expect(
       resolveBotolaCalendarPath('/ar/بطولة/المغرب/البطولة-الاحترافية/2026/البرنامج')?.canonical,
-    ).toBe('/ar/football/morocco/botola-pro/2026/calendar');
+    ).toBe('/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2026/البرنامج');
   });
 
   it('rewrites language-switcher paths to the locale canonical', () => {
@@ -71,9 +77,9 @@ describe('botola season opener routes', () => {
     );
     expect(
       rewriteBotolaSeasonOpenerPath('/en/football/morocco/botola-pro/2026/calendar', 'ar'),
-    ).toBe('/ar/football/morocco/botola-pro/2026/calendar');
+    ).toBe('/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2026/البرنامج');
     expect(rewriteBotolaSeasonOpenerPath('/fr/reprise-botola-pro-2026-2027', 'fr')).toBe(
-      '/fr/football/morocco/botola-pro/2026/calendar',
+      '/fr/football/maroc/botola-pro/2026/calendrier',
     );
     expect(rewriteBotolaSeasonOpenerPath('/fr/lions-abroad', 'en')).toBeNull();
   });
@@ -81,31 +87,47 @@ describe('botola season opener routes', () => {
 
 describe('Botola season round routes', () => {
   it.each([
-    ['ar', '/ar/بطولة/المغرب/البطولة-الاحترافية/2026/الجولة/10'],
-    ['fr', '/fr/competition/maroc/botola-pro/2026/journee/10'],
-    ['en', '/en/competition/morocco/botola-pro/2026/round/10'],
-  ] as const)('resolves current and historical round URLs in %s', (locale, localizedPath) => {
-    const canonical = `/${locale}/football/morocco/botola-pro/2026/round/10`;
-    expect(botolaRoundPath(locale, 10)).toBe(canonical);
-    for (const path of [
-      canonical,
-      localizedPath,
-      `/${locale}/leagues/morocco/botola-pro/2026/round/10`,
-      `/${locale}/leagues/botola-pro/2026/round/10`,
-    ]) {
-      expect(parseBotolaRoundPath(path)).toEqual({ locale, round: '10' });
-    }
-  });
+    [
+      'ar',
+      '/ar/بطولة/المغرب/البطولة-الاحترافية/2026/الجولة/10',
+      '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2026/الجولة/10',
+    ],
+    [
+      'fr',
+      '/fr/competition/maroc/botola-pro/2026/journee/10',
+      '/fr/football/maroc/botola-pro/2026/journee/10',
+    ],
+    [
+      'en',
+      '/en/competition/morocco/botola-pro/2026/round/10',
+      '/en/football/morocco/botola-pro/2026/round/10',
+    ],
+  ] as const)(
+    'resolves current and historical round URLs in %s',
+    (locale, localizedPath, canonical) => {
+      expect(botolaRoundPath(locale, 10)).toBe(canonical);
+      for (const path of [
+        canonical,
+        localizedPath,
+        `/${locale}/leagues/morocco/botola-pro/2026/round/10`,
+        `/${locale}/leagues/botola-pro/2026/round/10`,
+      ]) {
+        expect(parseBotolaRoundPath(path)).toEqual({ locale, round: '10' });
+      }
+    },
+  );
 });
 
 describe('botola season opener hubs', () => {
   it('CTAs point at the brief competition hubs + Matchs/Classement hashes', () => {
-    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/football/morocco/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/football/maroc/botola-pro');
     expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/football/morocco/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/football/morocco/botola-pro');
-    expect(botolaCompetitionFixturesHref('fr')).toBe('/fr/football/morocco/botola-pro#matchs');
+    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/كرة-القدم/المغرب/البطولة-الاحترافية');
+    expect(botolaCompetitionFixturesHref('fr')).toBe('/fr/football/maroc/botola-pro#matchs');
     expect(botolaCompetitionStandingsHref('en')).toBe('/en/football/morocco/botola-pro#standings');
-    expect(botolaCompetitionFixturesHref('ar')).toBe('/ar/football/morocco/botola-pro#المباريات');
+    expect(botolaCompetitionFixturesHref('ar')).toBe(
+      '/ar/كرة-القدم/المغرب/البطولة-الاحترافية#المباريات',
+    );
   });
 });
 
@@ -127,7 +149,7 @@ describe('botola season opener copy (LANG-018)', () => {
     expect(packs.en.metaTitle).toBe('Botola Pro 2026/27 Calendar | Fixtures and Results');
     expect(packs.ar.metaTitle).toBe('برنامج البطولة الاحترافية 2026/2027 | المباريات والنتائج');
     expect(packs.fr.h1).toBe('Calendrier de la Botola Pro 2026/2027');
-    expect(packs.en.h1).toBe('Botola Pro 2026/27 season start');
+    expect(packs.en.h1).toBe('Botola Pro 2026/27 season calendar');
     expect(packs.ar.h1).toBe('برنامج البطولة الاحترافية إنوي 2026/2027 – القسم الأول');
   });
 
@@ -136,7 +158,7 @@ describe('botola season opener copy (LANG-018)', () => {
     expect(BOTOLA_SEASON_OPENER_START_ISO).toBe('2026-09-24');
     expect(packs.fr.lead).toMatch(/LNFP/);
     expect(packs.fr.lead).toMatch(/24 septembre 2026/);
-    expect(packs.en.lead).toMatch(/24 September 2026/);
+    expect(packs.en.startDateBody).toMatch(/24 September 2026/);
     expect(packs.ar.lead).toContain('اختر جولة');
     expect(packs.ar.lead).not.toContain('24 شتنبر 2026');
     expect(packs.ar.startDateBody).toBe('انطلق الموسم يوم الخميس 24 شتنبر 2026.');

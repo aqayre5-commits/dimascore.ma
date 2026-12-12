@@ -19,6 +19,22 @@ const content = {
       `تابع ترتيب البطولة الاحترافية ${season} مع نقاط الفرق والمباريات الملعوبة والانتصارات والتعادلات والهزائم وفارق الأهداف.`,
     teams: 'فرق البطولة الاحترافية',
   },
+  en: {
+    identity: 'Botola Pro is the top division of Moroccan football.',
+    programme: 'Season calendar',
+    roundPage: 'Matchday page',
+    promotionPlayoffs: 'Promotion and relegation play-offs',
+    roundDatesPending: 'Dates to be confirmed',
+    fixtures: (season: string) => `Botola Pro fixtures and results ${season}`,
+    standings: (season: string) => `Botola Pro standings ${season}`,
+    stats: (season: string) => `Botola Pro ${season} top scorers and player statistics`,
+    statsTitle: (season: string) => `Botola Pro ${season} top scorers and player stats`,
+    statsDescription: (season: string) =>
+      `See the Botola Pro ${season} top scorers and assist leaders, with player statistics and the latest date covered by the data.`,
+    standingsDescription: (season: string) =>
+      `See the Botola Pro ${season} standings, including points, matches played, wins, draws, losses and goal difference.`,
+    teams: 'Botola Pro teams',
+  },
   fr: {
     identity: 'La Botola Pro est la première division du championnat marocain de football.',
     programme: 'Calendrier de la saison',
@@ -37,12 +53,11 @@ const content = {
 } as const;
 
 export function botolaPageContent(locale: Locale) {
-  return locale === 'en' ? null : content[locale];
+  return content[locale];
 }
 
 export function botolaSectionContent(locale: Locale, section: CompetitionTab, season: string) {
   const labels = botolaPageContent(locale);
-  if (!labels) return null;
 
   return {
     heading: labels[section](season),
@@ -66,5 +81,5 @@ export function botolaRoundStageLabel(
   if (competitionId !== LEAGUE_IDS.BOTOLA_PRO_1 || seasonYear !== 2025 || roundNumber !== 37) {
     return undefined;
   }
-  return botolaPageContent(locale)?.promotionPlayoffs;
+  return botolaPageContent(locale).promotionPlayoffs;
 }

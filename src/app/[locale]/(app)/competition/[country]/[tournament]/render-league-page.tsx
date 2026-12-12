@@ -1,4 +1,3 @@
-import { BOTOLA_COMPETITION_HUB } from '@/lib/seo/botola-calendar-urls';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import {
   canonicalCompetitionPath,
@@ -140,9 +139,7 @@ export async function LeagueStats({ edition }: { edition: LeagueEdition }) {
       locale={edition.locale}
       playerCount={statsMeta.playerCount}
       throughLabel={throughLabel}
-      showMetricHeading={
-        edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && edition.locale !== 'en'
-      }
+      showMetricHeading={edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1}
     />
   );
 }
@@ -282,9 +279,9 @@ export async function renderLeaguePage(
       : labels && section
         ? botolaSectionContent(locale, section, seasonLabel)?.heading
         : undefined;
-  const editionPath = isBotolaPilot
-    ? BOTOLA_COMPETITION_HUB[locale]
-    : competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
+  const editionHref = (year: number, tab?: CompetitionTab) =>
+    competitionEditionPath(entry, locale, year, currentSeasonYear, tab ? `/${tab}` : '');
+  const editionPath = editionHref(seasonYear);
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName ? [{ label: countryName, href: countryHref }] : []),
@@ -320,12 +317,7 @@ export async function renderLeaguePage(
   );
   const seasonLinks =
     isBotola || section
-      ? Object.fromEntries(
-          availableSeasons.map(({ year }) => [
-            year,
-            `${competitionEditionPath(entry, locale, year, currentSeasonYear)}${section ? `/${section}` : ''}`,
-          ]),
-        )
+      ? Object.fromEntries(availableSeasons.map(({ year }) => [year, editionHref(year, section)]))
       : undefined;
   const pageUrl = competitionAlternates(
     entry,
@@ -398,9 +390,9 @@ export async function renderLeaguePage(
             }
             sectionHrefs={{
               overview: editionPath,
-              fixtures: `${editionPath}/fixtures`,
-              standings: `${editionPath}/standings`,
-              stats: `${editionPath}/stats`,
+              fixtures: editionHref(seasonYear, 'fixtures'),
+              standings: editionHref(seasonYear, 'standings'),
+              stats: editionHref(seasonYear, 'stats'),
             }}
             fixtures={fixtures}
             standings={standings}

@@ -77,7 +77,7 @@ export async function middleware(request: NextRequest) {
   if (trackerRenderer) return routeError(trackerRenderer[1] as Locale, 'missing');
   const tracker = resolveBotolaTrackerPath(pathname);
   if (tracker) {
-    if (pathname !== tracker.canonical) {
+    if (pathname !== encodeURI(tracker.canonical)) {
       const url = request.nextUrl.clone();
       url.pathname = tracker.canonical;
       return NextResponse.redirect(url, 301);
@@ -185,7 +185,7 @@ export async function middleware(request: NextRequest) {
 
   const calendar = resolveBotolaCalendarPath(pathname);
   if (calendar) {
-    if (calendar.canonical !== pathname) {
+    if (encodeURI(calendar.canonical) !== pathname) {
       const url = request.nextUrl.clone();
       url.pathname = calendar.canonical;
       return NextResponse.redirect(url, 301);
@@ -204,10 +204,11 @@ export async function middleware(request: NextRequest) {
     validCompetition && competitionRoute
       ? `${canonicalCompetitionPath(validCompetition, competitionRoute.locale)}${competitionRoute.suffix}`
       : pathname;
-  const section = localePart && parseBotolaSectionPath(sectionPath.slice(localePart.length + 1));
+  const section =
+    localePart && parseBotolaSectionPath(sectionPath.slice(localePart.length + 1), localePart);
   if (localePart && section && !request.nextUrl.searchParams.has('season')) {
     const canonical = botolaSectionPath(localePart, section);
-    if (canonical !== pathname) {
+    if (encodeURI(canonical) !== pathname) {
       const url = request.nextUrl.clone();
       url.pathname = canonical;
       return NextResponse.redirect(url, section === 'second-division-standings' ? 308 : 301);

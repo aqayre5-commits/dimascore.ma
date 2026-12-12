@@ -11,9 +11,13 @@ describe('localeSwitchPath', () => {
     const tracker = '/football/morocco/botola-pro/tracker';
     const url = (source: string) => new URL('https://example.test' + source + query);
 
-    expect(localeSwitchPath(url(arabic), 'fr')).toBe('/fr' + tracker + query);
+    expect(localeSwitchPath(url(arabic), 'fr')).toBe(
+      '/fr/football/maroc/botola-pro/evolution-du-classement' + query,
+    );
     expect(localeSwitchPath(url(french), 'en')).toBe('/en' + tracker + query);
-    expect(localeSwitchPath(url('/en' + tracker), 'ar')).toBe('/ar' + tracker + query);
+    expect(localeSwitchPath(url('/en' + tracker), 'ar')).toBe(
+      '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-ترتيب-البطولة' + query,
+    );
   });
 
   it('resolves the previous Arabic and French Tracker URLs directly to the new owner', () => {
@@ -21,12 +25,12 @@ describe('localeSwitchPath', () => {
       resolveBotolaTrackerPath(encodeURI('/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-الترتيب')),
     ).toEqual({
       locale: 'ar',
-      canonical: '/ar/football/morocco/botola-pro/tracker',
+      canonical: '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-ترتيب-البطولة',
       renderer: '/ar/botola-tracker-preview',
     });
     expect(resolveBotolaTrackerPath('/fr/football/maroc/botola-pro/suivi-du-classement')).toEqual({
       locale: 'fr',
-      canonical: '/fr/football/morocco/botola-pro/tracker',
+      canonical: '/fr/football/maroc/botola-pro/evolution-du-classement',
       renderer: '/fr/football/maroc/botola-pro/suivi-du-classement',
     });
     expect(resolveBotolaTrackerPath('/en/football/morocco/botola-pro/tracker')).toMatchObject({
@@ -40,19 +44,19 @@ describe('localeSwitchPath', () => {
     const historical = '/football/morocco/botola-pro/2025';
     const french = new URL('https://example.test/fr' + historical + '#equipes');
     const ar = new URL(localeSwitchPath(french, 'ar'), french.origin);
-    expect(ar.pathname).toBe('/ar' + historical);
+    expect(ar.pathname).toBe(encodeURI('/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2025'));
     expect(decodeURIComponent(ar.hash)).toBe('#الفرق');
     expect(localeSwitchPath(ar, 'en')).toBe('/en' + historical + '#teams');
-    expect(localeSwitchPath(ar, 'fr')).toBe('/fr' + historical + '#equipes');
+    expect(localeSwitchPath(ar, 'fr')).toBe('/fr/football/maroc/botola-pro/2025#equipes');
   });
 
   it('preserves Botola matchweek and calendar context for each locale', () => {
     const fixtures = '/football/morocco/botola-pro/fixtures?matchweek=9';
     const from = new URL('https://example.test/ar' + fixtures);
-    expect(localeSwitchPath(from, 'fr')).toBe('/fr' + fixtures);
+    expect(localeSwitchPath(from, 'fr')).toBe('/fr/football/maroc/botola-pro/matchs?matchweek=9');
     const calendar = '/football/morocco/botola-pro/2026/calendar';
     expect(localeSwitchPath(new URL('https://example.test/fr' + calendar), 'ar')).toBe(
-      '/ar' + calendar,
+      '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2026/البرنامج',
     );
   });
 

@@ -5,7 +5,11 @@
 
 import { BOTOLA_LEGACY_AR_HUB, resolveBotolaCalendarPath } from './botola-calendar-urls';
 import { parseBotolaSectionPath } from './botola-section-urls';
-import { botolaRoundPath } from './botola-round-urls';
+import {
+  botolaPublicPath,
+  normalizeBotolaSuffix,
+  parseBotolaPublicPath,
+} from './botola-public-routes';
 import { isBotolaTrackerPath } from './botola-tracker-paths';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
@@ -35,12 +39,18 @@ export function competitionEditionPath(
   locale: Locale,
   year: number | null,
   currentYear: number | null,
+  suffix = '',
 ): string {
-  if (year == null) return canonicalCompetitionPath(entry, locale);
+  if (entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1) {
+    const includeYear = year != null && (year !== currentYear || suffix.startsWith('/round/'));
+    return botolaPublicPath(locale, `${includeYear ? `/${year}` : ''}${suffix}`);
+  }
+  if (year == null) return `${canonicalCompetitionPath(entry, locale)}${suffix}`;
   const dedicated = getCupContentForSeason(entry.competitionId, year);
-  if (dedicated) return new URL(dedicated.urls[locale]).pathname;
+  if (dedicated) return `${new URL(dedicated.urls[locale]).pathname}${suffix}`;
   const series = buildCompetitionSeriesHref(entry, locale);
-  return year === currentYear && !entry.editionYear ? series : `${series}/${year}`;
+  const path = year === currentYear && !entry.editionYear ? series : `${series}/${year}`;
+  return `${path}${suffix}`;
 }
 
 export function competitionAlternates(
@@ -50,19 +60,10 @@ export function competitionAlternates(
   currentYear: number | null = null,
   suffix = '',
 ) {
-  const botolaRound =
-    entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && year != null
-      ? /^\/round\/([1-9]\d*)$/.exec(suffix)?.[1]
-      : undefined;
   const languages: Record<string, string> = Object.fromEntries(
     locales.map((loc) => [
       loc,
-      new URL(
-        botolaRound
-          ? botolaRoundPath(loc, botolaRound, year ?? undefined)
-          : `${competitionEditionPath(entry, loc, year, currentYear)}${suffix}`,
-        BASE_URL,
-      ).href,
+      new URL(competitionEditionPath(entry, loc, year, currentYear, suffix), BASE_URL).href,
     ]),
   );
   languages['x-default'] = languages[defaultLocale];
@@ -70,7 +71,6 @@ export function competitionAlternates(
 }
 
 const SCOPED_COMPETITION = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
-const SCOPED_BOTOLA_FOOTBALL = /^\/(fr|en|ar)\/football\/(morocco)\/(botola-pro)(\/.*)?$/;
 const COMPETITION_GEOGRAPHIES = new Set([
   ...ALL_ENTRIES.map(competitionGeography),
   'international',
@@ -82,12 +82,14 @@ const LEGACY_AR_BOTOLA = encodeURI(BOTOLA_LEGACY_AR_HUB);
 
 export function parseCompetitionPath(pathname: string) {
   const path = new URL(pathname, BASE_URL).pathname;
-  const scoped =
-    SCOPED_COMPETITION.exec(
-      path === LEGACY_AR_BOTOLA || path.startsWith(`${LEGACY_AR_BOTOLA}/`)
+  const botola = parseBotolaPublicPath(path);
+  const scoped = SCOPED_COMPETITION.exec(
+    botola
+      ? `/${botola.locale}/competition/morocco/botola-pro${botola.suffix}`
+      : path === LEGACY_AR_BOTOLA || path.startsWith(`${LEGACY_AR_BOTOLA}/`)
         ? `/ar/competition/maroc/botola-pro${path.slice(LEGACY_AR_BOTOLA.length)}`
         : path,
-    ) ?? SCOPED_BOTOLA_FOOTBALL.exec(path);
+  );
   const legacy = LEGACY_COMPETITION.exec(path);
   if (!scoped && !legacy) return null;
 
@@ -101,6 +103,9 @@ export function parseCompetitionPath(pathname: string) {
     if (country.includes('/') || tournament.includes('/')) return null;
 
     let suffix = scoped?.[4] ?? legacy?.[4] ?? '';
+    if (!botola && entry?.competitionId === LEAGUE_IDS.BOTOLA_PRO_1) {
+      suffix = normalizeBotolaSuffix(locale, suffix);
+    }
     let editionHubAlias = false;
     if (entry?.editionYear && tournament === entry.publicSlug) {
       const [, year, rest] = /^\/(\d{4})(\/.*)?$/.exec(suffix) ?? [];
@@ -135,7 +140,7 @@ export function competitionPathWithoutTrailingSlash(pathname: string): string | 
     parseCompetitionPath(normalized)?.entry ||
     resolveBotolaCalendarPath(normalized) ||
     isBotolaTrackerPath(normalized) ||
-    parseBotolaSectionPath(normalized.slice(3))
+    parseBotolaSectionPath(normalized.slice(3), normalized.slice(1, 3) as Locale)
   ) {
     return normalized;
   }
@@ -145,6 +150,9 @@ export function competitionPathWithoutTrailingSlash(pathname: string): string | 
 export function rewriteCompetitionPath(pathname: string, locale: Locale): string | null {
   const route = parseCompetitionPath(pathname);
   if (!route?.entry || !isCompetitionCountryAlias(route.entry, route.country)) return null;
+  if (route.entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1) {
+    return botolaPublicPath(locale, route.suffix);
+  }
   if (route.entry.editionYear) {
     const [, year, suffix] = /^\/(\d{4})(\/.*)?$/.exec(route.suffix) ?? [];
     if (year) {

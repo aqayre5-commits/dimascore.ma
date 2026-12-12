@@ -12,7 +12,7 @@ import { rewriteBotola2ClassementPath } from '@/lib/seo/botola-2-classement';
 import { rewriteBotolaMatchsPath } from '@/lib/seo/botola-matchs';
 import { rewriteCountryDirectoryPath } from '@/lib/seo/country-directory-url';
 import {
-  canonicalCompetitionPath,
+  competitionEditionPath,
   parseCompetitionPath,
   rewriteCompetitionPath,
 } from '@/lib/seo/competition-canonical';
@@ -64,7 +64,13 @@ function localizedRendererPath(pathname: string, locale: Locale): string | null 
   if (!league) return null;
   const entry = resolveCompetitionEntry(league[1]);
   return entry
-    ? `${canonicalCompetitionPath(entry, locale)}${league[3] ? `/${league[3]}` : ''}/${league[2]}`
+    ? competitionEditionPath(
+        entry,
+        locale,
+        league[3] ? Number(league[3]) : null,
+        null,
+        `/${league[2]}`,
+      )
     : null;
 }
 

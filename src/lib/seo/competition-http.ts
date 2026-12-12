@@ -1,4 +1,5 @@
 import { BOTOLA_URL_SEASON, botolaRoundPath, parseBotolaRoundPath } from './botola-round-urls';
+import { botolaPublicPath } from './botola-public-routes';
 import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from './botola-season-opener';
 import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
 import { findEditionYearBySlug, getCupContentForSeason } from '@/lib/constants/cup-content';
@@ -76,9 +77,8 @@ export async function resolveCompetitionRequest(
   if (!route?.entry || !isCompetitionCountryAlias(route.entry, route.country)) return MISSING;
   const { entry, locale, suffix } = route;
   const competitionId = entry.competitionId;
-  const migratingBotola =
-    competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID &&
-    !pathname.startsWith(`/${locale}/football/`);
+  const isBotola = competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID;
+  const migratingBotola = isBotola && !samePath(pathname, botolaPublicPath(locale, suffix));
   const base = canonicalCompetitionPath(entry, locale);
   const redirect = (
     target: string,
@@ -97,7 +97,9 @@ export async function resolveCompetitionRequest(
   const leagueSection = isDomesticLeague(entry) && parseLeagueSection(suffix);
   if (leagueSection) {
     const selected = leagueSection.year ?? query.get('season');
-    if (selected == null) return redirect(`${base}/${leagueSection.tab}`);
+    const section = `/${leagueSection.tab}`;
+    if (selected == null)
+      return redirect(competitionEditionPath(entry, locale, null, null, section));
     if (!/^[1-9]\d{3}$/.test(String(selected))) return MISSING;
     try {
       const { currentYear, years } = competitionPublicSeasons(
@@ -106,9 +108,8 @@ export async function resolveCompetitionRequest(
       );
       const year = Number(selected);
       if (!years.includes(year)) return MISSING;
-      const edition = competitionEditionPath(entry, locale, year, currentYear);
       return redirect(
-        `${edition}/${leagueSection.tab}`,
+        competitionEditionPath(entry, locale, year, currentYear, section),
         query.has('season'),
         year === currentYear ? 307 : 308,
       );
@@ -120,7 +121,7 @@ export async function resolveCompetitionRequest(
   if (OPEN_GRAPH_IMAGE.test(suffix)) return redirect(`${base}${suffix}`);
   if (suffix === '/tracker') {
     return supportsLeagueStandingsTracker(competitionId)
-      ? redirect(`${base}/tracker`, false, 301)
+      ? redirect(competitionEditionPath(entry, locale, null, null, suffix), false, 301)
       : MISSING;
   }
   const leaf = LEAF.exec(isOldTab ? '' : suffix);
@@ -178,7 +179,7 @@ export async function resolveCompetitionRequest(
             ? THIRD_PLACE_SLUG
             : normalized;
         if (!available.has(canonicalRound)) return MISSING;
-        if (competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID) {
+        if (isBotola) {
           return redirect(
             botolaRoundPath(locale, canonicalRound, season),
             false,
@@ -192,8 +193,10 @@ export async function resolveCompetitionRequest(
     // Keep a bookmarked annual year URL routable through a season rollover. Its rendered
     // canonical points to the equivalent base during the current season.
     const stableYear = seasonPath && !dedicated && season === currentYear ? null : currentYear;
-    const canonicalBase = competitionEditionPath(entry, locale, season, stableYear);
-    return redirect(`${canonicalBase}${canonicalSection}`, querySeason != null);
+    return redirect(
+      competitionEditionPath(entry, locale, season, stableYear, canonicalSection),
+      querySeason != null,
+    );
   } catch {
     // A failed data check cannot establish a real 404.
     return { kind: 'unavailable' };

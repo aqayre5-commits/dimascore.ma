@@ -357,11 +357,14 @@ async function staticEntries(): Promise<Entry[]> {
         }
         if (leaderboardEditions.has(`${id}:${year}`)) sections.push('stats');
         for (const section of sections) {
-          addCompetitionPath((loc) => `${editionPath(loc)}/${section}`, {
-            priority: 0.7,
-            changeFrequency: 'daily',
-            lastModified,
-          });
+          addCompetitionPath(
+            (loc) => competitionEditionPath(primary, loc, year, currentYear, `/${section}`),
+            {
+              priority: 0.7,
+              changeFrequency: 'daily',
+              lastModified,
+            },
+          );
         }
       }
       const { indexable } = competitionRoundSlugs(id, year, {
@@ -420,13 +423,13 @@ async function staticEntries(): Promise<Entry[]> {
   }
   out.push(
     ...(eligible.has(`${BOTOLA_SEASON_OPENER_COMPETITION_ID}:${BOTOLA_URL_SEASON}`)
-      ? entry((l) => botolaSeasonOpenerPath(l), {
+      ? entry((l) => encodeURI(botolaSeasonOpenerPath(l)), {
           priority: 0.9,
           changeFrequency: 'daily',
           lastModified: botolaPro,
         })
       : []),
-    ...entry((l) => botolaClassementPath(l), {
+    ...entry((l) => encodeURI(botolaClassementPath(l)), {
       priority: 0.9,
       changeFrequency: 'hourly',
       lastModified: botolaPro,
@@ -436,7 +439,7 @@ async function staticEntries(): Promise<Entry[]> {
       changeFrequency: 'hourly',
       lastModified: botola2,
     }),
-    ...entry((l) => botolaMatchsPath(l), {
+    ...entry((l) => encodeURI(botolaMatchsPath(l)), {
       priority: 0.9,
       changeFrequency: 'hourly',
       lastModified: botolaPro,
@@ -444,7 +447,7 @@ async function staticEntries(): Promise<Entry[]> {
   );
   for (const year of botolaTrackerSeasons) {
     out.push(
-      ...entry((locale) => botolaTrackerPath(locale, year), {
+      ...entry((locale) => encodeURI(botolaTrackerPath(locale, year)), {
         priority: 0.7,
         changeFrequency: 'weekly',
       }),

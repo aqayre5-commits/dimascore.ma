@@ -1,8 +1,7 @@
 import { locales, type Locale } from '../i18n/config';
-import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
-import { COUNTRY_COMPETITION_PATHS } from '@/lib/constants/competitions-mega-menu';
+import { botolaPublicPath, parseBotolaPublicPath } from './botola-public-routes';
 
-const botolaPath = COUNTRY_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_PRO_1];
+export { BOTOLA_COMPETITION_HUB } from './botola-public-routes';
 export const BOTOLA_LEGACY_PUBLIC_HUBS = [
   '/competition/morocco/botola-pro',
   '/competitions/morocco/botola-pro',
@@ -10,18 +9,12 @@ export const BOTOLA_LEGACY_PUBLIC_HUBS = [
   '/leagues/botola-pro',
 ] as const;
 
-export const BOTOLA_COMPETITION_HUB = {
-  ar: `/ar${botolaPath}`,
-  fr: `/fr${botolaPath}`,
-  en: `/en${botolaPath}`,
-} satisfies Record<Locale, string>;
-
 export const BOTOLA_LEGACY_AR_HUB = '/ar/بطولة/المغرب/البطولة-الاحترافية';
 
 export const BOTOLA_CALENDAR_PATHS = {
-  ar: `${BOTOLA_COMPETITION_HUB.ar}/2026/calendar`,
-  fr: `${BOTOLA_COMPETITION_HUB.fr}/2026/calendar`,
-  en: `${BOTOLA_COMPETITION_HUB.en}/2026/calendar`,
+  ar: botolaPublicPath('ar', '/2026/calendar'),
+  fr: botolaPublicPath('fr', '/2026/calendar'),
+  en: botolaPublicPath('en', '/2026/calendar'),
 } satisfies Record<Locale, string>;
 
 const calendarRenderers = {
@@ -42,7 +35,6 @@ export function resolveBotolaCalendarPath(pathname: string) {
   if (!locale || path === calendarRenderers.ar) return null;
   const canonical = BOTOLA_CALENDAR_PATHS[locale];
   const aliases = [
-    canonical,
     calendarRenderers[locale],
     ...BOTOLA_LEGACY_PUBLIC_HUBS.map((hub) => `/${locale}${hub}/2026/calendar`),
     ...legacyCalendarSlugs.map((slug) => `/${locale}/${slug}`),
@@ -53,7 +45,9 @@ export function resolveBotolaCalendarPath(pathname: string) {
         ]
       : []),
   ];
-  return aliases.includes(path) ? { locale, canonical, renderer: calendarRenderers[locale] } : null;
+  return parseBotolaPublicPath(path)?.suffix === '/2026/calendar' || aliases.includes(path)
+    ? { locale, canonical, renderer: calendarRenderers[locale] }
+    : null;
 }
 
 export function rewriteBotolaSeasonOpenerPath(pathname: string, locale: Locale): string | null {

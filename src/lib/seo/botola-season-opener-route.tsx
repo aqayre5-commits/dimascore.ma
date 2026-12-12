@@ -9,7 +9,6 @@ import { BASE_URL } from '@/lib/constants/site';
 import { BotolaSeasonOpenerPage } from '@/components/seo/BotolaSeasonOpenerPage';
 import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
-  botolaSeasonOpenerPath,
   botolaSeasonOpenerHreflang,
 } from '@/lib/seo/botola-season-opener';
 
@@ -21,8 +20,8 @@ export async function generateBotolaSeasonOpenerMetadata(locale: string): Promis
     getTranslations({ locale, namespace: 'botolaSeasonOpener' }),
     isCompetitionEditionIndexable(BOTOLA_SEASON_OPENER_COMPETITION_ID, BOTOLA_URL_SEASON),
   ]);
-  const pageUrl = `${BASE_URL}${botolaSeasonOpenerPath(typed)}`;
   const languages = botolaSeasonOpenerHreflang(BASE_URL);
+  const pageUrl = languages[typed];
 
   const ogImage = hubOgImage('botola-calendrier', locale, t('metaTitle'));
 

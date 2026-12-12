@@ -24,8 +24,8 @@ const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA
 export async function generateBotolaMatchsMetadata(locale: string): Promise<Metadata> {
   const typed = locale as Locale;
   const t = await getTranslations({ locale, namespace: 'botolaMatchs' });
-  const pageUrl = `${BASE_URL}${botolaMatchsPath(typed)}`;
   const languages = botolaMatchsHreflang(BASE_URL);
+  const pageUrl = languages[typed];
 
   const ogImage = hubOgImage('botola-matchs', locale, t('metaTitle'));
 
@@ -60,7 +60,7 @@ export async function renderBotolaMatchsRoute(
   const typed = locale as Locale;
   const canonicalSlug = BOTOLA_MATCHS_SLUGS[typed];
   if (canonicalSlug && canonicalSlug !== routeSlug) {
-    permanentRedirect(botolaMatchsPath(typed));
+    permanentRedirect(encodeURI(botolaMatchsPath(typed)));
   }
   setRequestLocale(locale);
   const selectedMatchweek = parseMatchweekQueryValue((await searchParams)[MATCHWEEK_QUERY_PARAM]);
