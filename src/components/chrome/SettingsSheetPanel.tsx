@@ -20,7 +20,11 @@ export function SettingsSheetPanel({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)]" finalFocus={triggerRef}>
+      <SheetContent
+        side="bottom"
+        className="max-h-dvh overflow-y-auto pb-[env(safe-area-inset-bottom)]"
+        finalFocus={triggerRef}
+      >
         <SheetHeader>
           <SheetTitle className="text-text-primary">{t('settings')}</SheetTitle>
         </SheetHeader>
@@ -30,9 +34,11 @@ export function SettingsSheetPanel({
             <span className="text-sm font-medium text-text-primary">{t('theme')}</span>
             <ThemeToggle />
           </div>
-          <div className="flex items-center justify-between py-3">
-            <span className="text-sm font-medium text-text-primary">{tNav('language')}</span>
-            <LangSwitcher />
+          <div className="flex items-start justify-between gap-3 py-3">
+            <span className="flex min-h-7 items-center text-sm font-medium text-text-primary">
+              {tNav('language')}
+            </span>
+            <LangSwitcher inline />
           </div>
         </div>
       </SheetContent>

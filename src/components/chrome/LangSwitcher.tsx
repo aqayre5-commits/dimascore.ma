@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Globe } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { locales, type Locale } from '@/lib/i18n/config';
 import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 import { isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
@@ -27,7 +28,7 @@ function LanguageLinksWithSearch({ render }: { render: (search: string) => React
   return render(query ? `?${query}` : '');
 }
 
-export function LangSwitcher() {
+export function LangSwitcher({ inline = false }: { inline?: boolean }) {
   const t = useTranslations('nav');
   const locale = useLocale();
   const pathname = usePathname() || `/${locale}`;
@@ -95,7 +96,11 @@ export function LangSwitcher() {
       }}
     >
       <summary
-        className={`${buttonVariants({ variant: 'ghost', size: 'sm' })} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'cursor-pointer list-none [&::-webkit-details-marker]:hidden',
+          inline && 'ms-auto flex w-fit',
+        )}
         aria-label={t('language')}
       >
         <Globe className="size-4" aria-hidden="true" />
@@ -103,7 +108,12 @@ export function LangSwitcher() {
       </summary>
       <nav
         aria-label={t('language')}
-        className="absolute end-0 z-50 mt-2 min-w-32 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+        className={cn(
+          'mt-2 min-w-32 rounded-lg bg-popover p-1 text-popover-foreground',
+          inline
+            ? 'border border-border-subtle'
+            : 'absolute end-0 z-50 shadow-md ring-1 ring-foreground/10',
+        )}
         dir="ltr"
       >
         {keepSearch ? (
