@@ -16,7 +16,11 @@ import { mcFont } from '@/components/match/centre/font';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { CenterTabs } from '@/components/tournament/CenterTabs';
 import { buildGraph, buildWebPage, buildFaqPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
-import { getLionsAbroadHubData, getLionsAbroadSeasonLeaders } from '@/lib/db/queries/lions-abroad';
+import {
+  getLionsAbroadHubData,
+  getLionsAbroadPilotEvidence,
+  getLionsAbroadSeasonLeaders,
+} from '@/lib/db/queries/lions-abroad';
 import { LionsAbroadFixtures } from '@/components/lions-abroad/LionsAbroadFixtures';
 import { LionsAbroadPerformances } from '@/components/lions-abroad/LionsAbroadPerformances';
 import { LionsAbroadSeasonTable } from '@/components/lions-abroad/LionsAbroadSeasonTable';
@@ -80,15 +84,23 @@ export default async function LionsAbroadPage({ params }: PageProps) {
   const { locale: requestedLocale } = await params;
   const locale = requestedLocale as Locale;
   setRequestLocale(locale);
-  const [t, directory, nav, competitions, { fixtures, performances, observedAt }, leaders] =
-    await Promise.all([
-      getTranslations({ locale, namespace: 'lionsAbroadPage' }),
-      getTranslations({ locale, namespace: 'countryDirectory' }),
-      getTranslations({ locale, namespace: 'nav' }),
-      getTranslations({ locale, namespace: 'megaMenu' }),
-      getLionsAbroadHubData(locale),
-      getLionsAbroadSeasonLeaders(locale).catch(() => null),
-    ]);
+  const [
+    t,
+    directory,
+    nav,
+    competitions,
+    { fixtures, performances, observedAt },
+    leaders,
+    evidence,
+  ] = await Promise.all([
+    getTranslations({ locale, namespace: 'lionsAbroadPage' }),
+    getTranslations({ locale, namespace: 'countryDirectory' }),
+    getTranslations({ locale, namespace: 'nav' }),
+    getTranslations({ locale, namespace: 'megaMenu' }),
+    getLionsAbroadHubData(locale),
+    getLionsAbroadSeasonLeaders(locale).catch(() => null),
+    getLionsAbroadPilotEvidence().catch(() => []),
+  ]);
 
   const morocco = COUNTRY_LABELS.maroc[locale];
   const pageUrl = `${BASE_URL}${lionsAbroadPath(locale)}`;
@@ -176,6 +188,7 @@ export default async function LionsAbroadPage({ params }: PageProps) {
       content: leaders?.length ? (
         <LionsAbroadSeasonTable
           rows={leaders}
+          evidence={evidence}
           locale={locale}
           scope={t('seasonScope')}
           labels={{
@@ -188,6 +201,8 @@ export default async function LionsAbroadPage({ params }: PageProps) {
             rating: t('averageRating'),
             rankBy: t('rankBy'),
             contributions: t('contributions'),
+            clubAppearance: t('clubAppearance'),
+            moroccoAppearance: t('moroccoAppearance'),
           }}
         />
       ) : (

@@ -18,6 +18,7 @@ interface ScheduleOptions {
   competition?: number;
   season?: number;
   matchweek?: number;
+  bzzoiroOnly?: boolean;
 }
 
 interface ScheduleFixtures {
@@ -135,6 +136,7 @@ export async function loadTvSchedule({
   competition,
   season,
   matchweek,
+  bzzoiroOnly,
 }: ScheduleOptions): Promise<TvSchedule> {
   if (
     !isHomeDateKey(date) ||
@@ -163,7 +165,11 @@ export async function loadTvSchedule({
     const weekDates = [
       ...new Set(schedule.fixtures.map((f) => toSiteDateKey(f.kickoffAt, timeZone))),
     ].sort();
-    return { ...schedule, weekDates, broadcasts: await loadScheduleBroadcasts(schedule.fixtures) };
+    return {
+      ...schedule,
+      weekDates,
+      broadcasts: await loadScheduleBroadcasts(schedule.fixtures, { bzzoiroOnly }),
+    };
   }
 
   const { from, to } = getScheduleDayBounds(date, timeZone);
@@ -172,5 +178,9 @@ export async function loadTvSchedule({
     competition === undefined
       ? schedule.fixtures
       : schedule.fixtures.filter((fixture) => fixture.competitionId === competition);
-  return { ...schedule, fixtures: selected, broadcasts: await loadScheduleBroadcasts(selected) };
+  return {
+    ...schedule,
+    fixtures: selected,
+    broadcasts: await loadScheduleBroadcasts(selected, { bzzoiroOnly }),
+  };
 }

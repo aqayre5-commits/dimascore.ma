@@ -300,6 +300,7 @@ export async function getTeamSquad(
 
 export interface TeamTournamentSquad {
   players: SquadPlayer[];
+  competitionId: number;
   competitionName: Record<string, string>;
   seasonYear: number;
 }
@@ -368,6 +369,7 @@ export async function getTeamTournamentSquad(
 
   return {
     players,
+    competitionId,
     competitionName: comp[0]?.name ?? { en: '' },
     seasonYear,
   };

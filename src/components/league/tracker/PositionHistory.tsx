@@ -49,6 +49,7 @@ interface PositionHistoryProps {
   onRemoveComparison?: (id: number) => void;
   roundControls?: ReactNode;
   renderShare?: (firstRound: number) => ReactNode;
+  describeChart?: (firstRound: number) => string;
   rangeSelection?: {
     value: 'recent' | 'whole';
     onChange: (range: 'recent' | 'whole') => void;
@@ -91,6 +92,7 @@ export function PositionHistory({
   onRemoveComparison,
   roundControls,
   renderShare,
+  describeChart,
   rangeSelection,
 }: PositionHistoryProps) {
   const t = useTranslations('standingsTracker');
@@ -517,9 +519,10 @@ export function PositionHistory({
             viewBox={`0 0 ${width} ${height}`}
             role="img"
             tabIndex={0}
-            aria-label={t('chartTitle', {
-              clubs: selected.map(({ team }) => team.name).join(', '),
-            })}
+            aria-label={
+              describeChart?.(visibleWeeks[0].number) ??
+              t('chartTitle', { clubs: selected.map(({ team }) => team.name).join(', ') })
+            }
             aria-describedby={`${id}-plot-description`}
             onPointerMove={(event) => {
               if (event.pointerType !== 'touch') showPointer(event);

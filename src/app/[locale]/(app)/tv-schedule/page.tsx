@@ -55,6 +55,7 @@ async function ScheduleContent({
     competition: query.competition,
     season: query.week?.season,
     matchweek: query.week?.matchweek,
+    bzzoiroOnly: true,
   });
   const competitions = schedule.competitions.map((competition) => {
     const entry = findEntryByCompetitionId(competition.id);

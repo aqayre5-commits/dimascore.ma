@@ -3,6 +3,7 @@ import { TERMINAL_NON_PLAYED_CODES_ARRAY } from '@/lib/match-status';
 
 export interface VerifiedBroadcast {
   fixtureId: number;
+  sourceProvider: string;
   countryCode: string;
   channelId?: string;
   channelName: string;
@@ -22,7 +23,6 @@ export interface BroadcastRecord extends Omit<VerifiedBroadcast, 'attribution'> 
   awayTeamId: number;
   programmeType: 'live' | 'replay' | 'highlights' | 'unknown';
   verification: 'verified' | 'unverified' | 'stale' | 'conflicted';
-  sourceProvider: string;
   sourceReference: string;
   redistributionApproved: boolean;
   rightsReference: string;
@@ -102,6 +102,7 @@ export function getVerifiedBroadcasts(
     return [
       {
         fixtureId: listing.fixtureId,
+        sourceProvider: listing.sourceProvider,
         countryCode: listing.countryCode,
         channelId: listing.channelId,
         channelName: listing.channelName,

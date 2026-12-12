@@ -1,8 +1,14 @@
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { RatingSparkline } from '@/components/shared/FormSparkline';
+import { IntentLink } from '@/components/shared/IntentLink';
 import type { PlayerDetail } from '@/lib/db/queries/player';
+import type { getPlayerNationalTeams } from '@/lib/db/queries/player-national-teams';
 import type { Locale } from '@/lib/i18n/config';
+import { teamLabel } from '@/lib/i18n/localized-names';
+import { localizedTeamName, type TeamNameKey } from '@/lib/constants/team-names-i18n';
+import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
+import { hubPath } from '@/lib/team/hub-paths';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { computeAge, isUnderage } from '@/lib/utils/age';
 import { INTL_LOCALE } from '@/lib/utils/date';
@@ -12,9 +18,15 @@ interface PlayerInfoCardProps {
   player: PlayerDetail;
   locale: Locale;
   profile: ReturnType<typeof verifiedPlayerProfile>;
+  nationalTeams: Awaited<ReturnType<typeof getPlayerNationalTeams>>;
 }
 
-export function PlayerInfoCard({ player, locale, profile }: PlayerInfoCardProps) {
+function nationalTeamLabel(team: TeamNameKey, locale: Locale) {
+  const national = { ...team, isNational: true };
+  return team.name[locale] || localizedTeamName(national, locale) || teamLabel(national, locale);
+}
+
+export function PlayerInfoCard({ player, locale, profile, nationalTeams }: PlayerInfoCardProps) {
   const t = useTranslations('playerPage');
   const format = useFormatter();
   const age = computeAge(player.birthDate);
@@ -63,6 +75,52 @@ export function PlayerInfoCard({ player, locale, profile }: PlayerInfoCardProps)
   }
   if (profile.preferredFoot) {
     rows.push({ label: t('preferredFoot'), value: t(profile.preferredFoot) });
+  }
+
+  if (nationalTeams.squad.length > 0) {
+    rows.push({
+      label: t('nationalSquad'),
+      value: nationalTeams.squad.map((team) => (
+        <span className="player-national-team" key={team.id}>
+          <IntentLink href={hubPath(locale, 'national', team.slug, 'squad', team.countryCode)}>
+            {nationalTeamLabel(team, locale)}
+          </IntentLink>
+          {team.tournament && (
+            <span className="player-muted player-national-team-note">
+              {getLocalizedCompetitionName(
+                {
+                  id: team.tournament.competitionId,
+                  name: team.tournament.competitionName,
+                  slug: '',
+                },
+                locale,
+              )}{' '}
+              <bdi>{team.tournament.seasonYear}</bdi>
+            </span>
+          )}
+        </span>
+      )),
+    });
+  }
+  if (nationalTeams.appearances.length > 0) {
+    rows.push({
+      label: t('nationalAppearances'),
+      value: nationalTeams.appearances.map((team) => (
+        <span className="player-national-team" key={team.id}>
+          <IntentLink href={hubPath(locale, 'national', team.slug, 'overview', team.countryCode)}>
+            {nationalTeamLabel(team, locale)}
+          </IntentLink>
+          {team.latestKickoff && (
+            <time
+              className="player-muted player-national-team-note"
+              dateTime={team.latestKickoff.toISOString().slice(0, 10)}
+            >
+              {format.dateTime(team.latestKickoff, { dateStyle: 'medium', timeZone: 'UTC' })}
+            </time>
+          )}
+        </span>
+      )),
+    });
   }
 
   if (!rows.length) return null;

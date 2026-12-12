@@ -1,15 +1,20 @@
 import { assert, describe, expect, it } from 'vitest';
 import {
-  botolaPilotTeamEntityId,
+  clubTeamEntityId,
   buildFixtureItemList,
+  buildScorerItemList,
+  buildStandingsItemList,
   buildGraph,
+  buildPerson,
   buildSportsTeam,
   buildWebPage,
   buildSportsEventMatch,
   buildWebSite,
+  playerEntityId,
   sportsEventStatus,
 } from '@/lib/seo/jsonld';
-import { getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
+import { sameAsForSportsTeam } from '@/lib/seo/club-same-as';
+import { getVerifiedMatchVenue, resolveVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 
 const base = 'https://dimascore.ma';
 const SCHEDULED = 'https://schema.org/EventScheduled';
@@ -107,6 +112,7 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
   it('has location with a PostalAddress, image, performer, home/away teams', () => {
     expect(node.location).toEqual({
       '@type': 'Place',
+      '@id': `${base}/#venue-stamford-bridge-london`,
       name: 'Stamford Bridge',
       address: {
         '@type': 'PostalAddress',
@@ -192,6 +198,43 @@ describe('verified match venue gate', () => {
     expect(buildGraph(node)['@graph']).toEqual([]);
   });
 
+  it('reuses one venue identity for both matches in every language', () => {
+    for (const id of [1347239, 1545826]) {
+      for (const locale of ['ar', 'fr', 'en'] as const) {
+        const stadium = resolveVerifiedMatchVenue({ id, statusCode: 'FT', venue: null }, locale);
+        assert(stadium);
+        const event = buildSportsEventMatch({
+          url: `${base}/${locale}/match/example-${id}`,
+          homeName: 'Morocco',
+          awayName: 'Opponent',
+          kickoffAt: new Date('2025-12-21T19:00:00.000Z'),
+          statusCode: 'FT',
+          venue: stadium,
+        });
+        expect(event?.location).toEqual({
+          '@type': 'Place',
+          '@id': `${base}/#venue-prince-moulay-abdellah-rabat`,
+          name: stadium.name,
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: locale === 'ar' ? 'المسيرة، حي يعقوب المنصور' : 'El Massira C.Y.M.',
+            addressLocality: locale === 'ar' ? 'الرباط' : 'Rabat',
+            postalCode: '10000',
+            addressCountry: 'MA',
+          },
+        });
+      }
+    }
+  });
+
+  it('keeps missing and conflicting fixture venues out of the verified fallback', () => {
+    const fixture = { id: 1347239, venue: null, statusCode: 'FT' };
+    expect(resolveVerifiedMatchVenue({ ...fixture, id: 1651750 }, 'en')).toBeUndefined();
+    expect(resolveVerifiedMatchVenue({ ...fixture, statusCode: 'PST' }, 'en')).toBeUndefined();
+    const otherVenue = { id: 1108, name: 'Stade Saniat Rmel' };
+    expect(resolveVerifiedMatchVenue({ ...fixture, venue: otherVenue }, 'en')).toBeUndefined();
+  });
+
   it('recognizes a reviewed stadium by fixture venue ID and name', () => {
     expect(getVerifiedMatchVenue({ id: 10503, name: ' Gtech Community Stadium ' })).toMatchObject({
       name: 'Gtech Community Stadium',
@@ -210,12 +253,107 @@ describe('buildWebSite', () => {
   });
 });
 
+describe('player profile identities', () => {
+  it('uses one Person identity with a distinct WebPage for each localized profile', () => {
+    const entityId = playerEntityId(base, 9);
+    expect(entityId).toBe(`${base}/#player-9`);
+    expect(playerEntityId(base, 744)).not.toBe(entityId);
+
+    for (const locale of ['ar', 'fr', 'en']) {
+      const url = `${base}/${locale}/player/a-hakimi-9`;
+      const name = locale === 'ar' ? 'أشرف حكيمي' : 'Achraf Hakimi';
+      const page = buildWebPage({ url, baseUrl: base, locale, name, mainEntityId: entityId });
+      const person = buildPerson({ url, name, entityId });
+
+      expect(page).toMatchObject({
+        '@id': `${url}#webpage`,
+        url,
+        mainEntity: { '@id': entityId },
+      });
+      expect(person).toMatchObject({
+        '@type': 'Person',
+        '@id': entityId,
+        name,
+        url,
+        mainEntityOfPage: { '@id': `${url}#webpage` },
+      });
+    }
+  });
+
+  it('keeps the existing identity for a person without a shared entity ID', () => {
+    const url = `${base}/fr/coach/example-7`;
+    expect(buildPerson({ url, name: 'Example Coach', affiliation: 'Example Club' })).toMatchObject({
+      '@id': `${url}#person`,
+      affiliation: { '@type': 'SportsTeam', name: 'Example Club' },
+    });
+  });
+
+  it('references the same club identity as the localized club page', () => {
+    const id = clubTeamEntityId(base, { id: 85, isNational: false })!;
+    const url = `${base}/ar/team/france/paris-saint-germain-85`;
+    const name = 'باريس سان جيرمان';
+    const club = buildSportsTeam({ url, name, entityId: id });
+    const player = buildPerson({
+      url: `${base}/ar/player/a-hakimi-9`,
+      name: 'أشرف حكيمي',
+      affiliation: { '@id': id, name, url },
+    });
+
+    expect(player.affiliation).toEqual({ '@type': 'SportsTeam', '@id': club['@id'], name, url });
+    expect(clubTeamEntityId(base, { id: 31, isNational: false })).toBeUndefined();
+    expect(clubTeamEntityId(base, { id: 14461, isNational: true })).toBeUndefined();
+    expect(clubTeamEntityId(base, { id: -1 })).toBeUndefined();
+  });
+
+  it('lists athletes using the same Person identities as their profiles', () => {
+    const url = `${base}/ar/team/france/paris-saint-germain-85`;
+    const name = 'باريس سان جيرمان';
+    const entityId = clubTeamEntityId(base, { id: 85, isNational: false })!;
+    const player = {
+      entityId: playerEntityId(base, 9),
+      name: 'أشرف حكيمي',
+      url: `${base}/ar/player/a-hakimi-9`,
+    };
+    const profile = buildPerson({ ...player, affiliation: { '@id': entityId, name, url } });
+    const squad = buildSportsTeam({ url, name, entityId, athletes: [player] });
+
+    expect(squad.athlete).toEqual([
+      { '@type': 'Person', '@id': profile['@id'], name: player.name, url: player.url },
+    ]);
+    expect(profile.affiliation).toMatchObject({ '@id': squad['@id'] });
+    expect(buildSportsTeam({ url, name, entityId, athletes: [] })).not.toHaveProperty('athlete');
+  });
+});
+
+describe('club identities across DimaScore', () => {
+  it('links reviewed profiles to the language-specific article and distinct club IDs', () => {
+    const madrid = { id: 541, isNational: false };
+    const madridWomen = { id: 15224, isNational: false };
+    const madridLinks = sameAsForSportsTeam(madrid, 'fr');
+    const womenLinks = sameAsForSportsTeam(madridWomen, 'fr');
+    expect(madridLinks).toEqual([
+      'https://www.wikidata.org/wiki/Q8682',
+      'https://fr.wikipedia.org/wiki/Real_Madrid_Club_de_F%C3%BAtbol',
+    ]);
+    expect(womenLinks).toEqual([
+      'https://www.wikidata.org/wiki/Q96791589',
+      'https://fr.wikipedia.org/wiki/Real_Madrid_Club_de_F%C3%BAtbol_(f%C3%A9minines)',
+    ]);
+    expect(clubTeamEntityId(base, madrid)).toBe(`${base}/#team-541`);
+    expect(clubTeamEntityId(base, madridWomen)).toBe(`${base}/#team-15224`);
+    expect(sameAsForSportsTeam({ id: 9_999_999, isNational: false }, 'fr')).toBeUndefined();
+    expect(sameAsForSportsTeam({ id: 31, isNational: true }, 'fr')).toEqual([
+      'https://en.wikipedia.org/wiki/Morocco_national_football_team',
+    ]);
+  });
+});
+
 describe('Botola semantic triples pilot', () => {
   it('uses one entity ID across languages and in eligible match markup', () => {
-    const entityId = botolaPilotTeamEntityId(base, 968);
+    const entityId = clubTeamEntityId(base, { id: 968, isNational: false });
     expect(entityId).toBe(`${base}/#team-968`);
-    expect(botolaPilotTeamEntityId(base, 3449)).toBe(`${base}/#team-3449`);
-    expect(botolaPilotTeamEntityId(base, 49)).toBeUndefined();
+    expect(clubTeamEntityId(base, { id: 3449, isNational: false })).toBe(`${base}/#team-3449`);
+    expect(clubTeamEntityId(base, { id: 49, isNational: false })).toBe(`${base}/#team-49`);
     for (const locale of ['ar', 'fr', 'en']) {
       const url = `${base}/${locale}/team/morocco/wydad-ac`;
       const club = buildSportsTeam({ url, name: 'Wydad AC', entityId });
@@ -265,4 +403,53 @@ describe('Botola semantic triples pilot', () => {
     ).toEqual({ '@id': `${url}#fixtures` });
     expect(buildFixtureItemList(url, 'Matchweek 9', [])).toBeNull();
   });
+});
+
+it('describes the displayed standings order and reuses reviewed club IDs', () => {
+  const url = `${base}/fr/football/maroc/botola-pro/classement`;
+  const clubs = [
+    {
+      name: 'Wydad AC',
+      url: `${base}/fr/team/morocco/wydad-ac`,
+      entityId: clubTeamEntityId(base, { id: 968, isNational: false }),
+    },
+    {
+      name: 'CR Khemis Zemamra',
+      url: `${base}/fr/team/morocco/cr-khemis-zemamra-3449`,
+      entityId: clubTeamEntityId(base, { id: 3449, isNational: false }),
+    },
+  ];
+  const list = buildStandingsItemList(url, 'Classement de la Botola Pro', clubs);
+  expect(list?.['@id']).toBe(`${url}#standings`);
+  expect(list?.itemListElement).toEqual(
+    clubs.map(({ name, url, entityId }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: { '@type': 'SportsTeam', name, url, '@id': entityId },
+    })),
+  );
+  expect(buildStandingsItemList(url, 'Classement de la Botola Pro', [])).toBeNull();
+});
+
+it('links a scorer to the same person across profile languages', () => {
+  const id = playerEntityId(base, 215998);
+  expect(id).toBe(`${base}/#player-215998`);
+  for (const locale of ['ar', 'fr', 'en']) {
+    const url = `${base}/${locale}/player/i-riahi-215998`;
+    const pageUrl = `${base}/${locale}/statistics`;
+    const person = buildPerson({ url, name: 'Imad Riahi', entityId: id });
+    const list = buildScorerItemList(pageUrl, 'Top scorers', [
+      { url, name: 'Imad Riahi', entityId: id },
+    ]);
+    expect(person['@id']).toBe(id);
+    expect(person.mainEntityOfPage).toEqual({ '@id': `${url}#webpage` });
+    expect(list?.itemListElement).toEqual([
+      {
+        '@type': 'ListItem',
+        position: 1,
+        item: { '@type': 'Person', '@id': id, name: 'Imad Riahi', url },
+      },
+    ]);
+    expect(buildScorerItemList(pageUrl, 'Top scorers', [])).toBeNull();
+  }
 });

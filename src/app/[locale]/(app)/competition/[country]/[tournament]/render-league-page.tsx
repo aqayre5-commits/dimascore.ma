@@ -29,8 +29,21 @@ import {
   buildWebPage,
   buildBreadcrumbList,
   buildFixtureItemList,
+  buildStandingsItemList,
+  clubTeamEntityId,
+  buildScorerItemList,
+  playerEntityId,
 } from '@/lib/seo/jsonld';
-import { groupFixturesByDay, listedRoundFixtures } from '@/lib/competitions/template-model';
+import {
+  groupFixturesByDay,
+  listedRoundFixtures,
+  standingsRowsForGroup,
+  standingsForSplit,
+  PLAYER_RANKING_INITIAL_LIMIT,
+} from '@/lib/competitions/template-model';
+import { teamHref } from '@/lib/team/hub-paths';
+import { getTeamDisplayName } from '@/lib/utils/team-name';
+import { playerHref } from '@/lib/seo/person-paths';
 import { matchHref } from '@/lib/seo/match-slug';
 import { BASE_URL } from '@/lib/constants/site';
 import { isDomesticLeague, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
@@ -42,8 +55,7 @@ import {
   getLeagueRounds,
   getCurrentRound,
   getLeagueFixtures,
-  getResolvedTopScorers,
-  getResolvedTopAssists,
+  getLeaguePlayerLeaders,
   getCompetitionTeams,
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
@@ -51,6 +63,7 @@ import { getLeagueXIOverview } from '@/lib/db/queries/premier-league-matchweek';
 import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
+import { MATCHWEEK_QUERY_PARAM } from '@/lib/competitions/matchweek-query';
 import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
@@ -103,13 +116,19 @@ export async function getCachedLeagueStats({
 }: LeagueEdition) {
   'use cache';
   cacheCompetitionData(finishedSeason);
-  const [topScorers, topAssists, cleanSheets, statsMeta] = await Promise.all([
-    getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
-    getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
+  const [scorers, assists, cleanSheets, statsMeta] = await Promise.all([
+    getLeaguePlayerLeaders(db, competitionId, seasonYear, locale, 200, 'goals'),
+    getLeaguePlayerLeaders(db, competitionId, seasonYear, locale, 200, 'assists'),
     getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
     getLeagueStatsMeta(db, competitionId, seasonYear),
   ]);
-  return { topScorers, topAssists, cleanSheets, statsMeta };
+  return {
+    topScorers: scorers.rows,
+    topAssists: assists.rows,
+    leaderSources: { goals: scorers.source, assists: assists.source },
+    cleanSheets,
+    statsMeta,
+  };
 }
 
 async function getCachedLeagueTeamOfWeek({
@@ -128,8 +147,15 @@ async function getCachedLeagueTeamOfWeek({
   return getLeagueXIOverview(db, competitionId, seasonYear, fixtures, currentRound, locale);
 }
 
-export async function LeagueStats({ edition }: { edition: LeagueEdition }) {
-  const { topScorers, topAssists, cleanSheets, statsMeta } = await getCachedLeagueStats(edition);
+export async function LeagueStats({
+  edition,
+  statsPageUrl,
+}: {
+  edition: LeagueEdition;
+  statsPageUrl?: string;
+}) {
+  const { topScorers, topAssists, cleanSheets, statsMeta, leaderSources } =
+    await getCachedLeagueStats(edition);
   const throughLabel = statsMeta.throughAt
     ? new Intl.DateTimeFormat(INTL_LOCALE[edition.locale], {
         day: 'numeric',
@@ -138,16 +164,39 @@ export async function LeagueStats({ edition }: { edition: LeagueEdition }) {
         timeZone: SITE_TZ,
       }).format(new Date(statsMeta.throughAt))
     : null;
+  const t =
+    statsPageUrl && topScorers.length
+      ? await getTranslations({ locale: edition.locale, namespace: 'leaguePage' })
+      : null;
+  const list =
+    statsPageUrl && t
+      ? buildScorerItemList(
+          statsPageUrl,
+          t('topScorers'),
+          topScorers.slice(0, PLAYER_RANKING_INITIAL_LIMIT).map((row) => {
+            const url = BASE_URL + playerHref(edition.locale, row.playerSlug);
+            return {
+              name: row.playerName,
+              url,
+              entityId: playerEntityId(BASE_URL, row.playerId),
+            };
+          }),
+        )
+      : null;
   return (
-    <LeagueStatsPanel
-      topScorers={topScorers}
-      topAssists={topAssists}
-      cleanSheets={cleanSheets}
-      locale={edition.locale}
-      playerCount={statsMeta.playerCount}
-      throughLabel={throughLabel}
-      showMetricHeading={edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1}
-    />
+    <>
+      {list && <JsonLd graph={buildGraph(list)} />}
+      <LeagueStatsPanel
+        topScorers={topScorers}
+        topAssists={topAssists}
+        cleanSheets={cleanSheets}
+        locale={edition.locale}
+        playerCount={statsMeta.playerCount}
+        throughLabel={throughLabel}
+        leaderSources={statsPageUrl ? leaderSources : undefined}
+        showMetricHeading={edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1}
+      />
+    </>
   );
 }
 
@@ -289,6 +338,7 @@ export async function renderLeaguePage(
   const editionHref = (year: number, tab?: CompetitionTab) =>
     competitionEditionPath(entry, locale, year, currentSeasonYear, tab ? `/${tab}` : '');
   const editionPath = editionHref(seasonYear);
+  const fixturesPath = editionHref(seasonYear, 'fixtures');
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName ? [{ label: countryName, href: countryHref }] : []),
@@ -334,6 +384,7 @@ export async function renderLeaguePage(
     section ? `/${section}` : requestedRound == null ? '' : `/round/${requestedRound}`,
   ).canonical;
   const pageHeading = heading ?? competitionHeading(competitionName, seasonLabel);
+  const statsPageUrl = isBotolaPilot && section === 'stats' ? pageUrl : undefined;
   // Pilot the canonical round page only. The Fixtures tab can change rounds without a new page.
   const fixtureList =
     isBotolaPilot && requestedRound === 9
@@ -354,6 +405,35 @@ export async function renderLeaguePage(
           ),
         )
       : null;
+  const tableCaption = tL('tableCaption', { competition: competitionName, season: seasonLabel });
+  let standingsList: ReturnType<typeof buildStandingsItemList> = null;
+  if (isBotolaPilot && section === 'standings') {
+    const source = standingsRowsForGroup(standings, undefined);
+    const { rows } = standingsForSplit(source, fixtures, 'overall');
+    // The overlay returns the source rows only when no live or pending final is applied.
+    // Fixture-derived fallback tables can be shown, but are not provider standings snapshots.
+    if (
+      rows === source &&
+      rows.every((row) => row.providerObservedAt && !row.provisional && row.team?.slug)
+    ) {
+      standingsList = buildStandingsItemList(
+        pageUrl,
+        tableCaption,
+        rows.flatMap(({ team }) =>
+          team
+            ? [
+                {
+                  name: getTeamDisplayName(team, locale),
+                  url: BASE_URL + teamHref(locale, team),
+                  entityId: clubTeamEntityId(BASE_URL, team),
+                },
+              ]
+            : [],
+        ),
+      );
+    }
+  }
+  const mainList = fixtureList ?? standingsList;
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -418,7 +498,9 @@ export async function renderLeaguePage(
             }
             sectionHrefs={{
               overview: editionPath,
-              fixtures: editionHref(seasonYear, 'fixtures'),
+              fixtures: exactRound
+                ? `${fixturesPath}?${MATCHWEEK_QUERY_PARAM}=${requestedRound}`
+                : fixturesPath,
               standings: editionHref(seasonYear, 'standings'),
               stats: editionHref(seasonYear, 'stats'),
             }}
@@ -431,15 +513,12 @@ export async function renderLeaguePage(
             section={activeSection}
             sectionAnchors={view?.anchors}
             clubs={clubs}
-            tableCaption={tL('tableCaption', {
-              competition: competitionName,
-              season: seasonLabel,
-            })}
+            tableCaption={tableCaption}
             homeCards={homeCards}
             stats={
               !activeSection || activeSection === 'stats' ? (
                 <Suspense fallback={<div aria-busy="true" />}>
-                  <LeagueStats edition={edition} />
+                  <LeagueStats edition={edition} statsPageUrl={statsPageUrl} />
                   {view?.statsExtras}
                 </Suspense>
               ) : null
@@ -461,11 +540,11 @@ export async function renderLeaguePage(
             name: pageHeading,
             locale,
             baseUrl: BASE_URL,
-            type: activeSection && !fixtureList ? 'WebPage' : 'CollectionPage',
+            type: activeSection && !mainList && !statsPageUrl ? 'WebPage' : 'CollectionPage',
             hasBreadcrumb: true,
-            mainEntityId: fixtureList?.['@id'],
+            mainEntityId: mainList?.['@id'],
           }),
-          fixtureList,
+          mainList,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />

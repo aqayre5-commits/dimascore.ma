@@ -285,6 +285,10 @@
   font-size: 12px;
   margin-top: 2px;
 }
+.mc .mc-event-player {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
 .mc .mc-miniscore {
   font-size: 14px;
 }
@@ -2078,6 +2082,10 @@ html:not([data-theme='light']) .mc dialog::backdrop {
   margin: 0;
   font-size: 22px;
   letter-spacing: -0.035em;
+}
+.mc .lu-player-profile {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 .mc .lu-modal-top p {
   color: #506056;

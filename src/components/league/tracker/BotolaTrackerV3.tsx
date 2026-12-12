@@ -14,13 +14,13 @@ import {
   trackerComparisonPreset,
   trackerComparisonQuery,
   trackerPresetClubIds,
-  trackerSnapshot,
   trackerSnapshotDelta,
   type TrackerComparison,
 } from './botola-tracker-comparison';
 import { POSITION_HISTORY_STYLES, type BotolaComparisonPreset } from './position-history-model';
 import { PositionHistory } from './PositionHistory';
 import { TrackerShare } from './TrackerShare';
+import { trackerShareDescription, type TrackerShareSnapshot } from './tracker-share-export';
 import './botola-tracker-v3.css';
 
 export interface BotolaTrackerV3Config {
@@ -61,11 +61,23 @@ export function BotolaTrackerV3({
     ),
   }));
   const teams = new Map(edition.teams.map((team) => [team.id, team]));
-  const clubs = clubIds.map((teamId, index) => ({
-    team: teams.get(teamId)!,
-    id: teamId,
-    style: POSITION_HISTORY_STYLES[index],
-  }));
+  const clubs = clubIds.map((teamId, index) => {
+    const team = teams.get(teamId)!;
+    return {
+      team,
+      id: teamId,
+      style: POSITION_HISTORY_STYLES[index],
+      snapshots: edition.weeks.map((snapshot) => {
+        const row = snapshot.rows.find((item) => item.teamId === teamId);
+        return {
+          round: snapshot.number,
+          rank: row?.rank ?? null,
+          points: row?.points ?? null,
+          played: row?.played ?? null,
+        };
+      }),
+    };
+  });
   const [focus, ...otherClubs] = clubs;
   const rtl = config.locale === 'ar';
   const PrevIcon = rtl ? ChevronRight : ChevronLeft;
@@ -134,6 +146,22 @@ export function BotolaTrackerV3({
       })
     : t('v3.unavailable');
   const roundHref = config.roundHrefs[round];
+  const shareSnapshot: Omit<TrackerShareSnapshot, 'theme'> | undefined = week
+    ? {
+        locale: config.locale,
+        season: config.season,
+        seasonStart: config.seasonStart,
+        metric: 'rank',
+        selectedRound: round,
+        maxRound: lastRound,
+        rankCount: edition.teams.length,
+        cutoff: week.cutoff,
+        rtlTimeline: rtl,
+        sourceHref: config.sourceHref,
+        comparisonHref: trackerComparisonHref(config.sourceHref, comparison, config.seasonStart),
+        clubs: clubs.map(({ team, snapshots }) => ({ id: team.id, name: team.name, snapshots })),
+      }
+    : undefined;
   const roundControls = (
     <div className="tracker-v3-rounds">
       <button
@@ -188,42 +216,13 @@ export function BotolaTrackerV3({
           onChange: (value) => change({ ...comparison, range: value }),
         }}
         roundControls={roundControls}
+        describeChart={
+          shareSnapshot
+            ? (firstRound) => trackerShareDescription({ ...shareSnapshot, firstRound })
+            : undefined
+        }
         renderShare={(firstRound) =>
-          week ? (
-            <TrackerShare
-              snapshot={{
-                locale: config.locale,
-                season: config.season,
-                seasonStart: config.seasonStart,
-                metric: 'rank',
-                firstRound,
-                selectedRound: round,
-                maxRound: lastRound,
-                rankCount: edition.teams.length,
-                cutoff: week.cutoff,
-                rtlTimeline: rtl,
-                sourceHref: config.sourceHref,
-                comparisonHref: trackerComparisonHref(
-                  config.sourceHref,
-                  comparison,
-                  config.seasonStart,
-                ),
-                clubs: clubs.map(({ team }) => ({
-                  id: team.id,
-                  name: team.name,
-                  snapshots: edition.weeks.map((snapshot) => {
-                    const row = snapshot.rows.find(({ teamId }) => teamId === team.id);
-                    return {
-                      round: snapshot.number,
-                      rank: row?.rank ?? null,
-                      points: row?.points ?? null,
-                      played: row?.played ?? null,
-                    };
-                  }),
-                })),
-              }}
-            />
-          ) : null
+          shareSnapshot ? <TrackerShare snapshot={{ ...shareSnapshot, firstRound }} /> : null
         }
       />
 
@@ -262,17 +261,17 @@ export function BotolaTrackerV3({
             </tr>
           </thead>
           <tbody>
-            {clubs.map(({ team }) => {
-              const row = trackerSnapshot(edition, team.id, round);
+            {clubs.map(({ team, snapshots }) => {
+              const row = snapshots.find((snapshot) => snapshot.round === round);
               const delta = trackerSnapshotDelta(edition, team.id, round);
               return (
                 <tr key={team.id}>
                   <th scope="row">
                     <bdi>{team.name}</bdi>
                   </th>
-                  <td>{row ? number(row.rank) : '—'}</td>
-                  <td>{row ? number(row.played) : '—'}</td>
-                  <td>{row ? number(row.points) : '—'}</td>
+                  <td>{row?.rank != null ? number(row.rank) : '—'}</td>
+                  <td>{row?.played != null ? number(row.played) : '—'}</td>
+                  <td>{row?.points != null ? number(row.points) : '—'}</td>
                   <td>
                     <bdi>{delta == null ? '—' : number(delta, { signDisplay: 'exceptZero' })}</bdi>
                   </td>

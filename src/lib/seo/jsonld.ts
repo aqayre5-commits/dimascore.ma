@@ -14,7 +14,7 @@ import { matchupLabel } from '@/lib/i18n/feed-labels';
 import { defaultLocale } from '@/lib/i18n/config';
 import type { VerifiedMatchVenue } from './verified-match-venues';
 import { SOCIAL_ALLOWLIST } from '@/lib/constants/social-links';
-import { TEAM_IDS } from '@/lib/constants/canonical-ids';
+import { teamHubKind } from '@/lib/team/hub-paths';
 
 export interface JsonLdNode {
   '@type': string | string[];
@@ -103,14 +103,38 @@ const bcp47 = (locale: string): string =>
 export const webPageId = (url: string): string => `${url}#webpage`;
 const breadcrumbId = (url: string): string => `${url}#breadcrumb`;
 
-/** Locale-independent identities for the two teams reviewed in the Botola pilot. */
-export function botolaPilotTeamEntityId(
+/** Shared by all public profiles for the same stored player, independent of locale or slug. */
+export const playerEntityId = (baseUrl: string, playerId: number): string =>
+  `${baseUrl}/#player-${playerId}`;
+
+/** Use the same club identity across languages, team tabs and match pages. */
+export function clubTeamEntityId(
   baseUrl: string,
-  teamId: number | null | undefined,
+  team: { id: number; isNational?: boolean | null } | null | undefined,
 ): string | undefined {
-  // 3449 is CR Khemis Zemamra. The fragment is independent of its slug and language.
-  if (teamId !== TEAM_IDS.WYDAD && teamId !== 3449) return undefined;
-  return `${baseUrl}/#team-${teamId}`;
+  if (!team || !Number.isSafeInteger(team.id) || team.id <= 0 || teamHubKind(team) !== 'club')
+    return undefined;
+  return `${baseUrl}/#team-${team.id}`;
+}
+
+export function buildScorerItemList(
+  pageUrl: string,
+  name: string,
+  players: readonly { name: string; url: string; entityId: string }[],
+): JsonLdNode | null {
+  if (!players.length) return null;
+  return {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#top-scorers`,
+    name,
+    mainEntityOfPage: { '@id': webPageId(pageUrl) },
+    numberOfItems: players.length,
+    itemListElement: players.map(({ name: playerName, url, entityId }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: { '@type': 'Person', '@id': entityId, name: playerName, url },
+    })),
+  };
 }
 
 export function buildFixtureItemList(
@@ -143,6 +167,30 @@ export function sportsEventStatus(statusCode: string): string {
   if (statusCode === 'PST') return 'https://schema.org/EventPostponed';
   if (statusCode === 'CANC' || statusCode === 'ABD') return 'https://schema.org/EventCancelled';
   return 'https://schema.org/EventScheduled';
+}
+
+export function buildStandingsItemList(
+  pageUrl: string,
+  name: string,
+  teams: readonly { name: string; url: string; entityId?: string }[],
+) {
+  if (teams.length === 0) return null;
+  return {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#standings`,
+    name,
+    numberOfItems: teams.length,
+    itemListElement: teams.map(({ name: teamName, url, entityId }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: {
+        '@type': 'SportsTeam',
+        ...(entityId ? { '@id': entityId } : {}),
+        name: teamName,
+        url,
+      },
+    })),
+  };
 }
 
 export interface BreadcrumbNodeSegment {
@@ -187,6 +235,7 @@ export function buildWebPage(args: {
   primaryImage?: string | null;
   about?: JsonLdNode;
   mainEntityId?: string;
+  relatedLink?: string;
 }): JsonLdNode {
   return {
     '@type': args.type ?? 'WebPage',
@@ -198,6 +247,7 @@ export function buildWebPage(args: {
     ...(args.hasBreadcrumb ? { breadcrumb: { '@id': breadcrumbId(args.url) } } : {}),
     ...(args.about ? { about: args.about } : {}),
     ...(args.mainEntityId ? { mainEntity: { '@id': args.mainEntityId } } : {}),
+    ...(args.relatedLink ? { relatedLink: args.relatedLink } : {}),
     ...(args.primaryImage
       ? { primaryImageOfPage: { '@type': 'ImageObject', url: args.primaryImage } }
       : {}),
@@ -298,6 +348,7 @@ export function buildSportsEventMatch(args: {
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: {
       '@type': 'Place',
+      '@id': new URL(`/#venue-${venue.key}`, args.url).href,
       name: venue.name,
       address: { '@type': 'PostalAddress', ...venue.address },
     },
@@ -313,6 +364,7 @@ export function buildSportsTeam(args: {
   logo?: string | null;
   competitionName?: string | null;
   sameAs?: string[];
+  athletes?: readonly { entityId: string; name: string; url: string }[];
 }): JsonLdNode {
   return {
     '@type': 'SportsTeam',
@@ -325,6 +377,16 @@ export function buildSportsTeam(args: {
       ? { memberOf: { '@type': 'SportsOrganization', name: args.competitionName } }
       : {}),
     ...(args.sameAs && args.sameAs.length > 0 ? { sameAs: args.sameAs } : {}),
+    ...(args.athletes?.length
+      ? {
+          athlete: args.athletes.map(({ entityId, name, url }) => ({
+            '@type': 'Person',
+            '@id': entityId,
+            name,
+            url,
+          })),
+        }
+      : {}),
     url: args.url,
   };
 }
@@ -333,19 +395,29 @@ export function buildSportsTeam(args: {
 export function buildPerson(args: {
   url: string;
   name: string;
+  entityId?: string;
   nationality?: string | null;
   image?: string | null;
-  affiliation?: string | null;
+  affiliation?: string | { '@id': string; url: string; name: string } | null;
   jobTitle?: string | null;
 }): JsonLdNode {
   return {
     '@type': 'Person',
-    '@id': `${args.url}#person`,
+    '@id': args.entityId ?? `${args.url}#person`,
     name: args.name,
     mainEntityOfPage: { '@id': webPageId(args.url) },
     ...(args.jobTitle ? { jobTitle: args.jobTitle } : {}),
     ...(args.nationality ? { nationality: { '@type': 'Country', name: args.nationality } } : {}),
-    ...(args.affiliation ? { affiliation: { '@type': 'SportsTeam', name: args.affiliation } } : {}),
+    ...(args.affiliation
+      ? {
+          affiliation: {
+            '@type': 'SportsTeam',
+            ...(typeof args.affiliation === 'string'
+              ? { name: args.affiliation }
+              : args.affiliation),
+          },
+        }
+      : {}),
     ...(args.image ? { image: args.image } : {}),
     url: args.url,
   };

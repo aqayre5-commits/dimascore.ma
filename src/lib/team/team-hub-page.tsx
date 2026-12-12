@@ -14,24 +14,28 @@ import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
-  botolaPilotTeamEntityId,
+  clubTeamEntityId,
   buildGraph,
   buildWebPage,
   buildSportsTeam,
   buildBreadcrumbList,
+  playerEntityId,
 } from '@/lib/seo/jsonld';
-import { sameAsForTeam } from '@/lib/constants/entity-links';
+import { sameAsForSportsTeam } from '@/lib/seo/club-same-as';
 import { db } from '@/lib/db/client';
 import { getTeamBySlug } from '@/lib/db/queries/team';
+import { getVerifiedClubSquadIds } from '@/lib/db/queries/player-club';
 import { getDirectoryCountry } from '@/lib/directory/country';
 import { nationalFlagCountry } from '@/lib/logos/flag-src';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { BASE_URL } from '@/lib/constants/site';
+import { playerHref } from '@/lib/seo/person-paths';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { loadTeamHub, type TeamHubData } from '@/lib/team/load-team-hub';
 import { clubCountryCode } from '@/lib/team/club-countries';
 import { hubPath, teamHubKind, type HubKind, type HubTab } from '@/lib/team/hub-paths';
 import { TeamHub } from '@/components/team-hub/TeamHub';
+import { resolveTeamMatchFilters, type TeamMatchSearchParams } from '@/lib/team/match-filters';
 import { mcFont } from '@/components/match/centre/font';
 import '@/components/match/centre/match-centre.css';
 
@@ -43,6 +47,12 @@ export async function getCachedTeam(teamSlug: string) {
   'use cache';
   cacheLife('minutes');
   return getTeamBySlug(db, teamSlug);
+}
+
+async function getCachedVerifiedClubSquadIds(teamId: number, playerIds: number[]) {
+  'use cache';
+  cacheLife('minutes');
+  return getVerifiedClubSquadIds(db, teamId, playerIds);
 }
 
 export function tabHasContent(data: TeamHubData, tab: HubTab): boolean {
@@ -130,10 +140,12 @@ export async function TeamHubPage({
   locale,
   teamSlug,
   route,
+  searchParams,
 }: {
   locale: string;
   teamSlug: string;
   route: TeamHubRoute;
+  searchParams?: Promise<TeamMatchSearchParams>;
 }): Promise<ReactElement> {
   setRequestLocale(locale);
   const typedLocale = locale as Locale;
@@ -151,10 +163,35 @@ export async function TeamHubPage({
   if (!tabHasContent(data, tabNow)) notFound();
   if (team.slug !== teamSlug || route.kind !== kind) permanentRedirect(canonicalPath);
   const tabPaths = tabPathsOf(typedLocale, kind, data);
+  const matchFilters =
+    kind === 'club' && tabNow === 'matches'
+      ? resolveTeamMatchFilters(data.fixtures, await searchParams)
+      : undefined;
   const countryCode = team.isNational
     ? nationalFlagCountry(team.id, true, team.countryCode)
     : clubCountryCode(team.id, team.countryCode);
-  const country = countryCode ? await getDirectoryCountry(countryCode, typedLocale) : null;
+  // The Squad tab renders only players grouped under its recognized positions.
+  const squad =
+    kind === 'club' && tabNow === 'squad'
+      ? data.squad.filter((player) => player.position && player.slug && player.name.trim())
+      : [];
+  const [country, verifiedPlayerIds] = await Promise.all([
+    countryCode ? getDirectoryCountry(countryCode, typedLocale) : null,
+    squad.length
+      ? getCachedVerifiedClubSquadIds(
+          team.id,
+          squad.map((player) => player.id),
+        ).catch(() => [])
+      : [],
+  ]);
+  const verified = new Set(verifiedPlayerIds);
+  const athletes = squad
+    .filter((player) => verified.has(player.id))
+    .map((player) => ({
+      entityId: playerEntityId(baseUrl, player.id),
+      name: player.name,
+      url: `${baseUrl}${playerHref(typedLocale, player.slug)}`,
+    }));
   const countryLink = country
     ? { label: country.name, href: countryDirectoryPath(typedLocale, country.code) }
     : undefined;
@@ -182,11 +219,12 @@ export async function TeamHubPage({
           }),
           buildSportsTeam({
             url: `${baseUrl}${hubPath(typedLocale, kind, team.slug, 'overview', team.countryCode)}`,
-            entityId: botolaPilotTeamEntityId(baseUrl, team.id),
+            entityId: clubTeamEntityId(baseUrl, team),
             name: team.name,
             logo: team.logoUrl,
             competitionName: crumbComp?.name ?? null,
-            sameAs: sameAsForTeam(team.id),
+            sameAs: sameAsForSportsTeam(team, typedLocale),
+            athletes,
           }),
           buildBreadcrumbList(breadcrumbs, pageUrl, baseUrl),
         )}
@@ -197,6 +235,7 @@ export async function TeamHubPage({
             data={data}
             locale={typedLocale}
             initialTab={tabNow}
+            initialMatchFilters={matchFilters}
             tabPaths={tabPaths}
             countryLink={countryLink}
           />

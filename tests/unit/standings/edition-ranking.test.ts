@@ -326,7 +326,13 @@ describe('stage and archive isolation', () => {
 
   it('keeps a deduction and ignores duplicate finals when rebuilding a lagging group', () => {
     const table = [
-      row(1, 1, 2026, { played: 1, won: 1, drawn: 0, points: 2 }),
+      row(1, 1, 2026, {
+        played: 1,
+        won: 1,
+        drawn: 0,
+        points: 2,
+        providerObservedAt: '2026-12-12T08:00:00.000Z',
+      }),
       row(2, 1, 2026, { played: 1, won: 0, drawn: 0, points: 0 }),
       row(3, 1, 2026, { played: 0, won: 0, drawn: 0, points: 0 }),
     ];
@@ -337,6 +343,8 @@ describe('stage and archive isolation', () => {
       2026,
     );
     expect(rebuilt[0]).toMatchObject({ teamId: 1, points: 5, played: 2, provisional: true });
+    expect(rebuilt[0]).not.toHaveProperty('providerObservedAt');
+    expect(table[0].providerObservedAt).toBe('2026-12-12T08:00:00.000Z');
   });
 
   it('repairs an impossible stored league rank without overriding points or provider tie-breaks', () => {

@@ -16,6 +16,12 @@ import Link from 'next/link';
 import { mcFont } from '@/components/match/centre/font';
 import type { Locale } from '@/lib/i18n/config';
 import { LEGACY_HASHES, legacyHashTab, teamHref, type HubTab } from '@/lib/team/hub-paths';
+import {
+  filterTeamMatches,
+  resolveTeamMatchFilters,
+  teamMatchFilterHref,
+  type TeamMatchFilters,
+} from '@/lib/team/match-filters';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
@@ -27,7 +33,12 @@ import { useRenderNow } from '@/hooks/useRenderNow';
 import { overlayLiveStandings } from '@/lib/standings/overlay-live';
 import { getMatchState } from '@/lib/match-status';
 import { useFollows } from '@/hooks/useFollows';
-import { SHORT_MATCH_DATE_OPTIONS, formatDateLabel, toSiteDateKey } from '@/lib/utils/date';
+import {
+  SHORT_MATCH_DATE_OPTIONS,
+  formatDateLabel,
+  formatSeason,
+  toSiteDateKey,
+} from '@/lib/utils/date';
 import {
   CompetitionMatchRow,
   HomeFeaturedMatch,
@@ -137,6 +148,7 @@ export function TeamHub({
   data,
   locale,
   initialTab = 'overview',
+  initialMatchFilters,
   tabPaths = null,
   countryLink,
 }: {
@@ -144,6 +156,7 @@ export function TeamHub({
   locale: Locale;
   /** The tab the URL names; rendered on the server so a copied tab URL opens on it. */
   initialTab?: HubTab;
+  initialMatchFilters?: TeamMatchFilters;
   /** Localised path of each populated tab. Null on the earlier `/equipe` URL (hash links only). */
   tabPaths?: Partial<Record<HubTab, string>> | null;
   countryLink?: { href: string; label: string };
@@ -160,7 +173,7 @@ export function TeamHub({
   const national = team.isNational;
   const rootRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<TabKey>(initialTab);
-  const [comp, setComp] = useState<string>('all');
+  const [matchFilters, setMatchFilters] = useState<TeamMatchFilters>(initialMatchFilters ?? {});
   const [status, setStatus] = useState<Status>('allStatus');
   const [position, setPosition] = useState<string>('allPositions');
   const [moveFilter, setMoveFilter] = useState<string>('both');
@@ -174,22 +187,40 @@ export function TeamHub({
   );
 
   const select = useCallback(
-    (key: TabKey) => {
+    (key: TabKey, filters: TeamMatchFilters = {}) => {
       setTab(key);
       rootRef.current?.setAttribute('data-tab', key);
-      const href = tabHref(key);
+      if (key === 'matches' && !national) {
+        setMatchFilters(filters);
+        setStatus('allStatus');
+      }
+      const href =
+        key === 'matches' && tabPaths?.matches
+          ? teamMatchFilterHref(tabPaths.matches, filters)
+          : tabHref(key);
       if (tabPaths && key !== 'table') {
         if (window.location.pathname + window.location.search !== href)
           window.history.pushState(null, '', href);
       } else if (window.location.hash.slice(1) !== key) {
         window.history.replaceState(null, '', href);
       }
-      rootRef.current?.scrollIntoView({ block: 'nearest' });
+      if (key === 'matches' && filters.competition !== undefined) {
+        window.scrollTo({ top: 0 });
+      } else {
+        rootRef.current?.scrollIntoView({ block: 'nearest' });
+      }
     },
-    [tabHref, tabPaths],
+    [national, tabHref, tabPaths],
   );
 
   useEffect(() => {
+    function restoreMatchFilters(tab: TabKey) {
+      if (tab !== 'matches' || data.team.isNational) return;
+      setMatchFilters(
+        resolveTeamMatchFilters(data.fixtures, new URLSearchParams(window.location.search)),
+      );
+      setStatus('allStatus');
+    }
     // Earlier links (#squad, #effectif, #التشكيلة …) pick the tab; on the path routes they are
     // then rewritten to the tab's own path.
     function fromHash() {
@@ -205,6 +236,7 @@ export function TeamHub({
             : p[raw]);
       const key: TabKey = known ? raw : 'overview';
       setTab(key);
+      restoreMatchFilters(key);
       rootRef.current?.setAttribute('data-tab', key);
       if (tabPaths && key !== 'table') {
         const path = tabPaths[key] ?? tabPaths.overview;
@@ -220,6 +252,7 @@ export function TeamHub({
       );
       if (hit) {
         setTab(hit[0]);
+        restoreMatchFilters(hit[0]);
         rootRef.current?.setAttribute('data-tab', hit[0]);
       }
     }
@@ -230,7 +263,7 @@ export function TeamHub({
       window.removeEventListener('hashchange', fromHash);
       window.removeEventListener('popstate', fromPath);
     };
-  }, [tabPaths, data.populated, data.standings, data.team.isNational]);
+  }, [tabPaths, data.populated, data.standings, data.team.isNational, data.fixtures]);
 
   const navigateTab = (event: MouseEvent<HTMLAnchorElement>, key: TabKey) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -259,23 +292,24 @@ export function TeamHub({
       ? data.latestScorers
       : null;
   const venue = featured?.venue?.name;
-  const nextList = upcoming.slice(0, 3);
-
-  const nextCards = () => (
-    <UpcomingRail
-      fixtures={nextList}
-      locale={locale}
-      heading={t('next')}
-      kinds={Object.fromEntries(
-        nextList.map((fixture) => [
-          fixture.id,
-          compName(fixture.competitionId) || fixture.competitionName,
-        ]),
-      )}
-      homeLayout
-      now={now}
-    />
-  );
+  const nextCards = (filters: TeamMatchFilters = {}) => {
+    const nextList = filterTeamMatches(upcoming, filters).slice(0, 3);
+    return (
+      <UpcomingRail
+        fixtures={nextList}
+        locale={locale}
+        heading={t('next')}
+        kinds={Object.fromEntries(
+          nextList.map((fixture) => [
+            fixture.id,
+            compName(fixture.competitionId) || fixture.competitionName,
+          ]),
+        )}
+        homeLayout
+        now={now}
+      />
+    );
+  };
 
   const listGames = (list: HubFixture[]) => {
     let last = '';
@@ -448,23 +482,36 @@ export function TeamHub({
     data.progress.length ? (
       <Section title={t('progress')}>
         <div className="nt-frame ars-progress">
-          {data.progress.map((p) => (
-            <a
-              key={p.competitionId}
-              href={tabHref('matches')}
-              className="ars-stage"
-              onClick={(e) => {
-                e.preventDefault();
-                setComp(String(p.competitionId));
-                setStatus('allStatus');
-                select('matches');
-              }}
-            >
-              <b>{p.name}</b>
-              <span>{p.value}</span>
-              <ChevronIcon dir="right" />
-            </a>
-          ))}
+          {data.progress.map((p) => {
+            const filters = { competition: p.competitionId, season: data.seasonYear };
+            const matchesPath = tabPaths?.matches;
+            if (!matchesPath) {
+              return (
+                <div className="ars-stage" key={p.competitionId}>
+                  <b>{p.name}</b>
+                  <span>{p.value}</span>
+                </div>
+              );
+            }
+            const action = t('competitionMatchesLink', { club: team.name, competition: p.name });
+            return (
+              <a
+                key={p.competitionId}
+                href={teamMatchFilterHref(matchesPath, filters)}
+                className="ars-stage"
+                aria-label={p.value ? `${action} · ${p.value}` : action}
+                onClick={(event) => {
+                  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  select('matches', filters);
+                }}
+              >
+                <b>{p.name}</b>
+                <span>{p.value}</span>
+                <ChevronIcon dir="right" />
+              </a>
+            );
+          })}
         </div>
       </Section>
     ) : null;
@@ -535,17 +582,17 @@ export function TeamHub({
     };
   };
 
-  const side = () => (
+  const side = (filters?: TeamMatchFilters) => (
     <aside className="nt-side">
-      {nextCards()}
+      {nextCards(filters)}
       {national ? standingsCard() : progress()}
       {details()}
     </aside>
   );
-  const withSide = (main: ReactNode) => (
+  const withSide = (main: ReactNode, filters?: TeamMatchFilters) => (
     <div className="nt-layout">
       <div className="nt-main">{main}</div>
-      {side()}
+      {side(filters)}
     </div>
   );
 
@@ -608,6 +655,19 @@ export function TeamHub({
 
   // Matches
   const compKeys = ['all', ...data.competitions.map((c) => String(c.id))];
+  const comp = matchFilters.competition?.toString() ?? 'all';
+  const selectCompetition = (value: string) => {
+    const season = matchFilters.season?.toString();
+    const filters = resolveTeamMatchFilters(data.fixtures, { competition: value, season });
+    // A competition with no fixtures in this edition opens its available club matches.
+    const next =
+      filters.competition === undefined
+        ? resolveTeamMatchFilters(data.fixtures, { competition: value })
+        : filters;
+    setMatchFilters(next);
+    if (!national && tabPaths?.matches)
+      window.history.replaceState(null, '', teamMatchFilterHref(tabPaths.matches, next));
+  };
   const compLabel = (k: string) => (k === 'all' ? t('all') : compName(Number(k)));
   const matchSections = [
     { key: 'live', title: tMatch('live'), fixtures: live },
@@ -617,10 +677,7 @@ export function TeamHub({
   ].filter(({ key }) => status === 'allStatus' || status === key);
   const filteredSections = matchSections.map((section) => ({
     ...section,
-    fixtures:
-      comp === 'all'
-        ? section.fixtures
-        : section.fixtures.filter((fixture) => String(fixture.competitionId) === comp),
+    fixtures: filterTeamMatches(section.fixtures, matchFilters),
   }));
   const matchesPanel = withSide(
     <>
@@ -644,7 +701,7 @@ export function TeamHub({
         <PeriodSelect
           labelledBy={`${controlsId}-matches`}
           value={comp}
-          onChange={setComp}
+          onChange={selectCompetition}
           display={compLabel(comp)}
         >
           {compKeys.map((k) => (
@@ -672,6 +729,7 @@ export function TeamHub({
         ) : null,
       )}
     </>,
+    matchFilters,
   );
 
   // Squad
@@ -959,6 +1017,10 @@ export function TeamHub({
   const tabLabel = (k: TabKey) =>
     k === 'squad' && national ? t('squadNational') : t(k as Exclude<TabKey, 'table'>);
   const asOfLabel = formatDateLabel(toSiteDateKey(new Date(data.asOf)), locale, '');
+  const seasonLabel =
+    tab === 'matches' && matchFilters.season !== undefined
+      ? formatSeason(matchFilters.season)
+      : data.seasonLabel;
 
   return (
     <div
@@ -1004,7 +1066,7 @@ export function TeamHub({
           ) : (
             <>
               <strong>
-                <bdi>{data.seasonLabel}</bdi>
+                <bdi>{seasonLabel}</bdi>
               </strong>
               {t('asOf', { date: asOfLabel })}
             </>

@@ -64,11 +64,30 @@ it('renders recorded zero values and unknown season statistics distinctly', () =
     createElement(LionsAbroadSeasonTable, {
       locale: 'en',
       labels: { ...en.lionsAbroadPage, title: en.lionsAbroadPage.seasonTitle },
+      evidence: [
+        {
+          playerId: 42,
+          clubId: 200,
+          clubAppearance: {
+            id: 12345,
+            kickoffAt: '2026-12-07T20:00:00Z',
+            homeSlug: 'club',
+            awaySlug: 'other',
+          },
+          moroccoAppearance: {
+            id: 54321,
+            kickoffAt: '2026-11-17T20:00:00Z',
+            homeSlug: 'niger',
+            awaySlug: 'morocco',
+          },
+        },
+      ],
       rows: [
         {
           playerId: 42,
           playerName: 'Player',
           playerSlug: 'name-42',
+          clubId: 201,
           clubName: 'Club',
           clubSlug: null,
           appearances: 2,
@@ -83,5 +102,8 @@ it('renders recorded zero values and unknown season statistics distinctly', () =
 
   expect(html).toContain('href="/en/player/name-42"');
   expect(html).toContain('>0</td>');
+  expect(html).toContain('/en/match/niger-vs-morocco-54321');
+  expect(html).toContain('<time dateTime="2026-11-17T20:00:00Z">Nov 17</time>');
+  expect(html).not.toContain('/en/match/club-vs-other-12345');
   expect(html.match(/>—<\/td>/g)).toHaveLength(2);
 });

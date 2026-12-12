@@ -12,6 +12,7 @@ import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 import { isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { parseCompetitionPath } from '@/lib/seo/competition-canonical';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { parseHubPath } from '@/lib/team/hub-paths';
 
 const labels: Record<Locale, string> = {
   fr: 'Français',
@@ -37,7 +38,9 @@ export function LangSwitcher({ inline = false }: { inline?: boolean }) {
   const isBotola =
     parseCompetitionPath(pathname)?.entry?.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 ||
     /^\/(?:ar|en|fr)\/league-view\/botola-pro(?:\/|$)/.test(pathname);
+  const hub = parseHubPath(pathname);
   const keepSearch =
+    (hub?.kind === 'club' && hub.tab === 'matches') ||
     isBotola ||
     isBotolaTrackerPath(pathname) ||
     pathname === '/ar/botola-tracker-preview' ||

@@ -12,7 +12,7 @@ import type { ResolvedKitPalette } from '@/lib/match/kit-colours';
 import { applyStoredSeasonFallback } from '@/lib/match/season-kits';
 import { loadFixtureKitContext } from '@/lib/match/season-kit-db';
 import { usableLogoUrl } from '@/lib/logos/status';
-import { mergeEventPerson } from '@/lib/match/player-identity';
+import { coercePlayerId, mergeEventPerson, type EventPerson } from '@/lib/match/player-identity';
 
 // ── Match detail ──
 
@@ -199,8 +199,8 @@ export interface MatchEvent {
   detail: string | null;
   comments: string | null;
   teamId: number | null;
-  player: { id: number | null; name: Record<string, string> } | null;
-  assist: { id: number | null; name: Record<string, string> } | null;
+  player: EventPerson | null;
+  assist: EventPerson | null;
 }
 
 export async function getMatchEvents(
@@ -220,9 +220,11 @@ export async function getMatchEvents(
       e.team_id AS "teamId",
       e.player_id AS "playerId",
       p.name AS "playerName",
+      p.slug AS "playerSlug",
       e.player_name AS "playerNameRaw",
       e.assist_player_id AS "assistPlayerId",
       a.name AS "assistName",
+      a.slug AS "assistSlug",
       e.assist_name AS "assistNameRaw"
     FROM fixture_events e
     INNER JOIN fixtures f ON f.id = e.fixture_id
@@ -250,11 +252,13 @@ export async function getMatchEvents(
       r.playerId != null ? Number(r.playerId) : null,
       r.playerName,
       r.playerNameRaw,
+      r.playerSlug,
     ),
     assist: mergeEventPerson(
       r.assistPlayerId != null ? Number(r.assistPlayerId) : null,
       r.assistName,
       r.assistNameRaw,
+      r.assistSlug,
     ),
   }));
 }
@@ -269,9 +273,11 @@ type RawEventRow = {
   teamId: number | null;
   playerId: number | null;
   playerName: unknown;
+  playerSlug: string | null;
   playerNameRaw: string | null;
   assistPlayerId: number | null;
   assistName: unknown;
+  assistSlug: string | null;
   assistNameRaw: string | null;
 };
 
@@ -279,6 +285,7 @@ type RawEventRow = {
 
 export interface LineupPlayer {
   id: number;
+  slug?: string;
   name: string;
   number: number;
   pos: string | null;
@@ -319,7 +326,7 @@ export async function getMatchLineups(
     .leftJoin(schema.coaches, eq(schema.fixtureLineups.coachId, schema.coaches.id))
     .where(eq(schema.fixtureLineups.fixtureId, fixtureId));
 
-  // Collect all player IDs from starters to hydrate photos
+  // Only provider IDs can resolve a stored player profile.
   type RawPlayer = {
     id: number;
     name: string;
@@ -335,7 +342,10 @@ export async function getMatchLineups(
     const rawSubs = (r.substitutes as Array<RawPlayer | { player: RawPlayer }>).map((s) =>
       'player' in s ? s.player : s,
     );
-    for (const p of [...rawStarters, ...rawSubs]) allPlayerIds.add(p.id);
+    for (const p of [...rawStarters, ...rawSubs]) {
+      const id = coercePlayerId(p.id);
+      if (id != null && Number.isSafeInteger(id) && id > 0) allPlayerIds.add(id);
+    }
     return {
       teamId: r.teamId,
       formation: r.formation,
@@ -347,10 +357,11 @@ export async function getMatchLineups(
     };
   });
 
-  // Batch-fetch photo + birth date from players table (birth date drives under-16 safeguarding)
+  // Reuse the photo and birth date lookup for the canonical player slug.
   const hydrateMap = new Map<
     number,
     {
+      slug: string;
       photoUrl: string | null;
       photoStatus?: import('@/lib/logos/status').LogoStatus | null;
       birthDate: string | null;
@@ -360,6 +371,7 @@ export async function getMatchLineups(
     const playerRows = await db
       .select({
         id: schema.players.id,
+        slug: schema.players.slug,
         photoUrl: schema.players.photoUrl,
         photoStatus: schema.players.photoStatus,
         birthDate: schema.players.birthDate,
@@ -368,6 +380,7 @@ export async function getMatchLineups(
       .where(inArray(schema.players.id, [...allPlayerIds]));
     for (const pr of playerRows)
       hydrateMap.set(pr.id, {
+        slug: pr.slug,
         photoUrl: pr.photoUrl,
         photoStatus: pr.photoStatus,
         birthDate: pr.birthDate,
@@ -375,6 +388,19 @@ export async function getMatchLineups(
   }
 
   const kitCtx = await loadFixtureKitContext(db, fixtureId);
+  function lineupPlayer(raw: RawPlayer): Omit<LineupPlayer, 'grid'> {
+    const id = coercePlayerId(raw.id);
+    const profile = id == null ? undefined : hydrateMap.get(id);
+    return {
+      id: raw.id,
+      name: raw.name,
+      number: raw.number,
+      pos: raw.pos,
+      ...(profile?.slug ? { slug: profile.slug } : {}),
+      photoUrl: usableLogoUrl(profile?.photoUrl ?? null, profile?.photoStatus ?? null),
+      birthDate: profile?.birthDate ?? null,
+    };
+  }
 
   return parsed.map((r) => ({
     teamId: r.teamId,
@@ -384,28 +410,10 @@ export async function getMatchLineups(
       ? applyStoredSeasonFallback(kitCtx, r.teamId, r.colors ?? null)
       : (r.colors ?? null),
     starters: r.rawStarters.map((s) => ({
-      id: s.id,
-      name: s.name,
-      number: s.number,
-      pos: s.pos,
+      ...lineupPlayer(s),
       grid: s.grid ?? null,
-      photoUrl: usableLogoUrl(
-        hydrateMap.get(s.id)?.photoUrl ?? null,
-        hydrateMap.get(s.id)?.photoStatus ?? null,
-      ),
-      birthDate: hydrateMap.get(s.id)?.birthDate ?? null,
     })),
-    substitutes: r.rawSubs.map((s) => ({
-      id: s.id,
-      name: s.name,
-      number: s.number,
-      pos: s.pos,
-      photoUrl: usableLogoUrl(
-        hydrateMap.get(s.id)?.photoUrl ?? null,
-        hydrateMap.get(s.id)?.photoStatus ?? null,
-      ),
-      birthDate: hydrateMap.get(s.id)?.birthDate ?? null,
-    })),
+    substitutes: r.rawSubs.map(lineupPlayer),
   }));
 }
 

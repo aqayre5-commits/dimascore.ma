@@ -14,6 +14,7 @@ import {
   type Incident,
   type LineupBadge,
   type Phase,
+  type PitchPlayer,
   type PitchSide,
   type Side,
 } from '@/lib/match/match-centre';
@@ -24,6 +25,7 @@ import { isGoalkeeperPos, kitCssVars, type KitPalette } from '@/lib/match/kit-co
 import { playerDisplayName } from '@/lib/match/player-identity';
 import type { LineupState } from '@/lib/match/lineup-state';
 import { TeamMark } from '@/components/shared/TeamMark';
+import { playerHref } from '@/lib/seo/person-paths';
 
 type Status = 'sent' | 'off' | 'starter' | 'ready' | 'live' | 'finished';
 
@@ -77,7 +79,7 @@ export function Lineups({
       if (i.outId != null && i.outName) subNames.set(i.outId, i.outName);
     }
   const player = (s: Side, id: number) => {
-    const found = sides[s].players[id] ?? {
+    const found: PitchPlayer = sides[s].players[id] ?? {
       id,
       name: subNames.get(id) ?? '',
       short: subNames.get(id) ?? '',
@@ -378,7 +380,15 @@ export function Lineups({
           <>
             <div className="lu-modal-top">
               <div>
-                <h2 id="mc-lu-detail-name">{selPlayer.name}</h2>
+                <h2 id="mc-lu-detail-name">
+                  {selPlayer.slug ? (
+                    <a className="lu-player-profile" href={playerHref(m.locale, selPlayer.slug)}>
+                      <bdi>{selPlayer.name}</bdi>
+                    </a>
+                  ) : (
+                    selPlayer.name
+                  )}
+                </h2>
                 <p>
                   {[
                     teams[sel[0]].name,

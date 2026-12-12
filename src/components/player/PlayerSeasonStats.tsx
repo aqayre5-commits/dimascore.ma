@@ -6,6 +6,8 @@ import { PeriodSelect } from '@/components/league/template/CompetitionBits';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { PlayerSeasonStat } from '@/lib/db/queries/player';
 import type { Locale } from '@/lib/i18n/config';
+import type { LinkedPlayerSeasonStat } from '@/lib/player/competition-stats-links';
+import { PlayerCompetitionName } from './PlayerCompetitionName';
 import {
   orderedPlayerStats,
   playerStatEdition,
@@ -15,7 +17,7 @@ import {
 } from './player-stat-labels';
 
 interface PlayerSeasonStatsProps {
-  stats: PlayerSeasonStat[];
+  stats: LinkedPlayerSeasonStat[];
   locale: Locale;
   currentTeamId?: number;
   goalkeeper: boolean;
@@ -43,7 +45,7 @@ export function PlayerStatSummary({
   goalkeeper,
   compact = false,
 }: {
-  stat: PlayerSeasonStat;
+  stat: LinkedPlayerSeasonStat;
   locale: Locale;
   goalkeeper: boolean;
   compact?: boolean;
@@ -54,6 +56,9 @@ export function PlayerStatSummary({
   const team = playerStatTeam(stat, locale);
   const competition = playerStatCompetition(stat, locale);
   const edition = playerStatEdition(stat);
+  const competitionName = competition && (
+    <PlayerCompetitionName name={competition} edition={edition} href={stat.competitionHref} />
+  );
   const headline = [
     { label: t(compact ? 'appearanceTotal' : 'appearances'), value: metrics.appearances },
     ...(compact ? [{ label: t('minutes'), value: metrics.minutes }] : []),
@@ -82,7 +87,13 @@ export function PlayerStatSummary({
     >
       {compact ? (
         <p className="player-stat-scope player-muted">
-          {[competition, team, edition].filter(Boolean).join(' · ')}
+          {competitionName && <>{competitionName} · </>}
+          {team && (
+            <>
+              <bdi>{team}</bdi> ·{' '}
+            </>
+          )}
+          <bdi>{edition}</bdi>
         </p>
       ) : (
         <div className="player-stat-identity">
@@ -104,11 +115,7 @@ export function PlayerStatSummary({
               </strong>
             )}
             <div className="player-muted">
-              {competition && (
-                <>
-                  <bdi>{competition}</bdi> ·{' '}
-                </>
-              )}
+              {competitionName && <>{competitionName} · </>}
               <bdi>{edition}</bdi>
             </div>
           </div>

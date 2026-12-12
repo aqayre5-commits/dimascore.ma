@@ -31,6 +31,10 @@ import { StandingsTracker } from '@/components/league/tracker/StandingsTracker';
 import type { BotolaTrackerV3Config } from './BotolaTrackerV3';
 import { resolveTrackerComparison, type TrackerComparisonQuery } from './botola-tracker-comparison';
 import { mcFont } from '@/components/match/centre/font';
+import { BASE_URL } from '@/lib/constants/site';
+import { BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildGraph, buildWebPage } from '@/lib/seo/jsonld';
 import '@/components/match/centre/match-centre.css';
 import '@/components/league/competition-page.css';
 
@@ -215,6 +219,25 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
           </div>
         </div>
       </div>
+      {year === BOTOLA_URL_SEASON && botolaV3 && heading && sectionHrefs && (
+        <JsonLd
+          graph={buildGraph(
+            buildWebPage({
+              url: new URL(botolaV3.sourceHref, BASE_URL).href,
+              name: heading,
+              locale,
+              baseUrl: BASE_URL,
+              type: 'CollectionPage',
+              about: {
+                '@type': 'SportsOrganization',
+                name,
+                url: new URL(leagueHref, BASE_URL).href,
+              },
+              relatedLink: new URL(sectionHrefs.standings, BASE_URL).href,
+            }),
+          )}
+        />
+      )}
     </div>
   );
 }
