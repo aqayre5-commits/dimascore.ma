@@ -1,0 +1,113 @@
+.pl dialog.tracker-v3-share {
+  inline-size: min(640px, calc(100% - 24px));
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 24px);
+  overflow: auto;
+  margin: auto;
+  padding: var(--card-inset, 16px);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 8px);
+}
+
+.mc .pl dialog.tracker-v3-share::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.tracker-v3-share-header,
+.tracker-v3-share-actions,
+.tracker-v3-share-format {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tracker-v3-share-header {
+  justify-content: space-between;
+  margin-block-end: 8px;
+}
+
+.tracker-v3-share-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.tracker-v3-share-format {
+  margin-block-end: 12px;
+}
+
+.tracker-v3-share select,
+.tracker-v3-share input {
+  padding: 6px 9px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--field, var(--surface));
+}
+
+.tracker-v3-share-preview {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: 53dvh;
+  object-fit: contain;
+  margin: 0 auto 10px;
+}
+
+.pl .tracker-v3-share-trigger,
+.pl .tracker-v3-share-header button,
+.pl .tracker-v3-share-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.tracker-v3-share-trigger:hover,
+.tracker-v3-share-header button:hover,
+.tracker-v3-share-actions :is(a, button):hover {
+  background: var(--hover);
+}
+
+.tracker-v3-share-actions a[data-primary='true'] {
+  color: #fff;
+  background: #075132;
+  border-color: #075132;
+}
+
+.tracker-v3-share-actions a[data-primary='true']:hover {
+  background: #004127;
+}
+
+.tracker-v3-share-feedback:not(:empty) {
+  margin-block-start: 8px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.tracker-v3-share-feedback p {
+  margin-block: 4px;
+}
+
+.tracker-v3-share-fallback {
+  display: grid;
+  gap: 4px;
+}
+
+.tracker-v3-share :focus-visible,
+.tracker-v3-share-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

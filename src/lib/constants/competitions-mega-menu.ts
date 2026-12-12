@@ -2,6 +2,7 @@ import type { Locale } from '@/lib/i18n/config';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { LEAGUE_IDS } from './canonical-ids';
 import { getCountrySlug } from './country-slugs';
+import { botolaPublicPath } from '@/lib/seo/botola-public-routes';
 
 type CompetitionRegion =
   | 'africa'
@@ -674,11 +675,12 @@ function competitionPath(geography: string, slug: string): string {
 }
 
 export const COUNTRY_COMPETITION_PATHS = {
-  [LEAGUE_IDS.BOTOLA_PRO_1]: competitionPath('morocco', 'botola-pro'),
+  [LEAGUE_IDS.BOTOLA_PRO_1]: '/football/morocco/botola-pro',
   [LEAGUE_IDS.BOTOLA_2]: competitionPath('morocco', 'botola-2'),
 } as const;
 
 export function buildCompetitionSeriesHref(entry: MegaMenuEntry, locale: Locale): string {
+  if (entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1) return botolaPublicPath(locale);
   return `/${locale}${competitionPath(competitionGeography(entry), entry.publicSlug ?? entry.slugs.en)}`;
 }
 

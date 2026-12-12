@@ -10,6 +10,7 @@ import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
+import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
@@ -20,18 +21,20 @@ import {
   getStandingsTrackerSeasons,
 } from '@/lib/competitions/standings-tracker-data';
 import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
-import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
+import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
 import { getDirectoryCountry } from '@/lib/directory/country';
 import { CompetitionIdentity } from '@/components/league/template/CompetitionBits';
 import { LeagueNavigation } from '@/components/league/template/LeagueNavigation';
 import { StandingsTracker } from '@/components/league/tracker/StandingsTracker';
+import type { BotolaTrackerV3Config } from './BotolaTrackerV3';
+import { resolveTrackerComparison, type TrackerComparisonQuery } from './botola-tracker-comparison';
 import { mcFont } from '@/components/match/centre/font';
 import '@/components/match/centre/match-centre.css';
 import '@/components/league/competition-page.css';
 
-export type TrackerSearchParams = Promise<{ season?: string | string[] }>;
+export type TrackerSearchParams = Promise<TrackerComparisonQuery & { season?: string | string[] }>;
 type TrackerParams = Promise<{ locale: string; tournament: string }>;
 
 export function trackerRequestedSeason(season: string | string[] | undefined): number | null {
@@ -68,10 +71,11 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
   const entry = resolveCompetitionEntry(tournament);
   if (!entry || !supportsLeagueStandingsTracker(entry.competitionId)) notFound();
   const id = entry.competitionId;
+  const chartQuery = await searchParams;
   const competitionRequest = getCachedCompetition(id);
   const [competition, selection, menu, country, trackerCopy] = await Promise.all([
     competitionRequest,
-    searchParams.then(({ season }) => resolveTrackerSelection(id, trackerRequestedSeason(season))),
+    resolveTrackerSelection(id, trackerRequestedSeason(chartQuery.season)),
     getTranslations({ locale, namespace: 'megaMenu' }),
     isDomesticLeague(entry)
       ? competitionRequest.then((result) =>
@@ -112,20 +116,51 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
   const seasonLinks = Object.fromEntries(
     availableSeasons.map(({ year }) => [year, trackerHref(year)]),
   );
-  const leagueHref =
-    year != null && year !== season.currentSeasonYear && hasLeaguePage(year)
-      ? `${basePath}/${year}`
-      : basePath;
+  const leagueYear = year != null && hasLeaguePage(year) ? year : null;
+  const leagueHref = competitionEditionPath(entry, locale, leagueYear, season.currentSeasonYear);
   const hashes = LEAGUE_TAB_HASHES[locale];
   const sectionHrefs = localizedBotola
     ? {
         overview: leagueHref,
-        fixtures: `${leagueHref}/fixtures`,
-        standings: `${leagueHref}/standings`,
-        stats: `${leagueHref}/stats`,
+        fixtures: competitionEditionPath(
+          entry,
+          locale,
+          leagueYear,
+          season.currentSeasonYear,
+          '/fixtures',
+        ),
+        standings: competitionEditionPath(
+          entry,
+          locale,
+          leagueYear,
+          season.currentSeasonYear,
+          '/standings',
+        ),
+        stats: competitionEditionPath(
+          entry,
+          locale,
+          leagueYear,
+          season.currentSeasonYear,
+          '/stats',
+        ),
       }
     : undefined;
   const chartSeason = localizedBotola && year != null ? formatSeasonLabel(year) : undefined;
+  const botolaV3: BotolaTrackerV3Config | undefined =
+    chartSeason && year != null && edition?.weeks.length
+      ? {
+          locale,
+          season: chartSeason,
+          seasonStart: year,
+          initial: resolveTrackerComparison(edition, chartQuery),
+          sourceHref: trackerHref(year),
+          roundHrefs: Object.fromEntries(
+            edition.weeks
+              .filter(({ number }) => edition.roundPageNumbers?.includes(number))
+              .map(({ number }) => [number, botolaRoundPath(locale, number, year)]),
+          ),
+        }
+      : undefined;
   const heading =
     trackerCopy && chartSeason
       ? trackerCopy('botolaSeasonTitle', { season: chartSeason })
@@ -173,6 +208,7 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
               key={`${id}:${year}`}
               edition={edition}
               chartSeason={chartSeason}
+              botolaV3={botolaV3}
               regularPhaseOnly={id === 233 && (year === 2024 || year === 2025)}
               tableHref={sectionHrefs?.standings ?? `${leagueHref}#${hashes.standings}`}
             />

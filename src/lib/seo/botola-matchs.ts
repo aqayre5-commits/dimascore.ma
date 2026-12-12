@@ -49,9 +49,9 @@ export function rewriteBotolaMatchsPath(pathname: string, newLocale: Locale): st
 export function botolaMatchsHreflang(baseUrl: string): Record<string, string> {
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = `${baseUrl}${botolaMatchsPath(loc)}`;
+    languages[loc] = new URL(botolaMatchsPath(loc), baseUrl).href;
   }
-  languages['x-default'] = `${baseUrl}${botolaMatchsPath(defaultLocale)}`;
+  languages['x-default'] = new URL(botolaMatchsPath(defaultLocale), baseUrl).href;
   return languages;
 }
 

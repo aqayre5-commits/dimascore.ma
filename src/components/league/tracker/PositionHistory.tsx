@@ -1,17 +1,25 @@
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { ChevronDown, Share2, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Share2, X } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { PeriodSelect } from '@/components/league/template/CompetitionBits';
 import {
-  BOTOLA_COMPARISON_GROUP_SIZE,
-  BOTOLA_POSITION_HISTORY_STYLES,
+  BOTOLA_COMPARISON_PRESETS,
   POSITION_HISTORY_STYLES,
   matchweekLabelIndexes,
   positionBounds,
   positionHistoryWindow,
   positionSegments,
   smoothPositionPath,
+  type BotolaComparisonPreset,
   type PositionHistoryClub,
   type PositionHistoryWeek,
 } from './position-history-model';
@@ -30,11 +38,21 @@ interface PositionHistoryProps {
   selectedWeek: number;
   mode: 'top' | 'bottom' | 'all';
   chartSeason?: string;
-  onChooseClub?: (id: number) => void;
+  botolaComparison?: {
+    preset: BotolaComparisonPreset;
+    onPresetChange: (preset: BotolaComparisonPreset) => void;
+    onReplaceClub: (currentId: number, nextId: number) => void;
+  };
   focus: PositionHistoryClub;
   comparisons: readonly PositionHistoryClub[];
   onAddComparison: (id: number) => void;
-  onRemoveComparison: (id: number) => void;
+  onRemoveComparison?: (id: number) => void;
+  roundControls?: ReactNode;
+  renderShare?: (firstRound: number) => ReactNode;
+  rangeSelection?: {
+    value: 'recent' | 'whole';
+    onChange: (range: 'recent' | 'whole') => void;
+  };
 }
 
 type Probe = { index: number; announce: boolean } | null;
@@ -47,26 +65,6 @@ function clubMarker(style: PositionHistoryClub['style'], x: number, y: number, r
       return (
         <path
           d={`M${x} ${y - radius * 1.25}l${radius * 1.12} ${radius * 2.1}h${-radius * 2.24}Z`}
-        />
-      );
-    case 'crimson':
-      return (
-        <path
-          d={`M${x - radius} ${y - radius}l${2 * radius} ${2 * radius}m0 ${-2 * radius}l${-2 * radius} ${2 * radius}`}
-        />
-      );
-    case 'slate':
-      return <path d={`M${x - radius} ${y}h${2 * radius}m${-radius} ${-radius}v${2 * radius}`} />;
-    case 'indigo':
-      return (
-        <path
-          d={`M${x - radius} ${y - radius * 0.8}h${2 * radius}l${radius * 0.4} ${radius * 0.8}l${-radius * 0.4} ${radius * 0.8}h${-2 * radius}l${-radius * 0.4} ${-radius * 0.8}Z`}
-        />
-      );
-    case 'ochre':
-      return (
-        <path
-          d={`M${x} ${y + radius * 1.25}l${radius * 1.12} ${-radius * 2.1}h${-radius * 2.24}Z`}
         />
       );
     case 'teal':
@@ -86,11 +84,14 @@ export function PositionHistory({
   selectedWeek,
   mode,
   chartSeason,
-  onChooseClub,
+  botolaComparison,
   focus,
   comparisons,
   onAddComparison,
   onRemoveComparison,
+  roundControls,
+  renderShare,
+  rangeSelection,
 }: PositionHistoryProps) {
   const t = useTranslations('standingsTracker');
   const { number } = useFormatter();
@@ -105,7 +106,8 @@ export function PositionHistory({
   const plot = useRef<SVGSVGElement>(null);
   const comparisonPicker = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
-  const [range, setRange] = useState<'recent' | 'whole'>('recent');
+  const [localRange, setLocalRange] = useState<'recent' | 'whole'>('recent');
+  const range = rangeSelection?.value ?? localRange;
   const [probe, setProbe] = useState<Probe>(null);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState(false);
@@ -156,9 +158,10 @@ export function PositionHistory({
   const restrictedTeams = teams.filter(
     ({ id: teamId }) => !selected.some(({ team }) => team.id === teamId),
   );
-  const clubLimit = (chartSeason ? BOTOLA_POSITION_HISTORY_STYLES : POSITION_HISTORY_STYLES).length;
+  const clubLimit = POSITION_HISTORY_STYLES.length;
   const recentLabel = t(chartSeason ? 'lastEightMatchweeks' : 'lastEightWeeks');
-  const rangeLabel = range === 'recent' ? recentLabel : t('fullSeason');
+  const fullSeasonLabel = rangeSelection && chartSeason ? t('v3.seasonToDate') : t('fullSeason');
+  const rangeLabel = range === 'recent' ? recentLabel : fullSeasonLabel;
   const guideRanks = Array.from({ length: max - min + 1 }, (_, i) => min + i).filter(
     (rank) => !chartSeason || max - min < 10 || rank === min || rank === max || rank % 2 === 0,
   );
@@ -210,12 +213,18 @@ export function PositionHistory({
     const clubId = Number(value);
     onAddComparison(clubId);
     if (selected.length === clubLimit - 1) {
-      requestAnimationFrame(() => document.getElementById(`${id}-remove-${clubId}`)?.focus());
+      requestAnimationFrame(() => {
+        if (botolaComparison) {
+          document.getElementById(`${id}-club-${clubId}`)?.querySelector('select')?.focus();
+        } else {
+          document.getElementById(`${id}-remove-${clubId}`)?.focus();
+        }
+      });
     }
   }
 
   function removeComparison(clubId: number) {
-    onRemoveComparison(clubId);
+    onRemoveComparison?.(clubId);
     requestAnimationFrame(() => comparisonPicker.current?.querySelector('select')?.focus());
   }
 
@@ -257,11 +266,13 @@ export function PositionHistory({
       ariaLabel={t('chartRange')}
       onChange={(value) => {
         setProbe(null);
-        setRange(value === 'whole' ? 'whole' : 'recent');
+        const nextRange = value === 'whole' ? 'whole' : 'recent';
+        if (rangeSelection) rangeSelection.onChange(nextRange);
+        else setLocalRange(nextRange);
       }}
     >
       <option value="recent">{recentLabel}</option>
-      <option value="whole">{t('fullSeason')}</option>
+      <option value="whole">{fullSeasonLabel}</option>
     </PeriodSelect>
   );
   const comparisonSelect = selected.length < clubLimit && restrictedTeams.length > 0 && (
@@ -283,138 +294,128 @@ export function PositionHistory({
       </PeriodSelect>
     </div>
   );
-  function clubLegend(clubs: typeof selected) {
-    return (
-      <ul className="tracker-chart-legend">
-        {clubs.map(({ team, primary, style }) => {
-          const symbol = (
-            <svg
-              className="tracker-chart-key"
-              data-tracker-style={style}
-              viewBox="0 0 42 16"
-              aria-hidden="true"
-            >
-              <path className="tracker-chart-line" d="M2 8H40" />
-              <g className="tracker-chart-marker">{clubMarker(style, 21, 8, 3.15)}</g>
-            </svg>
-          );
-          return (
-            <li key={team.id} data-tracker-club={team.id}>
-              {chartSeason || primary ? (
-                <span className="tracker-chart-selected">
-                  {symbol}
-                  <TeamMark
-                    className="mark"
-                    size={20}
-                    teamId={team.id}
-                    src={team.logoUrl}
-                    name={team.name}
-                  />
-                  <bdi data-chart-image-text>{team.name}</bdi>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  id={`${id}-remove-${team.id}`}
-                  className="tracker-chart-remove"
-                  aria-label={t('removeComparison', { club: team.name })}
-                  onClick={() => removeComparison(team.id)}
-                >
-                  {symbol}
-                  <bdi>{team.name}</bdi>
-                  <X aria-hidden="true" size={14} />
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
+  const legend = (
+    <ul className="tracker-chart-legend">
+      {selected.map(({ team, primary, style }) => {
+        const symbol = (
+          <svg
+            className="tracker-chart-key"
+            data-tracker-style={style}
+            viewBox="0 0 42 16"
+            aria-hidden="true"
+          >
+            <path className="tracker-chart-line" d="M2 8H40" />
+            <g className="tracker-chart-marker">{clubMarker(style, 21, 8, 3.15)}</g>
+          </svg>
+        );
+        return (
+          <li key={team.id} data-tracker-club={team.id}>
+            {chartSeason || primary ? (
+              <span className="tracker-chart-selected">
+                {symbol}
+                <TeamMark
+                  className="mark"
+                  size={20}
+                  teamId={team.id}
+                  src={team.logoUrl}
+                  name={team.name}
+                />
+                <bdi data-chart-image-text>{team.name}</bdi>
+              </span>
+            ) : (
+              <button
+                type="button"
+                id={`${id}-remove-${team.id}`}
+                className="tracker-chart-remove"
+                aria-label={t('removeComparison', { club: team.name })}
+                onClick={() => removeComparison(team.id)}
+              >
+                {symbol}
+                <bdi>{team.name}</bdi>
+                <X aria-hidden="true" size={14} />
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 
-  const currentRanks = visibleWeeks[last].ranks;
-  const clubGroups: Record<
-    'chartTopFour' | 'chartBottomFour' | 'chartOtherClubs',
-    typeof selected
-  > = {
-    chartTopFour: [],
-    chartBottomFour: [],
-    chartOtherClubs: [],
+  const presetLabels = {
+    top: t('chartTopFour'),
+    bottom: t('chartBottomFour'),
+    custom: t('chartCustom'),
   };
-  if (chartSeason) {
-    for (const club of selected) {
-      const rank = currentRanks[club.team.id];
-      if (rank != null && rank <= BOTOLA_COMPARISON_GROUP_SIZE) {
-        clubGroups.chartTopFour.push(club);
-      } else if (rank != null && rank > teams.length - BOTOLA_COMPARISON_GROUP_SIZE) {
-        clubGroups.chartBottomFour.push(club);
-      } else {
-        clubGroups.chartOtherClubs.push(club);
-      }
-    }
-  }
 
   return (
     <>
-      {chartSeason && onChooseClub && (
+      {chartSeason && botolaComparison && (
         <div className="tracker-chart-toolbar">
-          <details className="tracker-chart-club-menu">
-            <summary>
-              {t('chooseChartClubs')}
-              <ChevronDown aria-hidden="true" size={16} />
-            </summary>
-            <div className="tracker-chart-club-editor">
-              <div className="tracker-chart-primary-picker">
-                <span id={`${id}-focus-club`}>{t('focusClub')}</span>
-                <PeriodSelect
-                  value={String(focus.id)}
-                  display={teamsById.get(focus.id)?.name ?? ''}
-                  labelledBy={`${id}-focus-club`}
-                  onChange={(value) => onChooseClub(Number(value))}
-                >
-                  {teams.map(({ id: candidateId, name }) => (
-                    <option key={candidateId} value={candidateId}>
-                      {name}
-                    </option>
-                  ))}
-                </PeriodSelect>
-              </div>
-              {comparisonSelect}
-              {selected
-                .filter(({ primary }) => !primary)
-                .map(({ team }) => (
-                  <button
-                    type="button"
-                    key={team.id}
-                    id={`${id}-remove-${team.id}`}
-                    className="tracker-chart-remove"
-                    aria-label={t('removeComparison', { club: team.name })}
-                    onClick={() => removeComparison(team.id)}
-                  >
-                    <bdi>{team.name}</bdi>
-                    <X aria-hidden="true" size={14} />
-                  </button>
-                ))}
-            </div>
-          </details>
+          <div className="tracker-chart-preset">
+            <PeriodSelect
+              value={botolaComparison.preset}
+              display={presetLabels[botolaComparison.preset]}
+              ariaLabel={t('chartClubComparison')}
+              onChange={(value) => {
+                const preset = BOTOLA_COMPARISON_PRESETS.find((candidate) => candidate === value);
+                if (preset) botolaComparison.onPresetChange(preset);
+              }}
+            >
+              {BOTOLA_COMPARISON_PRESETS.map((preset) => (
+                <option key={preset} value={preset}>
+                  {presetLabels[preset]}
+                </option>
+              ))}
+            </PeriodSelect>
+          </div>
           {rangePicker}
-          <button
-            type="button"
-            className="tracker-chart-share"
-            disabled={sharing}
-            onClick={shareChart}
-          >
-            <Share2 aria-hidden="true" size={16} />
-            {t('shareChart')}
-          </button>
-          {shareError && !chartImage && (
+          {roundControls}
+          {renderShare ? (
+            renderShare(visibleWeeks[0].number)
+          ) : (
+            <button
+              type="button"
+              className="tracker-chart-share"
+              disabled={sharing}
+              onClick={shareChart}
+            >
+              <Share2 aria-hidden="true" size={16} />
+              {t('shareChart')}
+            </button>
+          )}
+          {!renderShare && shareError && !chartImage && (
             <p className="tracker-chart-share-error" role="alert">
               {t('shareChartError')}
             </p>
           )}
         </div>
       )}
-      {chartSeason && (
+      {botolaComparison?.preset === 'custom' && (
+        <div className="tracker-chart-club-editor">
+          {selected.map(({ team, style }, index) => (
+            <div className="tracker-chart-slot" id={`${id}-club-${team.id}`} key={style}>
+              <PeriodSelect
+                value={String(team.id)}
+                display={team.name}
+                ariaLabel={t('chartClubSlot', { number: index + 1 })}
+                onChange={(value) => botolaComparison.onReplaceClub(team.id, Number(value))}
+              >
+                {teams
+                  .filter(
+                    (candidate) => candidate.id === team.id || restrictedTeams.includes(candidate),
+                  )
+                  .map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.name}
+                    </option>
+                  ))}
+              </PeriodSelect>
+            </div>
+          ))}
+          {comparisonSelect}
+        </div>
+      )}
+      {chartSeason && !renderShare && (
         <dialog
           ref={shareDialog}
           className="tracker-share-dialog"
@@ -498,26 +499,8 @@ export function PositionHistory({
         </header>
 
         <div className="tracker-chart-controls">
-          {chartSeason ? (
-            <div className="tracker-chart-legend-groups">
-              {Object.entries(clubGroups).map(
-                ([label, clubs]) =>
-                  clubs.length > 0 && (
-                    <div className="tracker-chart-legend-group" key={label}>
-                      <span className="tracker-chart-legend-title" data-chart-image-text>
-                        {t(label)}
-                      </span>
-                      {clubLegend(clubs)}
-                    </div>
-                  ),
-              )}
-            </div>
-          ) : (
-            <>
-              {clubLegend(selected)}
-              {comparisonSelect}
-            </>
-          )}
+          {legend}
+          {!chartSeason && comparisonSelect}
         </div>
 
         <div className="tracker-chart-plot">

@@ -1,9 +1,6 @@
 import type { Locale } from '../i18n/config';
-import {
-  BOTOLA_COMPETITION_HUB,
-  BOTOLA_LEGACY_AR_HUB,
-  BOTOLA_LEGACY_PUBLIC_HUBS,
-} from './botola-calendar-urls';
+import { BOTOLA_LEGACY_AR_HUB, BOTOLA_LEGACY_PUBLIC_HUBS } from './botola-calendar-urls';
+import { botolaPublicPath, parseBotolaPublicPath } from './botola-public-routes';
 
 export const BOTOLA_URL_SEASON = 2026;
 
@@ -13,8 +10,12 @@ const legacyRoots = {
   en: '/en/competition/morocco/botola-pro/2026/round',
 } satisfies Record<Locale, string>;
 
-export function botolaRoundPath(locale: Locale, round: string | number): string {
-  return `${BOTOLA_COMPETITION_HUB[locale]}/${BOTOLA_URL_SEASON}/round/${round}`;
+export function botolaRoundPath(
+  locale: Locale,
+  round: string | number,
+  season = BOTOLA_URL_SEASON,
+): string {
+  return botolaPublicPath(locale, `/${season}/round/${round}`);
 }
 
 export function botolaRoundRenderer(locale: Locale, round: string): string {
@@ -25,11 +26,15 @@ export function botolaRoundRenderer(locale: Locale, round: string): string {
 
 export function parseBotolaRoundPath(pathname: string) {
   const path = new URL(pathname, 'https://dimascore.invalid').pathname;
+  const publicRoute = parseBotolaPublicPath(path);
+  if (publicRoute) {
+    const [, season, round] = /^\/(\d{4})\/round\/([1-9]\d*)$/.exec(publicRoute.suffix) ?? [];
+    return Number(season) === BOTOLA_URL_SEASON ? { locale: publicRoute.locale, round } : null;
+  }
   for (const [locale, root] of Object.entries(legacyRoots) as [Locale, string][]) {
     const prefixes = [
       `${encodeURI(root)}/`,
       ...BOTOLA_LEGACY_PUBLIC_HUBS.map((hub) => `/${locale}${hub}/${BOTOLA_URL_SEASON}/round/`),
-      botolaRoundPath(locale, ''),
     ];
     for (const prefix of prefixes) {
       if (!path.startsWith(prefix)) continue;

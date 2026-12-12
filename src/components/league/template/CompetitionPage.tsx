@@ -27,6 +27,7 @@ import {
   uniqueDayKeys,
   defaultDayKey,
   buildMatchweekOptions,
+  isListedFixture,
   groupFixturesByDay,
   fixtureDayKey,
   type TableSplit,
@@ -63,6 +64,7 @@ export function LeagueStatsPanel({
   locale: Locale;
   playerCount: number;
   throughLabel: string | null;
+  showMetricHeading?: boolean;
 }) {
   return (
     <StatsBoard {...stats} scorers={mapScorers(topScorers)} assists={mapAssists(topAssists)} />
@@ -73,6 +75,13 @@ export interface CompetitionPageProps {
   locale: Locale;
   competitionId: number;
   competitionName: string;
+  heading?: string;
+  botolaContent?: {
+    identity: string;
+    teams: string;
+    programme?: { href: string; label: string };
+    round?: { previous?: string; next?: string };
+  };
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
@@ -146,6 +155,8 @@ export function CompetitionPage({
   locale,
   competitionId,
   competitionName,
+  heading,
+  botolaContent,
   logoSrc,
   invertLogo,
   countryName,
@@ -205,7 +216,7 @@ export function CompetitionPage({
   const selectedDay = days.includes(day)
     ? day
     : defaultDayKey(patched, timeZone ? now : new Date(), timeZone);
-  const usesMatchweekNavigation = section === 'fixtures';
+  const usesMatchweekNavigation = section === 'fixtures' && !botolaContent?.round;
   const [round, setRound] = useState(selectedMatchweek ?? defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
 
@@ -226,7 +237,7 @@ export function CompetitionPage({
     (usesMatchweekNavigation
       ? matchweeks.find((w) => w.roundNumber === defaultRound)
       : undefined) ??
-    matchweeks[0];
+    (botolaContent?.round ? undefined : matchweeks[0]);
   const fixtureRound = usesMatchweekNavigation ? (currentWeek?.roundNumber ?? defaultRound) : round;
   const tvMatchweek =
     currentWeek && currentWeek.roundNumber > 0 ? currentWeek.roundNumber : undefined;
@@ -239,7 +250,7 @@ export function CompetitionPage({
     const ids = new Set(currentWeek?.fixtureIds ?? []);
     return ids.size > 0
       ? patched.filter((f) => ids.has(f.id))
-      : patched.filter((f) => f.roundNumber === fixtureRound);
+      : patched.filter((f) => f.roundNumber === fixtureRound && isListedFixture(f.statusCode));
   }, [patched, currentWeek, fixtureRound]);
   const weekGroups = useMemo(
     () => groupFixturesByDay(weekFixtures, timeZone),
@@ -314,6 +325,7 @@ export function CompetitionPage({
       <CompetitionIdentity
         competitionId={competitionId}
         name={competitionName}
+        heading={heading}
         logoSrc={logoSrc}
         invertLogo={invertLogo}
         countryName={countryName}
@@ -396,6 +408,11 @@ export function CompetitionPage({
                       />
                     ))
                   )}
+                  {botolaContent && sectionHrefs?.fixtures && dayFixtures.length > 0 && (
+                    <Link href={sectionHrefs.fixtures} className="pl-context-link" prefetch={false}>
+                      {t('viewFixtures')}
+                    </Link>
+                  )}
                 </section>
               </div>
               <div className="pl-side">
@@ -417,10 +434,20 @@ export function CompetitionPage({
                   ) : (
                     <p className="pl-empty">{t('comingSoon')}</p>
                   )}
+                  {botolaContent && sectionHrefs?.standings && standings.length > 0 && (
+                    <Link
+                      href={sectionHrefs.standings}
+                      className="pl-context-link"
+                      prefetch={false}
+                    >
+                      {t('viewStandings')}
+                    </Link>
+                  )}
                 </section>
                 {teamOfWeek}
               </div>
             </div>
+            {botolaContent && <p className="pl-botola-intro">{botolaContent.identity}</p>}
           </div>
         )}
 
@@ -432,7 +459,20 @@ export function CompetitionPage({
             <div className="pl-mobile-top">{rail}</div>
             <div className="pl-layout">
               <div className="pl-main">
-                {usesMatchweekNavigation ? (
+                {botolaContent?.round ? (
+                  <nav className="pl-round-context" aria-label={t('round')}>
+                    {botolaContent.round.previous && (
+                      <Link href={botolaContent.round.previous} prefetch={false}>
+                        {t('prevRound')}
+                      </Link>
+                    )}
+                    {botolaContent.round.next && (
+                      <Link href={botolaContent.round.next} prefetch={false}>
+                        {t('nextRound')}
+                      </Link>
+                    )}
+                  </nav>
+                ) : usesMatchweekNavigation ? (
                   <div className="pl-fixture-tv-toolbar">
                     {currentWeek && (
                       <LeagueMatchweekPicker
@@ -498,6 +538,15 @@ export function CompetitionPage({
                     </div>
                   ))
                 )}
+                {section === 'fixtures' && botolaContent?.programme && (
+                  <Link
+                    href={botolaContent.programme.href}
+                    className="pl-context-link"
+                    prefetch={false}
+                  >
+                    {botolaContent.programme.label}
+                  </Link>
+                )}
               </div>
               <aside className="pl-side pl-aux-desktop">{rail}</aside>
             </div>
@@ -544,6 +593,11 @@ export function CompetitionPage({
                 ) : (
                   <p className="pl-empty">{t('comingSoon')}</p>
                 )}
+                {botolaContent && trackerHref && standings.length > 0 && (
+                  <Link href={trackerHref} className="pl-context-link" prefetch={false}>
+                    {tTracker('title')}
+                  </Link>
+                )}
               </div>
               <aside className="pl-side pl-aux-desktop">{rail}</aside>
             </div>
@@ -562,6 +616,11 @@ export function CompetitionPage({
 
         {!section && (
           <div data-pl-panel="teams">
+            {botolaContent && (
+              <div className="pl-head">
+                <h2>{botolaContent.teams}</h2>
+              </div>
+            )}
             <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
           </div>
         )}

@@ -7,6 +7,7 @@ import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition'
 import { findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { botolaRoundStageLabel } from '@/lib/competitions/botola-page-content';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { competitionAlternates } from './competition-canonical';
@@ -59,7 +60,8 @@ export async function competitionRoundMetadata(
   const { available, indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
   if (!available.has(round)) notFound();
   const label = /^\d+$/.test(round)
-    ? tCup('matchday', { n: Number(round) })
+    ? (botolaRoundStageLabel(competitionId, seasonYear, Number(round), locale) ??
+      tCup('matchday', { n: Number(round) }))
     : localizeRound(round.replace(/-/g, ' '), locale) || round.replace(/-/g, ' ');
   const edition = SINGLE_YEAR_EDITION_IDS.has(competitionId)
     ? editionYearLabel(competitionId, seasonYear)

@@ -2,6 +2,7 @@ import { cacheLife } from 'next/cache';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { fixtures, seasons, standings } from '@/lib/db/schema';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { getLeagueFixtures } from '@/lib/db/queries/league';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { matchHref } from '@/lib/seo/match-slug';
@@ -291,5 +292,10 @@ export async function getStandingsTrackerEdition(
       return null;
     }
   }
-  return edition;
+  if (competitionId !== LEAGUE_IDS.BOTOLA_PRO_1) return edition;
+  // Exact round pages are keyed by the stored number, even though a snapshot can use its label.
+  const roundPageNumbers = [
+    ...new Set(rows.flatMap(({ roundNumber }) => (roundNumber == null ? [] : [roundNumber]))),
+  ];
+  return { ...edition, roundPageNumbers };
 }

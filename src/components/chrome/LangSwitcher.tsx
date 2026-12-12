@@ -1,14 +1,17 @@
 'use client';
 
-import { Suspense, type MouseEvent, type ReactNode } from 'react';
+import { Suspense, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Globe } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { locales, type Locale } from '@/lib/i18n/config';
 import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 import { isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
+import { parseCompetitionPath } from '@/lib/seo/competition-canonical';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 
 const labels: Record<Locale, string> = {
   fr: 'Français',
@@ -20,16 +23,25 @@ function rememberLanguage(language: Locale) {
   document.cookie = `NEXT_LOCALE=${language}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
 }
 
-function TrackerLanguageLinks({ render }: { render: (search: string) => ReactNode }) {
+function LanguageLinksWithSearch({ render }: { render: (search: string) => ReactNode }) {
   const query = useSearchParams().toString();
   return render(query ? `?${query}` : '');
 }
 
-export function LangSwitcher() {
+export function LangSwitcher({ inline = false }: { inline?: boolean }) {
   const t = useTranslations('nav');
   const locale = useLocale();
   const pathname = usePathname() || `/${locale}`;
   const router = useRouter();
+  const [hash, setHash] = useState('');
+  const isBotola =
+    parseCompetitionPath(pathname)?.entry?.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 ||
+    /^\/(?:ar|en|fr)\/league-view\/botola-pro(?:\/|$)/.test(pathname);
+  const keepSearch =
+    isBotola ||
+    isBotolaTrackerPath(pathname) ||
+    pathname === '/ar/botola-tracker-preview' ||
+    /^\/(?:ar|en|fr)\/tv-schedule$/.test(pathname);
 
   function select(event: MouseEvent<HTMLAnchorElement>, language: Locale, href: string) {
     rememberLanguage(language);
@@ -50,7 +62,7 @@ export function LangSwitcher() {
 
   function links(search = '') {
     return locales.map((language) => {
-      const href = localeSwitchPath({ pathname, search, hash: '' }, language);
+      const href = localeSwitchPath({ pathname, search, hash }, language);
       return (
         <Link
           key={language}
@@ -74,6 +86,9 @@ export function LangSwitcher() {
   return (
     <details
       className="relative"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setHash(window.location.hash);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           event.currentTarget.removeAttribute('open');
@@ -81,7 +96,11 @@ export function LangSwitcher() {
       }}
     >
       <summary
-        className={`${buttonVariants({ variant: 'ghost', size: 'sm' })} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'cursor-pointer list-none [&::-webkit-details-marker]:hidden',
+          inline && 'ms-auto flex w-fit',
+        )}
         aria-label={t('language')}
       >
         <Globe className="size-4" aria-hidden="true" />
@@ -89,12 +108,17 @@ export function LangSwitcher() {
       </summary>
       <nav
         aria-label={t('language')}
-        className="absolute end-0 z-50 mt-2 min-w-32 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+        className={cn(
+          'mt-2 min-w-32 rounded-lg bg-popover p-1 text-popover-foreground',
+          inline
+            ? 'border border-border-subtle'
+            : 'absolute end-0 z-50 shadow-md ring-1 ring-foreground/10',
+        )}
         dir="ltr"
       >
-        {isBotolaTrackerPath(pathname) || pathname === '/ar/botola-tracker-preview' ? (
+        {keepSearch ? (
           <Suspense fallback={links()}>
-            <TrackerLanguageLinks render={links} />
+            <LanguageLinksWithSearch render={links} />
           </Suspense>
         ) : (
           links()

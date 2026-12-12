@@ -1,0 +1,142 @@
+.tracker-v3 {
+  --v3-green: #006f4d;
+  --v3-accent: var(--v3-green);
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+html:not([data-theme='light']) .tracker-v3 {
+  --v3-green: #6ddcb4;
+}
+
+.tracker-v3 :is(h2, h3, p) {
+  margin: 0;
+}
+
+.tracker-v3-rounds {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.tracker-v3-rounds select {
+  min-block-size: 36px;
+  max-inline-size: 100%;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  padding-inline: 8px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.pl .tracker-v3-rounds button {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 36px;
+  min-inline-size: 36px;
+  border-radius: 5px;
+}
+
+.tracker-v3-rounds button:not(:disabled):hover {
+  background: var(--hover);
+}
+
+.tracker-v3-rounds button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tracker-v3-summary-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.tracker-v3-cutoff,
+.tracker-v3-data-note {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tracker-v3-data-note {
+  padding: 0 var(--card-inset, 14px) 8px;
+}
+
+.tracker-v3-data,
+.tracker-v3-results {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 8px);
+  background: var(--surface);
+}
+
+.tracker-v3-data summary,
+.tracker-v3-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 8px var(--card-inset, 14px);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.tracker-v3-data summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.tracker-v3-data summary::-webkit-details-marker {
+  display: none;
+}
+
+.tracker-v3-data[open] summary svg {
+  transform: rotate(45deg);
+}
+
+.tracker-v3-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.tracker-v3-table :is(th, td) {
+  border-block-start: 1px solid var(--line);
+  padding: 7px 6px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.tracker-v3-table :is(th, td):not(:first-child) {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tracker-v3-table th[scope='col'] {
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.tracker-v3-results {
+  color: var(--v3-accent);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 460px) {
+  .tracker-v3 .tracker-chart-toolbar .tracker-v3-rounds {
+    margin-inline-start: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .tracker-v3-rounds :is(select, button) {
+    min-block-size: 44px;
+  }
+}

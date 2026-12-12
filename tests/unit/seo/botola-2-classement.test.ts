@@ -99,8 +99,8 @@ describe('botola 2 classement hubs', () => {
       '/en/competition/morocco/botola-2#standings',
     );
     expect(botola2CompetitionFixturesHref('ar')).toBe('/ar/competition/morocco/botola-2#المباريات');
-    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/competition/morocco/botola-pro');
-    expect(botolaClassementPath('fr')).toBe('/fr/competition/morocco/botola-pro/standings');
+    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/football/maroc/botola-pro');
+    expect(botolaClassementPath('fr')).toBe('/fr/football/maroc/botola-pro/classement');
   });
 });
 

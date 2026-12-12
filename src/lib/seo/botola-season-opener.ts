@@ -38,9 +38,9 @@ export function botolaSeasonOpenerPath(locale: Locale): string {
 export function botolaSeasonOpenerHreflang(baseUrl: string): Record<string, string> {
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = `${baseUrl}${botolaSeasonOpenerPath(loc)}`;
+    languages[loc] = new URL(botolaSeasonOpenerPath(loc), baseUrl).href;
   }
-  languages['x-default'] = `${baseUrl}${botolaSeasonOpenerPath(defaultLocale)}`;
+  languages['x-default'] = new URL(botolaSeasonOpenerPath(defaultLocale), baseUrl).href;
   return languages;
 }
 
