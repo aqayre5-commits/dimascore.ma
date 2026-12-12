@@ -1,4 +1,6 @@
+import { logoInitials } from '@/lib/logos/initials';
 import { positionSegments, smoothPositionPath } from './position-history-model';
+import { loadTrackerShareCrests } from './tracker-share-crests';
 
 export const trackerShareFormats = {
   portrait: { width: 1080, height: 1350, ratio: '4:5' },
@@ -19,7 +21,7 @@ interface SharePoint {
 interface ShareClub {
   id: number;
   name: string;
-  color: string;
+  color?: string;
   dash?: string;
   snapshots: readonly SharePoint[];
 }
@@ -32,7 +34,6 @@ export interface TrackerShareSnapshot {
   selectedRound: number;
   firstRound?: number;
   rtlTimeline?: boolean;
-  smoothRank?: boolean;
   maxRound: number;
   rankCount: number;
   cutoff: string;
@@ -43,21 +44,21 @@ export interface TrackerShareSnapshot {
 }
 
 const brand = {
-  green: '#075132',
-  red: '#cd1225',
-  ink: '#151b17',
-  muted: '#4f5e55',
-  grid: '#d7e2da',
-  highlight: '#eaf4ed',
+  background: '#141917',
+  surface: '#1a201f',
+  ink: '#eef2f0',
+  muted: '#aebbb6',
+  border: '#687972',
+  grid: '#343e3a',
 } as const;
 
 const labels = {
   ar: {
     league: 'البطولة الاحترافية',
     rank: 'تطور الترتيب',
+    chartTitle: 'تطور ترتيب البطولة الاحترافية',
     points: 'مجموع النقاط',
-    rankUnit: 'المركز',
-    pointsUnit: 'النقاط',
+    roundAxis: 'الجولة',
     noValues: 'لا تتوفر بيانات',
     demo: 'بيانات توضيحية',
     gap: 'انقطاع الخط يعني غياب البيانات',
@@ -69,9 +70,9 @@ const labels = {
   fr: {
     league: 'Botola Pro',
     rank: 'Évolution du classement',
+    chartTitle: 'Classement de la Botola Pro',
     points: 'Points cumulés',
-    rankUnit: 'Rang',
-    pointsUnit: 'Points',
+    roundAxis: 'Journée',
     noValues: 'Données indisponibles',
     demo: 'Données illustratives',
     gap: 'Les interruptions signalent des données manquantes',
@@ -83,9 +84,9 @@ const labels = {
   en: {
     league: 'Botola Pro',
     rank: 'Standings progression',
+    chartTitle: 'Botola Pro Standings Tracker',
     points: 'Cumulative points',
-    rankUnit: 'Rank',
-    pointsUnit: 'Points',
+    roundAxis: 'Matchweek',
     noValues: 'Data unavailable',
     demo: 'Illustrative data',
     gap: 'Breaks indicate missing data',
@@ -166,7 +167,8 @@ function cutoffLine(snapshot: TrackerShareSnapshot) {
 }
 
 interface ShareAssets {
-  emblem: string;
+  flag?: string;
+  crests?: ReadonlyMap<number, string>;
   latin: string;
   latinExtended: string;
   arabicCore?: string;
@@ -198,63 +200,8 @@ function fileStem(snapshot: TrackerShareSnapshot, format: TrackerShareFormat) {
   return `botola-pro-${snapshot.seasonStart}-round-${snapshot.selectedRound}-${snapshot.metric}-${snapshot.locale}-${format}`;
 }
 
-interface Artboard {
-  width: number;
-  height: number;
-  margin: number;
-  logo: number;
-  titleY: number;
-  titleSize: number;
-  subtitleY: number;
-  subtitleSize: number;
-  seasonY: number;
-  legendY: number;
-  chartTop: number;
-  chartBottom: number;
-  textSize: number;
-  changedNoteY: number | null;
-  footerY: number;
-}
-
-function artboard(format: TrackerShareFormat): Artboard {
-  const { width, height } = trackerShareFormats[format];
-  if (format === 'landscape')
-    return {
-      width,
-      height,
-      margin: 54,
-      logo: 45,
-      titleY: 110,
-      titleSize: 42,
-      subtitleY: 146,
-      subtitleSize: 27,
-      seasonY: 177,
-      legendY: 213,
-      chartTop: 257,
-      chartBottom: 519,
-      textSize: 18,
-      changedNoteY: null,
-      footerY: 600,
-    };
-  const portrait = format !== 'square';
-  return {
-    width,
-    height,
-    margin: 68,
-    logo: 61,
-    titleY: portrait ? 173 : 150,
-    titleSize: portrait ? 55 : 49,
-    subtitleY: portrait ? 224 : 194,
-    subtitleSize: 34,
-    seasonY: portrait ? 268 : 234,
-    legendY: portrait ? 331 : 288,
-    chartTop: portrait ? 412 : 356,
-    chartBottom: height - (portrait ? 235 : 204),
-    textSize: 25,
-    changedNoteY: height - (portrait ? 121 : 117),
-    footerY: height - 46,
-  };
-}
+// Keep the chart card at its reference proportions inside every output frame.
+const artboard = { width: 1388, height: 944, top: 252, bottom: 798 } as const;
 
 function axis(snapshot: TrackerShareSnapshot, values: readonly number[]) {
   if (snapshot.metric === 'rank') {
@@ -278,17 +225,17 @@ function axis(snapshot: TrackerShareSnapshot, values: readonly number[]) {
   };
 }
 
-const seriesDefaults = ['#006747', '#a71a32', '#334bc0'] as const;
-const dashDefaults = ['', '14 8', '5 8'] as const;
+const seriesDefaults = ['#90a3ff', '#ffad57', '#ad70ca', '#62d6c5'] as const;
+const dashDefaults = ['', '17 7', '5 9', '16 7 2 7'] as const;
 
 function seriesColor(club: ShareClub, index: number) {
-  return /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(club.color)
+  return club.color && /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(club.color)
     ? club.color
     : seriesDefaults[index % seriesDefaults.length];
 }
 
 function seriesDash(club: ShareClub, index: number) {
-  return club.dash && /^[\d. ,]+$/.test(club.dash)
+  return club.dash !== undefined && /^[\d. ,]*$/.test(club.dash)
     ? club.dash
     : dashDefaults[index % dashDefaults.length];
 }
@@ -302,158 +249,157 @@ function trackerValue(snapshot: TrackerShareSnapshot, entry: SharePoint | undefi
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+function seriesMarker(x: number, y: number, radius: number, color: string, index: number) {
+  const paint = `fill="${brand.surface}" stroke="${color}" stroke-width="${radius * 0.42}" stroke-linejoin="round"`;
+  switch (index) {
+    case 1:
+      return `<rect x="${x - radius * 0.8}" y="${y - radius * 0.8}" width="${radius * 1.6}" height="${radius * 1.6}" rx="1.5" ${paint}/>`;
+    case 2:
+      return `<path d="M${x} ${y - radius}l${radius} ${radius * 1.8}h-${radius * 2}Z" ${paint}/>`;
+    case 3:
+      return `<path d="M${x} ${y - radius}l${radius} ${radius}l-${radius} ${radius}l-${radius} -${radius}Z" ${paint}/>`;
+    default:
+      return `<circle cx="${x}" cy="${y}" r="${radius}" ${paint}/>`;
+  }
+}
+
 export function renderTrackerShareSvg(
   snapshot: TrackerShareSnapshot,
   format: TrackerShareFormat,
   assets: ShareAssets,
 ) {
-  const frame = artboard(format);
-  const { height, width, margin, textSize } = frame;
+  const output = trackerShareFormats[format];
+  const { width, height, top, bottom } = artboard;
   const copy = labels[snapshot.locale];
   const rtl = snapshot.locale === 'ar';
-  const rtlTimeline = snapshot.rtlTimeline === true;
-  const contentRight = width - margin;
-  const start = rtl ? contentRight : margin;
-  const rankLabelSpace = Math.round(textSize * 2);
-  const left = rtlTimeline ? margin : margin + rankLabelSpace;
-  const right = rtlTimeline ? contentRight - rankLabelSpace : contentRight;
-  const chartWidth = right - left;
-  const axisX = rtlTimeline ? right + 13 : left - 13;
-  const chartHeight = frame.chartBottom - frame.chartTop;
-  const cutoff = cutoffLine(snapshot);
-  const localeDirection = rtl ? 'rtl' : 'ltr';
+  const rtlTimeline = snapshot.rtlTimeline ?? rtl;
+  const left = rtlTimeline ? 80 : 101;
+  const right = rtlTimeline ? width - 101 : width - 80;
+  const axisX = rtlTimeline ? right + 17 : left - 17;
   const firstRound = trackerShareFirstRound(snapshot);
   const lastRound = snapshot.selectedRound;
   const roundCount = lastRound - firstRound + 1;
-  const smoothRank = snapshot.metric === 'rank' && snapshot.smoothRank === true;
-  const series = snapshot.clubs.map((club, i) => {
+  const series = snapshot.clubs.map((club, index) => {
     const snapshots = new Map(club.snapshots.map((entry) => [entry.round, entry]));
-    const values = Array.from({ length: roundCount }, (_, index) =>
-      trackerValue(snapshot, snapshots.get(firstRound + index)),
+    const values = Array.from({ length: roundCount }, (_, offset) =>
+      trackerValue(snapshot, snapshots.get(firstRound + offset)),
     );
-    return { club, values, color: seriesColor(club, i), dash: seriesDash(club, i) };
+    return { club, values, color: seriesColor(club, index), dash: seriesDash(club, index) };
   });
   const values = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
   );
   const domain = axis(snapshot, values);
   const plotX = (round: number) => {
-    if (roundCount === 1) return left + chartWidth / 2;
-    const offset = ((round - firstRound) * chartWidth) / (roundCount - 1);
+    if (roundCount === 1) return (left + right) / 2;
+    const offset = ((round - firstRound) * (right - left)) / (roundCount - 1);
     return rtlTimeline ? right - offset : left + offset;
   };
   const plotY = (value: number) => {
-    if (domain.min === domain.max) return frame.chartTop + chartHeight / 2;
-    const fraction =
-      snapshot.metric === 'rank'
-        ? (value - domain.min) / (domain.max - domain.min)
-        : (domain.max - value) / (domain.max - domain.min);
-    return frame.chartTop + fraction * chartHeight;
+    if (domain.min === domain.max) return (top + bottom) / 2;
+    const offset = ((value - domain.min) * (bottom - top)) / (domain.max - domain.min);
+    return snapshot.metric === 'rank' ? top + offset : bottom - offset;
   };
-  const title = trackerShareDescription(snapshot);
 
-  function text(
-    textValue: string | number,
+  function label(
+    value: string | number,
     x: number,
     y: number,
-    options: {
-      size?: number;
-      weight?: number;
-      color?: string;
-      anchor?: 'start' | 'middle' | 'end';
-      direction?: 'rtl' | 'ltr';
-      maxWidth?: number;
-    } = {},
+    anchor: 'start' | 'middle' | 'end' = 'start',
+    direction: 'ltr' | 'rtl' = 'ltr',
   ) {
-    const size = options.size ?? textSize;
-    const compressed =
-      options.maxWidth && [...String(textValue)].length * size * 0.72 > options.maxWidth;
-    return `<text x="${x}" y="${y}" fill="${options.color ?? brand.ink}" font-size="${size}" font-weight="${options.weight ?? 400}" text-anchor="${options.anchor ?? 'start'}" direction="${options.direction ?? localeDirection}" unicode-bidi="embed"${compressed ? ` textLength="${options.maxWidth}" lengthAdjust="spacingAndGlyphs"` : ''}>${xml(textValue)}</text>`;
+    return `<text x="${x}" y="${y}" text-anchor="${anchor}" direction="${direction}" unicode-bidi="embed">${xml(value)}</text>`;
   }
 
-  const wordmarkY = frame.logo + 17;
-  const logo = `<image x="${margin}" y="15" width="${frame.logo}" height="${frame.logo}" href="${xml(assets.emblem)}"/>`;
-  const wordmark = `<text x="${margin + frame.logo + 13}" y="${wordmarkY}" direction="ltr" font-family="TrackerLatin,Arial,sans-serif" font-size="${frame.logo * 0.67}" font-weight="700"><tspan fill="${brand.green}">Dima</tspan><tspan fill="${brand.red}">Score</tspan></text>`;
-  const legendWidth = (width - 2 * margin) / Math.max(1, series.length);
+  const heading = snapshot.metric === 'rank' ? copy.chartTitle : copy.points;
+  const title = `${heading} ${ltr(snapshot.season)} | ${ltr('DimaScore')}`;
+  const titleX = rtl ? width - 50 : 50;
+  const titleWidth =
+    snapshot.metric === 'rank' ? { ar: 1085, fr: 978, en: 1040 }[snapshot.locale] : 825;
+  const flagX = rtl ? titleX - titleWidth - 71 : titleX + titleWidth + 16;
+  const titleMarkup = `<text x="${titleX}" y="101" font-size="46" font-weight="400" textLength="${titleWidth}" lengthAdjust="spacingAndGlyphs" direction="${rtl ? 'rtl' : 'ltr'}" unicode-bidi="embed">${xml(title)}</text>`;
+  const flag = assets.flag
+    ? `<image x="${flagX}" y="67" width="55" height="37" clip-path="url(#morocco-flag)" href="${xml(assets.flag)}"/>`
+    : '';
   const legend = series
-    .map(({ club, values: entries, color, dash }, index) => {
-      const column = rtl ? series.length - 1 - index : index;
-      const x = margin + legendWidth * column;
-      const value = entries.at(-1) ?? '—';
-      const legendLabel = `${club.name} · ${ltr(value)}`;
-      const textX = rtl ? x + legendWidth - 17 : x + 9;
-      return `${text(legendLabel, textX, frame.legendY, { size: textSize, weight: 700, maxWidth: legendWidth - 29 })}<path d="M${x + 9} ${frame.legendY + 13}h${legendWidth - 25}" fill="none" stroke="${color}" stroke-width="4"${dashAttribute(dash)}/>`;
+    .map(({ club, color, dash }, index) => {
+      const x = rtl ? width - 50 - index * 129 : 50 + index * 129;
+      const direction = rtl ? -1 : 1;
+      const lineEndX = x + 54 * direction;
+      const crestX = x + 85 * direction;
+      const crest = assets.crests?.get(club.id);
+      const initials = logoInitials({ name: club.name, locale: snapshot.locale }).initials;
+      const crestMarkup = crest
+        ? `<image x="${crestX - 21}" y="143" width="42" height="42" href="${xml(crest)}"/>`
+        : `<circle cx="${crestX}" cy="164" r="19" fill="${brand.background}" stroke="${color}"/><g font-size="14">${label(initials, crestX, 170, 'middle', rtl ? 'rtl' : 'ltr')}</g>`;
+      return `<g data-club-legend="${club.id}"><title>${xml(club.name)}</title><path d="M${x} 164H${lineEndX}" stroke="${color}" stroke-width="4" stroke-linecap="round"${dashAttribute(dash)}/>${seriesMarker(x + 27 * direction, 164, 5, color, index)}${crestMarkup}</g>`;
     })
     .join('');
   const axisRows = domain.ticks
-    .map((tick) => {
-      const y = plotY(tick);
-      return `<path d="M${left} ${y}H${right}" stroke="${brand.grid}"/>${text(tick, axisX, y + 6, { direction: 'ltr', anchor: rtlTimeline ? 'start' : 'end', size: textSize * 0.84, color: brand.muted })}`;
+    .filter(
+      (value) =>
+        snapshot.metric !== 'rank' || value === 1 || value % 2 === 0 || value === domain.max,
+    )
+    .map((value) => {
+      const y = plotY(value);
+      return `<path d="M${left} ${y}H${right}" stroke="${brand.grid}" stroke-width="2"/>${label(value, axisX, y + 9, rtlTimeline ? 'start' : 'end')}`;
     })
     .join('');
-  const tickStep = Math.max(1, Math.ceil(roundCount / 10));
+  const step = Math.max(1, Math.ceil(roundCount / 14));
   const xTicks = Array.from({ length: roundCount }, (_, index) => firstRound + index).filter(
-    (round, index) =>
-      round === lastRound ||
-      (index % tickStep === 0 && (lastRound - round >= tickStep || roundCount < 4)),
+    (round, index) => round === lastRound || (index % step === 0 && lastRound - round >= step),
   );
-  const weekPrefix = { en: 'MW', fr: 'J', ar: '' }[snapshot.locale];
   const rounds = xTicks
-    .map((round) =>
-      text(weekPrefix + round, plotX(round), frame.chartBottom + textSize * 1.42, {
-        direction: 'ltr',
-        anchor: 'middle',
-        size: textSize * 0.84,
-        color: round === lastRound ? brand.green : brand.muted,
-        weight: round === lastRound ? 700 : 400,
-      }),
-    )
+    .map((round) => {
+      const x = plotX(round);
+      return `<path d="M${x} ${bottom}v12" stroke="${brand.border}" stroke-width="2"/>${label(round, x, bottom + 46, 'middle')}`;
+    })
     .join('');
   const tracks = series
-    .map(({ club, values: entries, color, dash }) => {
-      const points = entries.map((value, index) =>
-        value === null ? null : ([plotX(firstRound + index), plotY(value)] as const),
+    .map(({ club, values: entries, color, dash }, index) => {
+      const points = entries.map((value, offset) =>
+        value === null ? null : ([plotX(firstRound + offset), plotY(value)] as const),
       );
-      const path = positionSegments(points)
+      const segments = positionSegments(points);
+      const path = segments
         .map((segment) =>
-          smoothRank
+          snapshot.metric === 'rank'
             ? smoothPositionPath(segment)
             : segment
-                .map(([x, y], index) => `${index ? 'L' : 'M'} ${x.toFixed(2)} ${y.toFixed(2)}`)
+                .map(([x, y], offset) => `${offset ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`)
                 .join(' '),
         )
         .join(' ');
-      const dots = points.map((point, index) => {
-        if (!point) return '';
-        const [x, y] = point;
-        return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${index + 1 === roundCount ? 6 : 3.5}" fill="${color}" stroke="white" stroke-width="1.5"/>`;
-      });
-      return `<g data-club="${xml(club.id)}"><path d="${path}" fill="none" stroke="${color}" stroke-width="${format === 'landscape' ? 3.5 : 5}" stroke-linecap="round" stroke-linejoin="round"${dashAttribute(dash)}/>${dots.join('')}</g>`;
+      const markers = segments
+        .flatMap((segment, offset) =>
+          segment.length === 1 || offset === segments.length - 1 ? segment.slice(-1) : [],
+        )
+        .map(([x, y]) => seriesMarker(x, y, 9, color, index))
+        .join('');
+      return `<g data-club="${club.id}"><path d="${path}" fill="none" stroke="${color}" stroke-width="${index === 0 ? 6 : 5.5}" stroke-linecap="round" stroke-linejoin="round"${dashAttribute(dash)}/>${markers}</g>`;
     })
     .join('');
-  const footerSize = format === 'landscape' ? 17 : 24;
-  return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="${snapshot.locale}" role="img" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-<title>${xml(title)}</title><desc>${xml(`${cutoff} · ${copy.gap} · ${snapshot.sourceHref}`)}</desc>
+  const description = `${cutoffLine(snapshot)} · ${copy.gap} · ${snapshot.sourceHref}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="${snapshot.locale}" role="img" width="${output.width}" height="${output.height}" viewBox="0 0 ${output.width} ${output.height}">
+<title>${xml(trackerShareDescription(snapshot))}</title><desc>${xml(description)}</desc>
+<rect width="100%" height="100%" fill="${brand.background}"/>
+<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">
 <style>${exportFontStyle(assets)}</style>
-<rect width="${width}" height="${height}" fill="white"/>
-<path d="M0 0H${width}V8H0Z" fill="${brand.green}"/><path d="M${width * 0.84} 0H${width}V8H${width * 0.84}Z" fill="${brand.red}"/>
-<g font-family="${rtl ? 'TrackerArabic,TrackerLatin' : 'TrackerLatin'},Arial,sans-serif">
-${logo}${wordmark}
-${snapshot.isDemo ? text(copy.demo, width - margin, wordmarkY, { size: textSize, color: brand.muted, anchor: rtl ? 'start' : 'end', weight: 700 }) : ''}
-${text(copy.league, start, frame.titleY, { size: frame.titleSize, weight: 700 })}
-${text(copy[snapshot.metric], start, frame.subtitleY, { size: frame.subtitleSize })}
-${text(seasonLine(snapshot), start, frame.seasonY, { color: brand.muted })}
+<defs><clipPath id="morocco-flag"><rect x="${flagX}" y="67" width="55" height="37" rx="4"/></clipPath></defs>
+<rect x="16" y="26" width="${width - 42}" height="${height - 47}" rx="16" fill="${brand.surface}" stroke="${brand.border}" stroke-width="2"/>
+<g font-family="${rtl ? 'TrackerArabic,TrackerLatin' : 'TrackerLatin'},Arial,sans-serif" font-size="28" fill="${brand.ink}">
+${titleMarkup}${flag}
 ${legend}
-${text(snapshot.metric === 'rank' ? copy.rankUnit : copy.pointsUnit, rtlTimeline ? right : left, frame.chartTop - 11, { direction: localeDirection, anchor: rtlTimeline === rtl ? 'start' : 'end', size: Math.round(textSize * 0.88), color: brand.muted })}
-<rect x="${plotX(lastRound) - 10}" y="${frame.chartTop - 7}" width="20" height="${chartHeight + 14}" rx="9" fill="${brand.highlight}"/>
+<g fill="${brand.muted}">
 ${axisRows}
-${values.length ? tracks : text(copy.noValues, (left + right) / 2, frame.chartTop + chartHeight / 2, { anchor: 'middle', color: brand.muted, weight: 700 })}
+<path d="M${left} ${bottom}H${right}" stroke="${brand.border}" stroke-width="2"/>
 ${rounds}
-${frame.changedNoteY ? text(copy.gap, start, frame.changedNoteY, { size: textSize * 0.83, color: brand.muted }) : ''}
-<path d="M${margin} ${frame.footerY - 24}H${contentRight}" stroke="${brand.grid}"/>
-${text('dimascore.ma', margin, frame.footerY, { direction: 'ltr', size: footerSize, color: brand.green, weight: 700 })}
-${text(cutoff, contentRight, frame.footerY, { anchor: rtl ? 'start' : 'end', size: footerSize, color: brand.muted })}
+${label(copy.roundAxis, (left + right) / 2, 884, 'middle', rtl ? 'rtl' : 'ltr')}
+${snapshot.isDemo ? label(copy.demo, rtl ? 52 : width - 52, 884, 'end', rtl ? 'rtl' : 'ltr') : ''}
 </g>
+${values.length ? tracks : label(copy.noValues, (left + right) / 2, (top + bottom) / 2, 'middle', rtl ? 'rtl' : 'ltr')}
+</g>
+</svg>
 </svg>`;
 }
 
@@ -490,8 +436,9 @@ export async function createTrackerShareSvg(
   format: TrackerShareFormat,
 ) {
   const arabic = snapshot.locale === 'ar';
-  const [emblem, latin, latinExtended, arabicCore, arabicExtended] = await Promise.all([
-    readShareAsset('/dimascore-logo-small.svg', 'image/svg+xml'),
+  const [flag, crests, latin, latinExtended, arabicCore, arabicExtended] = await Promise.all([
+    readShareAsset('/flags/ma.svg', 'image/svg+xml'),
+    loadTrackerShareCrests(snapshot.clubs.map(({ id }) => id)),
     readShareAsset('/fonts/ibm-plex-sans/latin.woff2', 'font/woff2'),
     readShareAsset('/fonts/ibm-plex-sans/latin-ext.woff2', 'font/woff2'),
     arabic
@@ -502,7 +449,8 @@ export async function createTrackerShareSvg(
       : undefined,
   ]);
   const svg = renderTrackerShareSvg(snapshot, format, {
-    emblem,
+    flag,
+    crests,
     latin,
     latinExtended,
     arabicCore,

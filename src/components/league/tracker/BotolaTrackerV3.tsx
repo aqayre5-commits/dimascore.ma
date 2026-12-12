@@ -29,14 +29,6 @@ export interface BotolaTrackerV3Config {
   roundHrefs: Record<number, string>;
 }
 
-// The published files use the light chart colors on a white artboard.
-const SHARE_SERIES = [
-  { color: '#3853c8', dash: '' },
-  { color: '#b86100', dash: '11 5' },
-  { color: '#873ba2', dash: '3 5' },
-  { color: '#007354', dash: '9 4 1 4' },
-] as const;
-
 export function BotolaTrackerV3({
   edition,
   config,
@@ -190,17 +182,15 @@ export function BotolaTrackerV3({
                 rankCount: edition.teams.length,
                 cutoff: week.cutoff,
                 rtlTimeline: rtl,
-                smoothRank: true,
                 sourceHref: config.sourceHref,
                 comparisonHref: trackerComparisonHref(
                   config.sourceHref,
                   comparison,
                   config.seasonStart,
                 ),
-                clubs: clubs.map(({ team }, index) => ({
+                clubs: clubs.map(({ team }) => ({
                   id: team.id,
                   name: team.name,
-                  ...SHARE_SERIES[index],
                   snapshots: edition.weeks.map((snapshot) => {
                     const row = snapshot.rows.find(({ teamId }) => teamId === team.id);
                     return {

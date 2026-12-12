@@ -6,7 +6,9 @@ import {
   type TrackerShareSnapshot,
 } from '@/components/league/tracker/tracker-share-export';
 
+const crest = 'data:image/svg+xml;base64,club-crest';
 const assets = {
+  crests: new Map([[42, crest]]),
   emblem: 'data:image/svg+xml;base64,emblem',
   latin: 'data:font/woff2;base64,latin',
   latinExtended: 'data:font/woff2;base64,extended',
@@ -41,6 +43,11 @@ function exampleSnapshot(): TrackerShareSnapshot {
   };
 }
 
+function clubTrack(svg: string) {
+  const series = svg.match(/<g\b[^>]*data-club="42"[^>]*>([\s\S]*?)<\/g>/)?.[1] ?? '';
+  return series.match(/<path\b[^>]*\sd="([^"]+)"/)?.[1] ?? '';
+}
+
 describe('Tracker social sharing', () => {
   it('freezes a fresh snapshot at the selected round', () => {
     const original = exampleSnapshot();
@@ -52,36 +59,46 @@ describe('Tracker social sharing', () => {
     expect(saved.comparisonHref).toBe(original.comparisonHref);
   });
 
-  it.each(Object.entries(trackerShareFormats))(
-    'renders the %s artboard in French and Arabic',
-    (format, preset) => {
-      for (const locale of ['fr', 'ar'] as const) {
-        const snapshot = { ...exampleSnapshot(), locale, isDemo: true };
-        const svg = renderTrackerShareSvg(
-          snapshot,
-          format as keyof typeof trackerShareFormats,
-          assets,
-        );
-        expect(svg).toContain(`width="${preset.width}" height="${preset.height}" viewBox=`);
-        expect(svg).toContain(assets.emblem);
-        expect(svg).toContain('Raja &amp; Précision');
-        expect(svg).toContain('>Dima</tspan><tspan fill="#cd1225">Score</tspan>');
+  it.each(['fr', 'ar'] as const)(
+    'uses the same dark chart composition for every %s export format',
+    (locale) => {
+      const snapshot = { ...exampleSnapshot(), locale, isDemo: true };
+      const formats = Object.keys(trackerShareFormats) as (keyof typeof trackerShareFormats)[];
+      const compositions = formats.map((format) => {
+        const svg = renderTrackerShareSvg(snapshot, format, assets);
+        const { width, height } = trackerShareFormats[format];
+        expect(svg).toContain(`width="${width}" height="${height}" viewBox=`);
         expect(svg).toContain(locale === 'ar' ? 'بيانات توضيحية' : 'Données illustratives');
-        expect(svg).toContain('direction="ltr"');
-      }
+        const chart = svg.match(/<svg\b[^>]*viewBox="0 0 1388 944"[^>]*>/);
+        expect(chart?.[0]).toContain('preserveAspectRatio="xMidYMid meet"');
+        const contentStart = (chart?.index ?? 0) + (chart?.[0].length ?? 0);
+        const contentEnd = svg.lastIndexOf('</svg>', svg.lastIndexOf('</svg>') - 1);
+        expect(contentEnd).toBeGreaterThan(contentStart);
+        return svg.slice(contentStart, contentEnd);
+      });
+      expect(new Set(compositions).size).toBe(1);
     },
   );
 
+  it('shows the club crest and keeps the club name in the accessible chart title', () => {
+    const svg = renderTrackerShareSvg(exampleSnapshot(), 'portrait', assets);
+    expect(svg).toContain('data-club-legend="42"');
+    expect(svg).toContain(crest);
+    expect(svg).toMatch(/<title\b[^>]*>[^<]*Raja &amp; Précision/);
+    const labels = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(([, label]) => label);
+    expect(labels.some((label) => label.includes('Classement de la Botola Pro'))).toBe(true);
+    expect(labels.some((label) => label.includes('Raja &amp; Précision'))).toBe(false);
+    expect(labels).not.toContain('Botola Pro');
+  });
+
   it('keeps gaps, the full rank scale and the selected endpoint', () => {
     const svg = renderTrackerShareSvg(exampleSnapshot(), 'portrait', assets);
-    const series = svg.match(/data-club="42"><path d="([^"]+)"/)?.[1];
-    const circles = svg.match(/data-club="42"[^\n]+/)?.[0].match(/<circle/g);
-    expect(series?.match(/M /g)).toHaveLength(2);
-    expect(series).not.toContain('L ');
-    expect(circles).toHaveLength(2);
-    expect(svg).toContain('>16</text>');
-    expect(svg).toContain('>J3</text>');
-    expect(svg).not.toContain('>J4</text>');
+    const curve = clubTrack(svg);
+    expect(curve.match(/M/g)).toHaveLength(2);
+    expect(curve).not.toContain('L');
+    expect(svg).toMatch(/>16(?:<\/tspan>)?<\/text>/);
+    expect(svg).toContain('1–3');
+    expect(svg).not.toContain('1–4');
     expect(svg).not.toContain('Données illustratives');
   });
 
@@ -125,13 +142,20 @@ describe('Tracker social sharing', () => {
     const captured = captureTrackerShareSnapshot(snapshot);
     expect(captured.clubs[0].snapshots.map(({ round }) => round)).toEqual([2, 3, 4, 5, 6]);
     const svg = renderTrackerShareSvg(snapshot, 'portrait', assets);
-    const track = svg.match(/data-club="42"[^\n]+/)?.[0] ?? '';
-    const curve = track.match(/<path d="([^"]+)"/)?.[1] ?? '';
-    const dots = [...track.matchAll(/<circle cx="([\d.]+)"/g)].map(([, x]) => Number(x));
-    expect(curve.match(/M/g)).toHaveLength(2);
+    const curve = clubTrack(svg);
+    const segments = curve.split(/(?=M)/);
+    expect(segments).toHaveLength(2);
     expect(curve.match(/C/g)).toHaveLength(2);
-    expect(dots).toHaveLength(4);
-    expect(dots).toEqual([...dots].sort((a, b) => b - a));
+    const pointMoves = [
+      ...curve.matchAll(
+        /([MC])\s*(-?[\d.]+)\s+(-?[\d.]+)(?:\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+))?/g,
+      ),
+    ];
+    const xCoordinates = pointMoves.map(([, type, start, , , , end]) =>
+      Number(type === 'M' ? start : end),
+    );
+    expect(xCoordinates).toHaveLength(4);
+    expect(xCoordinates).toEqual([...xCoordinates].sort((a, b) => b - a));
     expect(svg).toContain('2–6');
     expect(svg).not.toContain('1–6');
 
