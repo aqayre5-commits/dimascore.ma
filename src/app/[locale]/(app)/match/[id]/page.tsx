@@ -32,7 +32,7 @@ import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
-  botolaPilotTeamEntityId,
+  clubTeamEntityId,
   buildGraph,
   buildWebPage,
   buildSportsEventMatch,
@@ -42,12 +42,13 @@ import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBr
 import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { getMatchNavigation } from '@/lib/seo/match-navigation';
-import { getVerifiedFixtureVenue, getVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
+import { resolveVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { buildMatchSlug, matchHref, matchPathFromSlug } from '@/lib/seo/match-slug';
 import { matchOgImageAlt, matchOgImageUrl } from '@/lib/og/og-urls';
 import { OG_SIZE } from '@/lib/og/og-size';
-import { sameAsForTeam, sameAsForCompetition } from '@/lib/constants/entity-links';
+import { sameAsForCompetition } from '@/lib/constants/entity-links';
+import { sameAsForSportsTeam } from '@/lib/seo/club-same-as';
 import { formatLongMatchDate, formatShortMatchDate } from '@/lib/match/key-facts';
 import type { Phase, TableBase } from '@/lib/match/match-centre';
 import { MatchLiveUpdater } from '@/components/match/MatchLiveUpdater';
@@ -320,9 +321,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
     primary: tm?.primaryColor ?? null,
     secondary: tm?.secondaryColor ?? null,
   });
-  const venue =
-    getVerifiedMatchVenue(match.venue) ??
-    (match.statusCode === 'FT' ? getVerifiedFixtureVenue(match.id, typedLocale) : undefined);
+  const venue = resolveVerifiedMatchVenue(match, typedLocale);
   const address = venue?.address;
   const view: McMatch = {
     competitionId: match.competition.id,
@@ -388,8 +387,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
             locale: typedLocale,
             homeName: home,
             awayName: away,
-            homeTeamEntityId: botolaPilotTeamEntityId(BASE_URL, homeTeamId),
-            awayTeamEntityId: botolaPilotTeamEntityId(BASE_URL, awayTeamId),
+            homeTeamEntityId: clubTeamEntityId(BASE_URL, match.homeTeam),
+            awayTeamEntityId: clubTeamEntityId(BASE_URL, match.awayTeam),
             homeUrl: match.homeTeam?.slug ? `${BASE_URL}${teamHref(match.homeTeam)}` : null,
             awayUrl: match.awayTeam?.slug ? `${BASE_URL}${teamHref(match.awayTeam)}` : null,
             // The 1200×630 share image (og:image) is the event image; crests stay on the teams.
@@ -400,8 +399,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
             kickoffAt: match.kickoffAt,
             statusCode: match.statusCode,
             venue,
-            homeSameAs: sameAsForTeam(match.homeTeam?.id),
-            awaySameAs: sameAsForTeam(match.awayTeam?.id),
+            homeSameAs: sameAsForSportsTeam(match.homeTeam, typedLocale),
+            awaySameAs: sameAsForSportsTeam(match.awayTeam, typedLocale),
           }),
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}

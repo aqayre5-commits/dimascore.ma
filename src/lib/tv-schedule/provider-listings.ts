@@ -265,14 +265,16 @@ function territoryKey(row: Pick<VerifiedBroadcast, 'fixtureId' | 'countryCode'>)
 
 export async function loadScheduleBroadcasts(
   fixtures: readonly HomeFixture[],
+  { bzzoiroOnly = false }: { bzzoiroOnly?: boolean } = {},
 ): Promise<VerifiedBroadcast[]> {
   const eligible = fixtures.filter(isListedFixture);
   const records = process.env.BZZOIRO_API_KEY?.trim() ? await primaryListings(eligible) : [];
-  const primary = [...getVerifiedBroadcasts(eligible, records), ...getVerifiedBroadcasts(eligible)];
-  const covered = new Set(primary.map(territoryKey));
+  const primary = getVerifiedBroadcasts(eligible, records);
+  if (!bzzoiroOnly) primary.push(...getVerifiedBroadcasts(eligible));
   const rightsReference = process.env.SOCCERSAPI_TV_DISPLAY_RIGHTS_REFERENCE?.trim();
   const fallback: BroadcastRecord[] = [];
-  if (rightsReference && process.env.SOCCERSAPI_API_KEY?.trim()) {
+  if (!bzzoiroOnly && rightsReference && process.env.SOCCERSAPI_API_KEY?.trim()) {
+    const covered = new Set(primary.map(territoryKey));
     const byId = new Map(eligible.map((fixture) => [fixture.id, fixture]));
     const entries = await Promise.all(
       fallbackEvidence.map(async (evidence) => {

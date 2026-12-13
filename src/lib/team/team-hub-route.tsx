@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import type { ReactElement } from 'react';
+import { Suspense, type ReactElement } from 'react';
 import { locales } from '@/lib/i18n/config';
 import { kindOfSegment, tabOfSegment } from '@/lib/team/hub-paths';
+import type { TeamMatchSearchParams } from '@/lib/team/match-filters';
 import { TeamHubPage, teamHubMetadata, type TeamHubRoute } from '@/lib/team/team-hub-page';
 
 export interface HubRouteParams {
   params: Promise<{ locale: string; slug: string; tab?: string[] }>;
+  searchParams?: Promise<TeamMatchSearchParams>;
 }
 
 /**
@@ -40,5 +42,17 @@ export async function hubRouteMetadata(segment: string, p: HubRouteParams): Prom
 
 export async function HubRoutePage(segment: string, p: HubRouteParams): Promise<ReactElement> {
   const { locale, teamSlug, route } = await resolve(segment, p);
+  if (route.kind === 'club' && route.tab === 'matches' && p.searchParams) {
+    return (
+      <Suspense fallback={null}>
+        <TeamHubPage
+          locale={locale}
+          teamSlug={teamSlug}
+          route={route}
+          searchParams={p.searchParams}
+        />
+      </Suspense>
+    );
+  }
   return TeamHubPage({ locale, teamSlug, route });
 }

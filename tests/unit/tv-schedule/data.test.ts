@@ -3,6 +3,7 @@ import type { TeamSnapshot } from '@/lib/db/queries-hydrate';
 import { getHomeWindowFixtures } from '@/lib/db/queries/home-page';
 import type { HomeFixture } from '@/lib/home/model';
 import { getVerifiedBroadcasts } from '@/lib/tv-schedule/broadcasts';
+import { buildScheduleBroadcastGraph } from '@/lib/tv-schedule/broadcast-schema';
 import { getScheduleDayBounds, loadTvSchedule } from '@/lib/tv-schedule/data';
 import { fetchBzzoiroBroadcasts } from '@/lib/tv-schedule/provider-feeds';
 
@@ -125,6 +126,64 @@ describe('TV providers on the standalone schedule', () => {
     expect(new Headers(primary[1]?.headers).get('Authorization')).toBe('Token bzz-test-key');
     expect(new Headers(secondary[1]?.headers).get('Authorization')).toBe('Bearer soc-test-key');
     expect(new URL(secondary[0] as URL).searchParams.has('api_key')).toBe(false);
+  });
+
+  it('uses Bzzoiro exclusively when the TV Schedule enables Bzzoiro-only mode', async () => {
+    const fetchMock = mockRegionalFeed().mockResolvedValueOnce(
+      Response.json({ count: 1, results: [bzz] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const schedule = await loadTvSchedule({ ...options, bzzoiroOnly: true });
+    expect(schedule.broadcasts).toHaveLength(1);
+    expect(schedule.broadcasts[0]).toMatchObject({
+      sourceProvider: 'Bzzoiro',
+      countryCode: 'DZ',
+      channelName: 'Thmanyah 2',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const fixture = {
+      ...shababEttifaq,
+      homeTeam: { ...team(2940, 'Al Shabab'), slug: 'al-shabab-2940' },
+      awayTeam: { ...team(2934, 'Al Ettifaq'), slug: 'al-ettifaq-2934' },
+    };
+    const [listing] = schedule.broadcasts;
+    const graphInputs = [
+      listing,
+      { ...listing, countryCode: 'MA' },
+      { ...listing, sourceProvider: 'SoccersAPI', channelName: 'Other channel' },
+      listing,
+    ];
+    const baseUrl = 'https://dimascore.ma';
+    for (const locale of ['ar', 'fr', 'en'] as const) {
+      const graph = buildScheduleBroadcastGraph(baseUrl, locale, [fixture], () => graphInputs, {
+        code: 'DZ',
+        name: 'Algeria',
+      });
+      const [broadcast, service] = graph['@graph'];
+      expect(graph['@graph']).toHaveLength(2);
+      expect(broadcast).toMatchObject({
+        '@type': 'BroadcastEvent',
+        '@id': baseUrl + '/#broadcast-1603095-dz-tv-thmanyah-2',
+        broadcastOfEvent: {
+          '@id': baseUrl + '/' + locale + '/match/al-shabab-vs-al-ettifaq-1603095#event',
+        },
+        publishedOn: { '@id': service['@id'] },
+      });
+      expect(broadcast).not.toHaveProperty('startDate');
+      expect(broadcast).not.toHaveProperty('isLiveBroadcast');
+      expect(service).toMatchObject({
+        '@type': 'BroadcastService',
+        name: 'Thmanyah 2',
+        areaServed: { '@type': 'Country', identifier: 'DZ' },
+      });
+    }
+    const noListings = buildScheduleBroadcastGraph(baseUrl, 'en', [fixture], () => [], {
+      code: 'DZ',
+      name: 'Algeria',
+    });
+    expect(noListings['@graph']).toEqual([]);
   });
 
   it('retains fixtures and approved gaps if Bzzoiro is unavailable', async () => {

@@ -185,6 +185,7 @@
 }
 
 .player-page a.player-section-link,
+.player-page a.player-competition-link,
 .player-page a.player-affiliation:hover,
 .player-career-table a:hover {
   text-decoration: underline;
@@ -248,6 +249,25 @@
 
 .player-profile-facts > div {
   padding-block: 7px;
+}
+
+.player-national-team,
+.player-national-team-note {
+  display: block;
+}
+
+.player-national-team + .player-national-team {
+  margin-block-start: 4px;
+}
+
+.player-national-team a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.player-national-team-note {
+  font-size: 0.875em;
+  font-weight: 400;
 }
 
 .player-form {

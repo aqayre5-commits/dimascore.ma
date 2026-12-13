@@ -103,6 +103,7 @@ export function applyComputedStandings(
     );
     // Reset before recompute so partial API data is replaced, not double-counted.
     for (const r of groupRows) {
+      delete r.providerObservedAt;
       r.played = 0;
       r.won = 0;
       r.drawn = 0;

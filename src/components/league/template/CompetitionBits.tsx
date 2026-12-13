@@ -30,14 +30,15 @@ import {
 import { RECENT_COMPETITION_EDITION_LIMIT } from '@/lib/competitions/league-season';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { TopPlayerRow } from '@/lib/db/queries/league';
+import type { LeaguePlayerStatsSource, TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import { translateStandingZoneLabel } from '@/lib/standings/zone-labels';
-import { dedupeStandingsByTeam } from '@/lib/standings/dedupe';
 import {
   asDate,
   standingsForSplit,
+  standingsRowsForGroup,
+  PLAYER_RANKING_INITIAL_LIMIT,
   liveScoreLabel,
   uniqueGroups,
   type FixtureFilter,
@@ -1077,10 +1078,7 @@ export function StandingsTable({
   const formLabels = { W: t('formWin'), D: t('formDraw'), L: t('formLoss') };
   const groups = uniqueGroups(standings);
   const [group, setGroup] = useState(groups[0] ?? '');
-  const source = useMemo(() => {
-    const base = groups.length > 1 ? standings.filter((r) => r.groupLabel === group) : standings;
-    return dedupeStandingsByTeam(base);
-  }, [standings, group, groups.length]);
+  const source = useMemo(() => standingsRowsForGroup(standings, group), [standings, group]);
   const { rows, liveTeamIds } = useMemo(
     () => standingsForSplit(source, fixtures, split),
     [source, fixtures, split],
@@ -1317,9 +1315,9 @@ export function PlayerRanking({
       </section>
     );
   }
-  const collapsedLimit = 20;
-  const canToggle = players.length > collapsedLimit;
-  const visiblePlayers = canToggle && !open ? players.slice(0, collapsedLimit) : players;
+  const canToggle = players.length > PLAYER_RANKING_INITIAL_LIMIT;
+  const visiblePlayers =
+    canToggle && !open ? players.slice(0, PLAYER_RANKING_INITIAL_LIMIT) : players;
   return (
     <section className="player-ranking">
       {!hideTitle ? (
@@ -1381,6 +1379,7 @@ export function StatsBoard({
   playerCount,
   throughLabel,
   showMetricHeading = false,
+  leaderSources,
 }: {
   scorers: {
     id: number;
@@ -1403,6 +1402,7 @@ export function StatsBoard({
   playerCount: number;
   throughLabel: string | null;
   showMetricHeading?: boolean;
+  leaderSources?: Record<'goals' | 'assists', LeaguePlayerStatsSource | null>;
 }) {
   const t = useTranslations('leaguePage');
   const [tab, setTab] = useState<StatsSub>('scorers');
@@ -1420,6 +1420,13 @@ export function StatsBoard({
     ? new Set(players.map((player) => player.id)).size
     : playerCount;
   const isCleanSheets = tab === 'cleanSheets';
+  const source =
+    leaderSources && !isCleanSheets ? leaderSources[tab === 'scorers' ? 'goals' : 'assists'] : null;
+  const sourceLabel = source
+    ? t(source === 'seasonStats' ? 'leaderSourceSeasonStats' : 'leaderSourceRecordedEvents')
+    : null;
+  // The last finished fixture is not a coverage date for either leaders feed.
+  const through = leaderSources && !isCleanSheets ? null : throughLabel;
   const emptyMessage = isCleanSheets
     ? cleanSheets?.complete
       ? t('noCleanSheetsRecorded')
@@ -1445,14 +1452,18 @@ export function StatsBoard({
       {isCleanSheets && cleanSheets
         ? !cleanSheets.complete &&
           players.length > 0 && <div className="pl-stats-meta">{t('cleanSheetsPartial')}</div>
-        : (metricPlayerCount > 0 || throughLabel) && (
+        : (metricPlayerCount > 0 || through || sourceLabel) && (
             <div className="pl-stats-meta">
               {metricPlayerCount > 0 ? (
                 <span>{t('playersMeta', { n: metricPlayerCount })}</span>
               ) : (
                 <span />
               )}
-              {throughLabel ? <span>{t('throughDate', { date: throughLabel })}</span> : null}
+              {sourceLabel ? (
+                <span>{sourceLabel}</span>
+              ) : through ? (
+                <span>{t('throughDate', { date: through })}</span>
+              ) : null}
             </div>
           )}
       <PlayerRanking

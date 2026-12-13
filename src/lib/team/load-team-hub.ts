@@ -60,6 +60,7 @@ export interface HubTeam {
 
 export interface HubFixture extends FixtureWithTeams {
   competitionId: number | null;
+  seasonYear: number;
   competitionName: string;
   roundLabel: string | null;
 }
@@ -210,7 +211,7 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
 
   const compName = (c: TeamPageFixture['competition'] | undefined) =>
     c ? (arabicCompetitionName(c, locale) ?? competitionDisplayName(c.name, locale)) : '';
-  const hubFixtures: HubFixture[] = fixtures.map(({ competition, seasonYear: _s, ...f }) => ({
+  const hubFixtures: HubFixture[] = fixtures.map(({ competition, ...f }) => ({
     ...f,
     competitionName: compName(competition),
     roundLabel: f.round ? localizeRound(f.round, locale) : null,

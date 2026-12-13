@@ -17,6 +17,7 @@ import {
 } from './queries-hydrate';
 import { applyComputedStandings } from '@/lib/standings/compute';
 import { LIVE_CODES_ARRAY } from '@/lib/match-status';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { isDisplayableFixture } from './queries/homepage';
 import { KNOCKOUT_ROUND_NAMES } from '@/lib/ingestion/round';
 
@@ -51,6 +52,8 @@ export interface FixtureWithTeams {
 export interface StandingRow {
   competitionId?: number;
   provisional?: boolean;
+  /** Observation time of the provider table row, when it is still the source of the totals. */
+  providerObservedAt?: string;
   /** Last position occupied by an unresolved tie, inclusive. */
   rankEnd?: number;
   /** Completed table-stage matches hosted by this team. */
@@ -149,6 +152,9 @@ export async function getStandings(
     groupLabel: r.groupLabel.replace(/^Group\s+/i, ''),
     teamId: r.teamId,
     rank: r.rank,
+    ...(competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && r.updatedAt
+      ? { providerObservedAt: r.updatedAt.toISOString() }
+      : {}),
     points: r.points,
     played: r.played,
     won: r.won,

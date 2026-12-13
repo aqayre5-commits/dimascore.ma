@@ -108,7 +108,9 @@ const labels = {
   },
 } as const;
 
-function trackerShareFirstRound(snapshot: TrackerShareSnapshot) {
+function trackerShareFirstRound(
+  snapshot: Pick<TrackerShareSnapshot, 'firstRound' | 'selectedRound'>,
+) {
   const firstRound = snapshot.firstRound ?? 1;
   if (!Number.isSafeInteger(firstRound)) return 1;
   return Math.max(1, Math.min(firstRound, snapshot.selectedRound));
@@ -147,7 +149,9 @@ function xml(value: string | number) {
 
 const ltr = (value: string | number) => '\u2066' + value + '\u2069';
 
-function seasonLine(snapshot: TrackerShareSnapshot) {
+function seasonLine(
+  snapshot: Pick<TrackerShareSnapshot, 'locale' | 'season' | 'firstRound' | 'selectedRound'>,
+) {
   const copy = labels[snapshot.locale];
   const firstRound = trackerShareFirstRound(snapshot);
   const range =
@@ -157,7 +161,12 @@ function seasonLine(snapshot: TrackerShareSnapshot) {
   return `${copy.season} ${ltr(snapshot.season)} · ${copy.range} ${ltr(range)}`;
 }
 
-export function trackerShareDescription(snapshot: TrackerShareSnapshot) {
+export function trackerShareDescription(
+  snapshot: Pick<
+    TrackerShareSnapshot,
+    'locale' | 'season' | 'metric' | 'firstRound' | 'selectedRound' | 'clubs'
+  >,
+) {
   const copy = labels[snapshot.locale];
   return `${copy.league} · ${copy[snapshot.metric]} · ${seasonLine(snapshot)} · ${snapshot.clubs.map(({ name }) => name).join(', ')}`;
 }

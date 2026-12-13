@@ -9,6 +9,8 @@ import { arabicCompetitionName } from '@/lib/i18n/localized-names';
 import { LIONS_ABROAD_ROSTER } from '@/lib/ingestion/lions-abroad-roster';
 import { usableLogoUrl } from '@/lib/logos/status';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
+import { LIONS_ABROAD_PILOT_PLAYERS } from '@/lib/lions-abroad/affiliation';
 
 const SEASON_LEADER_LIMIT = 20;
 
@@ -54,6 +56,7 @@ export interface LionsAbroadSeasonLeader {
   playerId: number;
   playerName: string;
   playerSlug: string;
+  clubId: number;
   clubName: string;
   clubSlug: string | null;
   clubCountryCode?: string | null;
@@ -207,6 +210,73 @@ export async function getLionsAbroadHubData(locale = 'en'): Promise<LionsAbroadH
   return { fixtures, performances, observedAt: Date.now() };
 }
 
+export interface LionsAbroadAppearance {
+  id: number;
+  kickoffAt: string;
+  homeSlug: string;
+  awaySlug: string;
+}
+
+export interface LionsAbroadEvidence {
+  playerId: number;
+  clubId: number;
+  clubAppearance?: LionsAbroadAppearance;
+  moroccoAppearance?: LionsAbroadAppearance;
+}
+
+export async function getLionsAbroadPilotEvidence(): Promise<LionsAbroadEvidence[]> {
+  'use cache';
+  cacheLife('minutes');
+  const result = await db.execute(sql`
+    WITH roster AS (${LIONS_ABROAD_ROSTER})
+    SELECT roster.player_id, roster.club_id, played.fixture_id, played.kickoff_at,
+      played.home_slug, played.away_slug, sides.for_morocco
+    FROM roster
+    CROSS JOIN LATERAL (VALUES
+      (roster.club_id, FALSE),
+      (${TEAM_IDS.MOROCCO_MEN}::bigint, TRUE)
+    ) AS sides(team_id, for_morocco)
+    JOIN LATERAL (
+      SELECT f.id AS fixture_id, f.kickoff_at, home.slug AS home_slug, away.slug AS away_slug
+      FROM fixture_player_stats ps
+      JOIN fixtures f ON f.id = ps.fixture_id AND ps.team_id IN (f.home_team_id, f.away_team_id)
+      JOIN teams home ON home.id = f.home_team_id
+      JOIN teams away ON away.id = f.away_team_id
+      WHERE ps.player_id = roster.player_id AND ps.team_id = sides.team_id
+        AND ps.minutes_played > 0 AND f.status_code IN ('FT', 'AET', 'PEN')
+        AND f.kickoff_at <= NOW()
+      ORDER BY f.kickoff_at DESC, f.id DESC
+      LIMIT 1
+    ) played ON TRUE
+    WHERE roster.player_id IN (${LIONS_ABROAD_PILOT_PLAYERS[0]}, ${LIONS_ABROAD_PILOT_PLAYERS[1]})
+  `);
+
+  const evidence = new Map<number, LionsAbroadEvidence>();
+  for (const row of result.rows) {
+    if (
+      typeof row.home_slug !== 'string' ||
+      !row.home_slug ||
+      typeof row.away_slug !== 'string' ||
+      !row.away_slug
+    )
+      continue;
+    const kickoffAt = new Date(row.kickoff_at as string | Date);
+    if (!Number.isFinite(kickoffAt.getTime())) continue;
+    const playerId = Number(row.player_id);
+    const entry = evidence.get(playerId) ?? { playerId, clubId: Number(row.club_id) };
+    const appearance = {
+      id: Number(row.fixture_id),
+      kickoffAt: kickoffAt.toISOString(),
+      homeSlug: row.home_slug,
+      awaySlug: row.away_slug,
+    };
+    if (row.for_morocco === true) entry.moroccoAppearance = appearance;
+    else entry.clubAppearance = appearance;
+    evidence.set(playerId, entry);
+  }
+  return [...evidence.values()];
+}
+
 /** Results from active seasons, limited to finished foreign club appearances with stored data. */
 export async function getLionsAbroadSeasonLeaders(
   locale: string,
@@ -239,6 +309,7 @@ export async function getLionsAbroadSeasonLeaders(
     )
     SELECT
       totals.*,
+      club.id AS club_id,
       COALESCE(p.name->>${locale}, p.name->>'en', p.name->>'fr') AS player_name,
       p.slug AS player_slug,
       COALESCE(club.name->>${locale}, club.name->>'en', club.name->>'fr') AS club_name,
@@ -257,6 +328,7 @@ export async function getLionsAbroadSeasonLeaders(
     playerId: Number(row.player_id),
     playerName: String(row.player_name),
     playerSlug: String(row.player_slug),
+    clubId: Number(row.club_id),
     clubName: String(row.club_name),
     clubSlug: row.club_slug as string | null,
     clubCountryCode: row.club_country_code as string | null,

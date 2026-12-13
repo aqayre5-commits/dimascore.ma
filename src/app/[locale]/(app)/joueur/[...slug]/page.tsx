@@ -4,13 +4,21 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildGraph, buildWebPage, buildPerson, buildBreadcrumbList } from '@/lib/seo/jsonld';
+import {
+  buildGraph,
+  buildWebPage,
+  buildPerson,
+  buildBreadcrumbList,
+  clubTeamEntityId,
+  playerEntityId,
+} from '@/lib/seo/jsonld';
 import { PlayerPageHeader } from '@/components/player/PlayerPageHeader';
 import { PlayerInfoCard, PlayerRecentForm } from '@/components/player/PlayerInfoCard';
 import { PlayerSeasonStats, PlayerStatSummary } from '@/components/player/PlayerSeasonStats';
 import { PlayerRecentMatches } from '@/components/player/PlayerRecentMatches';
 import { orderedPlayerStats, playerSeasonHighlight } from '@/components/player/player-stat-labels';
 import { verifiedPlayerProfile } from '@/lib/player/profile-facts';
+import { linkPlayerCompetitionStats } from '@/lib/player/competition-stats-links';
 import { PlayerCareerTable } from '@/components/player/PlayerCareerTable';
 import { PlayerTransfers } from '@/components/player/PlayerTransfers';
 import { PlayerTrophies } from '@/components/player/PlayerTrophies';
@@ -28,6 +36,7 @@ import {
   getPlayerTrophies,
   getPlayerRecentMatches,
 } from '@/lib/db/queries/player';
+import { getPlayerNationalTeams } from '@/lib/db/queries/player-national-teams';
 import { hydrateFixtures } from '@/lib/db/queries-hydrate';
 import { getTeamWindowRows } from '@/lib/db/queries/team-page';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
@@ -42,6 +51,7 @@ import { isPlayerIndexable } from '@/lib/seo/indexable';
 import { playerProfileName, teamLabel } from '@/lib/i18n/localized-names';
 import { playerHref } from '@/lib/seo/person-paths';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { teamHref } from '@/lib/team/hub-paths';
 import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
 import { isUnderage } from '@/lib/utils/age';
 import '@/components/match/centre/match-centre.css';
@@ -137,6 +147,7 @@ export default async function PlayerPage({ params }: PageProps) {
     transfers,
     trophies,
     recentMatches,
+    nationalTeams,
     directoryCountry,
     tBc,
     tPlayer,
@@ -149,6 +160,7 @@ export default async function PlayerPage({ params }: PageProps) {
     getPlayerTransfers(db, player.id),
     getPlayerTrophies(db, player.id),
     getPlayerRecentMatches(db, player.id),
+    getPlayerNationalTeams(player.id),
     player.nationalityCode
       ? getDirectoryCountry(player.nationalityCode, typedLocale).catch(() => null)
       : null,
@@ -167,7 +179,6 @@ export default async function PlayerPage({ params }: PageProps) {
     ),
     club?.id,
   );
-  const statsSummary = playerSeasonHighlight(ordered, club?.id);
   const profile = verifiedPlayerProfile(player, maxSeasonYear);
 
   const availableFixtures = clubRows.filter(
@@ -180,10 +191,12 @@ export default async function PlayerPage({ params }: PageProps) {
     (row) => getMatchState(row.statusCode, row.kickoffAt, now) === 'upcoming',
   );
   const fixture = liveFixture ?? scheduledFixture;
-  const [featuredFixtures, competition] = await Promise.all([
+  const [featuredFixtures, competition, linkedStats] = await Promise.all([
     fixture ? hydrateFixtures(db, [fixture]) : [],
     fixture?.competitionId != null ? getCachedCompetition(fixture.competitionId) : null,
+    linkPlayerCompetitionStats(ordered, typedLocale),
   ]);
+  const statsSummary = playerSeasonHighlight(linkedStats, club?.id);
   const featured = featuredFixtures[0];
   const entry = competition ? findEntryByCompetitionId(competition.id) : null;
   const competitionName = competitionDisplayName(
@@ -207,6 +220,13 @@ export default async function PlayerPage({ params }: PageProps) {
     { label: playerName },
   ];
   const pageUrl = `${baseUrl}${playerHref(typedLocale, player.slug)}`;
+  const entityId = playerEntityId(baseUrl, player.id);
+  const clubId = clubTeamEntityId(baseUrl, club);
+  const clubName = club ? teamLabel(club, typedLocale) : null;
+  const affiliation =
+    club && clubId && clubName
+      ? { '@id': clubId, url: `${baseUrl}${teamHref(typedLocale, club)}`, name: clubName }
+      : null;
   const publicPhoto = isUnderage(player.birthDate) ? null : player.photoUrl;
   const hashes = PLAYER_TAB_HASHES[typedLocale];
   const legacyHashes = Object.values(PLAYER_TAB_HASHES);
@@ -275,7 +295,7 @@ export default async function PlayerPage({ params }: PageProps) {
       labelKey: 'stats',
       content: (
         <PlayerSeasonStats
-          stats={ordered}
+          stats={linkedStats}
           locale={typedLocale}
           goalkeeper={goalkeeper}
           currentTeamId={club?.id}
@@ -289,7 +309,7 @@ export default async function PlayerPage({ params }: PageProps) {
       labelKey: 'career',
       content: (
         <>
-          <PlayerCareerTable stats={ordered} locale={typedLocale} />
+          <PlayerCareerTable stats={linkedStats} locale={typedLocale} />
           <PlayerTransfers transfers={transfers} locale={typedLocale} />
           <PlayerTrophies trophies={trophies} />
         </>
@@ -311,13 +331,15 @@ export default async function PlayerPage({ params }: PageProps) {
                 baseUrl,
                 hasBreadcrumb: true,
                 primaryImage: publicPhoto,
+                mainEntityId: entityId,
               }),
               buildPerson({
                 url: pageUrl,
                 name: playerName,
+                entityId,
                 nationality,
                 image: publicPhoto,
-                affiliation: club ? teamLabel(club, typedLocale) : null,
+                affiliation,
               }),
               buildBreadcrumbList(breadcrumbs, pageUrl, baseUrl),
             )}
@@ -348,7 +370,12 @@ export default async function PlayerPage({ params }: PageProps) {
                   </div>
                 </section>
               )}
-              <PlayerInfoCard player={player} locale={typedLocale} profile={profile} />
+              <PlayerInfoCard
+                player={player}
+                locale={typedLocale}
+                profile={profile}
+                nationalTeams={nationalTeams}
+              />
             </aside>
           </div>
           <PlayerMediaSection playerId={player.id} locale={typedLocale} />

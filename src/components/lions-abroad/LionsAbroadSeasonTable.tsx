@@ -2,14 +2,21 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import type { LionsAbroadSeasonLeader } from '@/lib/db/queries/lions-abroad';
+import type { LionsAbroadEvidence, LionsAbroadSeasonLeader } from '@/lib/db/queries/lions-abroad';
 import type { Locale } from '@/lib/i18n/config';
+import { matchHref } from '@/lib/seo/match-slug';
 import { playerHref } from '@/lib/seo/person-paths';
 import { teamHref } from '@/lib/team/hub-paths';
 
 const COLUMNS = ['appearances', 'goals', 'assists', 'minutes', 'rating'] as const;
 type Labels = Record<
-  (typeof COLUMNS)[number] | 'player' | 'title' | 'rankBy' | 'contributions',
+  | (typeof COLUMNS)[number]
+  | 'player'
+  | 'title'
+  | 'rankBy'
+  | 'contributions'
+  | 'clubAppearance'
+  | 'moroccoAppearance',
   string
 >;
 type RankMetric = 'contributions' | 'appearances' | 'goals' | 'assists';
@@ -17,14 +24,21 @@ const RANKS = ['contributions', 'goals', 'assists', 'appearances'] as const;
 
 interface Props {
   rows: LionsAbroadSeasonLeader[];
+  evidence: LionsAbroadEvidence[];
   locale: Locale;
   scope?: string;
   labels: Labels;
 }
 
-export function LionsAbroadSeasonTable({ rows, locale, scope, labels }: Props) {
+export function LionsAbroadSeasonTable({ rows, evidence, locale, scope, labels }: Props) {
   const [rankBy, setRankBy] = useState<RankMetric>('contributions');
   const count = new Intl.NumberFormat(locale);
+  const date = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Africa/Casablanca',
+  });
+  const byPlayer = new Map(evidence.map((entry) => [entry.playerId, entry]));
   const rating = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
@@ -72,47 +86,72 @@ export function LionsAbroadSeasonTable({ rows, locale, scope, labels }: Props) {
           </tr>
         </thead>
         <tbody>
-          {ranked.map((row) => (
-            <tr key={row.playerId}>
-              <th scope="row">
-                <Link
-                  href={playerHref(locale, row.playerSlug)}
-                  className="lions-person"
-                  prefetch={false}
-                >
-                  {row.playerName}
-                </Link>
-                {row.clubSlug ? (
+          {ranked.map((row) => {
+            const recorded = byPlayer.get(row.playerId);
+            const appearances = {
+              clubAppearance: recorded?.clubId === row.clubId ? recorded.clubAppearance : undefined,
+              moroccoAppearance: recorded?.moroccoAppearance,
+            };
+            return (
+              <tr key={row.playerId}>
+                <th scope="row">
                   <Link
-                    href={teamHref(locale, {
-                      slug: row.clubSlug,
-                      isNational: false,
-                      countryCode: row.clubCountryCode,
-                    })}
-                    className="lions-ranking-club"
+                    href={playerHref(locale, row.playerSlug)}
+                    className="lions-person"
                     prefetch={false}
                   >
-                    {row.clubName}
+                    {row.playerName}
                   </Link>
-                ) : (
-                  <span className="lions-ranking-club">{row.clubName}</span>
-                )}
-              </th>
-              {COLUMNS.map((metric) => {
-                const value = row[metric];
-                return (
-                  <td
-                    key={metric}
-                    className={
-                      metric === 'minutes' || metric === 'rating' ? 'lions-extra-metric' : undefined
-                    }
-                  >
-                    {value == null ? '—' : (metric === 'rating' ? rating : count).format(value)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+                  {row.clubSlug ? (
+                    <Link
+                      href={teamHref(locale, {
+                        slug: row.clubSlug,
+                        isNational: false,
+                        countryCode: row.clubCountryCode,
+                      })}
+                      className="lions-ranking-club"
+                      prefetch={false}
+                    >
+                      {row.clubName}
+                    </Link>
+                  ) : (
+                    <span className="lions-ranking-club">{row.clubName}</span>
+                  )}
+                  {(['clubAppearance', 'moroccoAppearance'] as const).map((kind) => {
+                    const appearance = appearances[kind];
+                    if (!appearance) return null;
+                    const matchDate = date.format(new Date(appearance.kickoffAt));
+                    return (
+                      <Link
+                        key={kind}
+                        href={matchHref(locale, appearance)}
+                        className="lions-ranking-club"
+                        aria-label={`${row.playerName} · ${labels[kind]} · ${matchDate}`}
+                        prefetch={false}
+                      >
+                        {labels[kind]} · <time dateTime={appearance.kickoffAt}>{matchDate}</time>
+                      </Link>
+                    );
+                  })}
+                </th>
+                {COLUMNS.map((metric) => {
+                  const value = row[metric];
+                  return (
+                    <td
+                      key={metric}
+                      className={
+                        metric === 'minutes' || metric === 'rating'
+                          ? 'lions-extra-metric'
+                          : undefined
+                      }
+                    >
+                      {value == null ? '—' : (metric === 'rating' ? rating : count).format(value)}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </section>

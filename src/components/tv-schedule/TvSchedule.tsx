@@ -21,6 +21,8 @@ import {
 } from '@/components/league/template/CompetitionBits';
 import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import { Flag } from '@/components/shared/Flag';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { BASE_URL } from '@/lib/constants/site';
 import { CompetitionLogo } from '@/components/shared/Logo';
 import { useFollows } from '@/hooks/useFollows';
 import { groupByCompetition, shiftDayKey, type HomeFixture } from '@/lib/home/model';
@@ -28,6 +30,7 @@ import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { isLive, UPCOMING_CODES_ARRAY } from '@/lib/match-status';
 import type { VerifiedBroadcast } from '@/lib/tv-schedule/broadcasts';
+import { buildScheduleBroadcastGraph } from '@/lib/tv-schedule/broadcast-schema';
 import { tvScheduleHref } from '@/lib/tv-schedule/paths';
 import type { parseTvScheduleQuery, TvScheduleLabels } from '@/lib/tv-schedule/query';
 import { INTL_LOCALE, toSiteDateKey } from '@/lib/utils/date';
@@ -342,7 +345,7 @@ export function TvSchedule({
         timeZone: query.timeZone,
       }).format(latestCheck)
     : null;
-  const mainShowsListings = matching.some((fixture) => listingsByFixture.has(fixture.id));
+  const mainShowsListings = matching.some((fixture) => listingsForFixture(fixture.id)?.length);
   const topFixtures = patched
     .filter((fixture) => {
       const hasTvChannel = listsTv(fixture.id);
@@ -359,6 +362,16 @@ export function TvSchedule({
     query.competition && competitionById.has(query.competition) ? String(query.competition) : '';
   const filterCount = new Intl.NumberFormat(localeTag);
   const countryName = regions.of(viewingCountry) ?? viewingCountry;
+  const broadcastGraph = buildScheduleBroadcastGraph(
+    BASE_URL,
+    locale,
+    matching,
+    listingsForFixture,
+    {
+      code: viewingCountry,
+      name: countryName,
+    },
+  );
   const resetEnabled =
     status !== 'all' ||
     Boolean(selectedLanguage || viewingCountry !== 'MA') ||
@@ -366,6 +379,11 @@ export function TvSchedule({
 
   function listsTv(fixtureId: number) {
     return listingsByFixture.get(fixtureId)?.some((listing) => listing.platform === 'tv') ?? false;
+  }
+
+  function listingsForFixture(fixtureId: number) {
+    const rows = listingsByFixture.get(fixtureId);
+    return status === 'onTv' ? rows?.filter((row) => row.platform === 'tv') : rows;
   }
 
   function clearFilters() {
@@ -392,6 +410,7 @@ export function TvSchedule({
 
   return (
     <div className="tv-dashboard">
+      {broadcastGraph['@graph'].length > 0 && <JsonLd graph={broadcastGraph} />}
       <div className="tv-schedule__content">
         <header className="tv-header">
           {heading}
@@ -564,11 +583,7 @@ export function TvSchedule({
                         </summary>
                         <div className="tv-group__rows">
                           {matches.map((fixture) => {
-                            const rows = listingsByFixture.get(fixture.id);
-                            const listings =
-                              status === 'onTv'
-                                ? rows?.filter((row) => row.platform === 'tv')
-                                : rows;
+                            const listings = listingsForFixture(fixture.id);
                             return (
                               <CompetitionMatchRow
                                 key={fixture.id}

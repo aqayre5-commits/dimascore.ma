@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { MatchEvent, MatchLineup, MatchTeamStats } from '@/lib/db/queries/match-detail';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { LocalTime } from '@/components/shared/LocalTime';
+import { IntentLink } from '@/components/shared/IntentLink';
 import { ScorePair } from '@/components/shared/ScorePair';
 import { isStandingsFixture } from '@/lib/standings/ranking';
 import { isPendingFinal, overlayLiveStandings } from '@/lib/standings/overlay-live';
@@ -36,6 +37,7 @@ import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
 import { buildMatchRecap } from '@/lib/match/match-recap';
 import { lineupState as computeLineupState } from '@/lib/match/lineup-state';
 import { formatMoroccoKickoff } from '@/lib/match/key-facts';
+import { playerHref } from '@/lib/seo/person-paths';
 import { getMatchContentState, matchStatusCopy } from '@/lib/seo/match-metadata';
 import {
   buildH2HNarrative,
@@ -173,9 +175,7 @@ type FeedItem =
 function incidentLabel(i: Incident, t: T, teamName: string): { label: string; extra: string } {
   switch (i.kind) {
     case 'goal':
-      return i.assist
-        ? { label: t('events.goal'), extra: `${t('events.assist')} · ${i.assist}` }
-        : { label: t('events.goal'), extra: teamName };
+      return { label: t('events.goal'), extra: teamName };
     case 'penaltyGoal':
       return { label: t('events.penaltyGoal'), extra: teamName };
     case 'ownGoal':
@@ -198,7 +198,16 @@ function incidentLabel(i: Incident, t: T, teamName: string): { label: string; ex
 function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
   const team = i.side === 0 ? m.home : m.away;
   const min = <bdi>{minuteText(i)}</bdi>;
-  const who = (name: string | null) => playerDisplayName(name, null, t('events.unknownPlayer'));
+  const who = (name: string | null, slug?: string) => {
+    const label = playerDisplayName(name, null, t('events.unknownPlayer'));
+    return slug && name?.trim() ? (
+      <IntentLink className="mc-event-player" href={playerHref(m.locale, slug)}>
+        <bdi>{label}</bdi>
+      </IntentLink>
+    ) : (
+      label
+    );
+  };
   if (i.kind === 'sub') {
     return (
       <li className="mc-incident">
@@ -208,12 +217,14 @@ function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
           <strong>
             <EventIcon kind="on" className="mc-incident-icon" />
             <span className="sr">{t('events.on')} </span>
-            {who(i.inName)}
+            {who(i.inName, i.inSlug)}
           </strong>
           <small>
             <EventIcon kind="off" className="mc-incident-icon" />
             <span className="sr">{t('events.off')} </span>
-            {`${who(i.outName)} · ${t('events.sub')}`}
+            <span>
+              {who(i.outName, i.outSlug)} · {t('events.sub')}
+            </span>
             <span className="sr"> · {team.name}</span>
           </small>
         </span>
@@ -247,10 +258,19 @@ function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
         {symbol}
       </span>
       <span className="mc-event-name">
-        <strong>{who(i.player)}</strong>
+        <strong>{who(i.player, i.playerSlug)}</strong>
         <small>
-          {`${label} · ${extra}`}
-          {extra !== team.name && <span className="sr"> · {team.name}</span>}
+          {label} ·{' '}
+          {i.kind === 'goal' && i.assist ? (
+            <>
+              {t('events.assist')} · {who(i.assist, i.assistSlug)}
+            </>
+          ) : (
+            extra
+          )}
+          {(extra !== team.name || (i.kind === 'goal' && i.assist)) && (
+            <span className="sr"> · {team.name}</span>
+          )}
         </small>
       </span>
       <b className="mc-miniscore">{i.score && <ScorePair home={i.score[0]} away={i.score[1]} />}</b>
@@ -346,14 +366,29 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-function MetricRow({ row, t, label }: { row: Metric; t: T; label?: string }) {
+function MetricRow({
+  row,
+  m,
+  t,
+  label,
+}: {
+  row: Metric;
+  m: Pick<McMatch, 'home' | 'away'>;
+  t: T;
+  label?: string;
+}) {
+  const metricLabel = label ?? t(`stats.${row.key}`);
   return (
     <div className="mc-metric">
-      <div>
+      <div aria-hidden="true">
         <bdi>{row.homeText}</bdi>
-        <span>{label ?? t(`stats.${row.key}`)}</span>
+        <span>{metricLabel}</span>
         <bdi>{row.awayText}</bdi>
       </div>
+      <span className="sr">
+        {metricLabel}. <bdi>{m.home.name}</bdi> <bdi>{row.homeText}</bdi>. <bdi>{m.away.name}</bdi>{' '}
+        <bdi>{row.awayText}</bdi>.
+      </span>
       {row.share != null && <Bar share={row.share} />}
     </div>
   );
@@ -396,7 +431,7 @@ function StatCard({
               <div key={g.id}>
                 <h3>{t(`stats.${g.id}`)}</h3>
                 {list.map((r) => (
-                  <MetricRow key={r.key} row={r} t={t} />
+                  <MetricRow key={r.key} row={r} m={m} t={t} />
                 ))}
               </div>
             );
@@ -407,6 +442,7 @@ function StatCard({
               <MetricRow
                 key={r.key}
                 row={r}
+                m={m}
                 t={t}
                 label={r.key === 'shots' ? t('overview.totalShots') : undefined}
               />

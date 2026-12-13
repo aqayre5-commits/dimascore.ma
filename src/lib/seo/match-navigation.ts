@@ -3,8 +3,8 @@ import {
   afconU23QualifyingRoundLabel,
   isAfconU23QualifyingEdition,
 } from '@/lib/competitions/afcon-u23-2027';
+import { botolaRoundStageLabel } from '@/lib/competitions/botola-page-content';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
-import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
   buildCompetitionHref,
   findEntryByCompetitionId,
@@ -16,7 +16,6 @@ import { getDirectoryCountry } from '@/lib/directory/country';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { matchweekNumber } from '@/lib/match/match-view';
-import { botolaRoundPath, BOTOLA_URL_SEASON } from './botola-round-urls';
 import { competitionEditionPath } from './competition-canonical';
 import { getCompetitionRouteRounds } from './competition-round-metadata';
 import { competitionFixtureRoundSlug } from './competition-rounds';
@@ -52,10 +51,13 @@ export async function getMatchNavigation(match: MatchRoundContext, locale: Local
       const slug =
         snapshot && competitionFixtureRoundSlug(competition.id, seasonYear, snapshot, match);
       if (slug) {
-        roundHref =
-          competition.id === LEAGUE_IDS.BOTOLA_PRO_1 && seasonYear === BOTOLA_URL_SEASON
-            ? botolaRoundPath(locale, slug)
-            : `${competitionHref}/round/${slug}`;
+        roundHref = competitionEditionPath(
+          entry,
+          locale,
+          seasonYear,
+          season.currentSeasonYear,
+          `/round/${slug}`,
+        );
       }
     }
   }
@@ -63,6 +65,12 @@ export async function getMatchNavigation(match: MatchRoundContext, locale: Local
 }
 
 async function matchRoundLabel(match: MatchRoundContext, locale: Locale, week: number | null) {
+  const stage =
+    match.roundNumber == null
+      ? undefined
+      : botolaRoundStageLabel(match.competition.id, match.seasonYear, match.roundNumber, locale);
+  if (stage) return stage;
+
   const raw = match.round?.trim();
   if (week && match.competition.type === 'League') {
     const t = await getTranslations({ locale, namespace: 'matchCentre' });

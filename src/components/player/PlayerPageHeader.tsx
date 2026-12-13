@@ -63,6 +63,7 @@ export function PlayerPageHeader({ player, locale, profile, countryHref }: Playe
             name={name}
             firstname={player.firstname}
             lastname={player.lastname}
+            alt={tPlayer('portraitAlt', { name })}
             size={96}
             className="player-photo"
             rounded={false}

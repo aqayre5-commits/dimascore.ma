@@ -119,9 +119,20 @@ export function mergeEventPerson(
   id: number | null,
   joinedName: unknown,
   providerName: string | null | undefined,
-): { id: number | null; name: Record<string, string> } | null {
+  joinedSlug?: string | null,
+): EventPerson | null {
   const joined = nameMap(joinedName);
   const raw = cleanProviderName(providerName);
   if (id == null && !joined && !raw) return null;
-  return { id, name: joined ?? (raw ? { en: raw } : {}) };
+  return {
+    id,
+    name: joined ?? (raw ? { en: raw } : {}),
+    ...(isPersistablePlayerId(id) && joinedSlug ? { slug: joinedSlug } : {}),
+  };
+}
+
+export interface EventPerson {
+  id: number | null;
+  name: Record<string, string>;
+  slug?: string;
 }

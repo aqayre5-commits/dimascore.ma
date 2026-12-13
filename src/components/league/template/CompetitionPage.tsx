@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { RoundInfo, TopPlayerRow } from '@/lib/db/queries/league';
+import type { LeaguePlayerStatsSource, RoundInfo, TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
@@ -19,6 +19,8 @@ import {
 import { LeagueNavigation } from './LeagueNavigation';
 import { LeagueMatchweekPicker } from './LeagueMatchweekPicker';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { botolaPageContent, botolaRoundStageLabel } from '@/lib/competitions/botola-page-content';
+import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { formatDateLabel } from '@/lib/utils/date';
@@ -65,6 +67,7 @@ export function LeagueStatsPanel({
   playerCount: number;
   throughLabel: string | null;
   showMetricHeading?: boolean;
+  leaderSources?: Record<'goals' | 'assists', LeaguePlayerStatsSource | null>;
 }) {
   return (
     <StatsBoard {...stats} scorers={mapScorers(topScorers)} assists={mapAssists(topAssists)} />
@@ -241,6 +244,16 @@ export function CompetitionPage({
   const fixtureRound = usesMatchweekNavigation ? (currentWeek?.roundNumber ?? defaultRound) : round;
   const tvMatchweek =
     currentWeek && currentWeek.roundNumber > 0 ? currentWeek.roundNumber : undefined;
+  const roundPageLink =
+    competitionId === LEAGUE_IDS.BOTOLA_PRO_1 && usesMatchweekNavigation && tvMatchweek != null
+      ? {
+          href: botolaRoundPath(locale, tvMatchweek, seasonYear),
+          label: botolaPageContent(locale).roundPage,
+          round:
+            botolaRoundStageLabel(competitionId, seasonYear, tvMatchweek, locale) ??
+            t('roundNumber', { n: tvMatchweek }),
+        }
+      : null;
 
   const dayFixtures = useMemo(
     () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
@@ -476,10 +489,22 @@ export function CompetitionPage({
                   <div className="pl-fixture-tv-toolbar">
                     {currentWeek && (
                       <LeagueMatchweekPicker
+                        competitionId={competitionId}
+                        seasonYear={seasonYear}
                         weeks={matchweeks}
                         current={currentWeek}
                         onChange={selectMatchweek}
                       />
+                    )}
+                    {roundPageLink && (
+                      <Link
+                        href={roundPageLink.href}
+                        prefetch={false}
+                        className="pl-matchweek-round-link"
+                        aria-label={`${roundPageLink.label} · ${roundPageLink.round}`}
+                      >
+                        {roundPageLink.label}
+                      </Link>
                     )}
                     <Link
                       href={tvScheduleHref(locale, {

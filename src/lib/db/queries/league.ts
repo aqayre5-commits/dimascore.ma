@@ -647,13 +647,30 @@ export function getEditionTopAssists(
   return getEditionPlayerLeaders(db, competitionId, seasonYear, locale, limit, 'assists');
 }
 
+export type LeaguePlayerStatsSource = 'seasonStats' | 'recordedEvents';
+
 /**
- * Top scorers preferring the official `/topscorers` aggregate, but falling back to goal events when
- * that feed is broken/empty for a season — it sometimes fails to populate (e.g. Botola 2025 had
- * 4 scorers / max 3 goals while 372 goals were on record in `fixture_events`). Picks whichever
- * source's leader has more goals (the one that isn't undercounting) and drops 0-goal players so a
- * sparse aggregate never pads the list. Healthy leagues keep their canonical aggregate.
+ * Keep one source for each ranked metric. Pick the source with the higher recorded
+ * leader total, keeping the season aggregate on a tie, as the existing leaders did.
  */
+export async function getLeaguePlayerLeaders(
+  db: NeonHttpDatabase<typeof schema>,
+  competitionId: number,
+  seasonYear: number,
+  locale: string,
+  limit: number,
+  metric: PlayerAttackMetric,
+): Promise<{ rows: TopPlayerRow[]; source: LeaguePlayerStatsSource | null }> {
+  const getAggregate = metric === 'goals' ? getTopScorersForLeague : getTopAssistsForLeague;
+  const [aggregate, events] = await Promise.all([
+    getAggregate(db, competitionId, seasonYear, limit, locale),
+    getEditionPlayerLeaders(db, competitionId, seasonYear, locale, limit, metric),
+  ]);
+  const useAggregate = (aggregate[0]?.[metric] ?? 0) >= (events[0]?.[metric] ?? 0);
+  const rows = (useAggregate ? aggregate : events).filter((row) => row[metric] > 0);
+  return { rows, source: rows.length ? (useAggregate ? 'seasonStats' : 'recordedEvents') : null };
+}
+
 export async function getResolvedTopScorers(
   db: NeonHttpDatabase<typeof schema>,
   competitionId: number,
@@ -661,15 +678,9 @@ export async function getResolvedTopScorers(
   locale: string,
   limit = 10,
 ): Promise<TopPlayerRow[]> {
-  const [official, events] = await Promise.all([
-    getTopScorersForLeague(db, competitionId, seasonYear, limit, locale),
-    getEditionTopScorers(db, competitionId, seasonYear, locale, limit),
-  ]);
-  const chosen = (official[0]?.goals ?? 0) >= (events[0]?.goals ?? 0) ? official : events;
-  return chosen.filter((p) => p.goals > 0);
+  return (await getLeaguePlayerLeaders(db, competitionId, seasonYear, locale, limit, 'goals')).rows;
 }
 
-/** Top assists with the same official-then-events fallback as {@link getResolvedTopScorers}. */
 export async function getResolvedTopAssists(
   db: NeonHttpDatabase<typeof schema>,
   competitionId: number,
@@ -677,12 +688,8 @@ export async function getResolvedTopAssists(
   locale: string,
   limit = 10,
 ): Promise<TopPlayerRow[]> {
-  const [official, events] = await Promise.all([
-    getTopAssistsForLeague(db, competitionId, seasonYear, limit, locale),
-    getEditionTopAssists(db, competitionId, seasonYear, locale, limit),
-  ]);
-  const chosen = (official[0]?.assists ?? 0) >= (events[0]?.assists ?? 0) ? official : events;
-  return chosen.filter((p) => p.assists > 0);
+  return (await getLeaguePlayerLeaders(db, competitionId, seasonYear, locale, limit, 'assists'))
+    .rows;
 }
 
 // ── Top cards ──

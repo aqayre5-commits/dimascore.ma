@@ -52,10 +52,10 @@ export function playerStatKey(stat: PlayerSeasonStat) {
   return `${stat.seasonYear}-${stat.competitionId}-${stat.teamId}`;
 }
 
-export function orderedPlayerStats(
-  stats: readonly PlayerSeasonStat[],
+export function orderedPlayerStats<T extends PlayerSeasonStat>(
+  stats: readonly T[],
   currentTeamId?: number,
-): PlayerSeasonStat[] {
+): T[] {
   return [...stats].sort(
     (first, second) =>
       second.seasonYear - first.seasonYear ||
@@ -67,10 +67,10 @@ export function orderedPlayerStats(
 }
 
 /** Use the most recent club season even when some headline metrics are unavailable. */
-export function playerSeasonHighlight(
-  ordered: readonly PlayerSeasonStat[],
+export function playerSeasonHighlight<T extends PlayerSeasonStat>(
+  ordered: readonly T[],
   currentClubId?: number,
-): PlayerSeasonStat | undefined {
+): T | undefined {
   const latest = ordered.find((stat) => !stat.teamIsNational) ?? ordered[0];
   if (!latest) return undefined;
 
