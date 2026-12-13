@@ -39,6 +39,7 @@ import {
   listedRoundFixtures,
   standingsRowsForGroup,
   standingsForSplit,
+  uniqueGroups,
   PLAYER_RANKING_INITIAL_LIMIT,
 } from '@/lib/competitions/template-model';
 import { teamHref } from '@/lib/team/hub-paths';
@@ -193,7 +194,11 @@ export async function LeagueStats({
         locale={edition.locale}
         playerCount={statsMeta.playerCount}
         throughLabel={throughLabel}
-        leaderSources={statsPageUrl ? leaderSources : undefined}
+        leaderSources={
+          statsPageUrl && edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1
+            ? leaderSources
+            : undefined
+        }
         showMetricHeading={edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1}
       />
     </>
@@ -384,10 +389,17 @@ export async function renderLeaguePage(
     section ? `/${section}` : requestedRound == null ? '' : `/round/${requestedRound}`,
   ).canonical;
   const pageHeading = heading ?? competitionHeading(competitionName, seasonLabel);
-  const statsPageUrl = isBotolaPilot && section === 'stats' ? pageUrl : undefined;
-  // Pilot the canonical round page only. The Fixtures tab can change rounds without a new page.
+  const isRegionalLeague =
+    competition.id === LEAGUE_IDS.BOTOLA_2 ||
+    competition.id === LEAGUE_IDS.ALGERIA_LIGUE_1 ||
+    competition.id === LEAGUE_IDS.TUNISIA_LIGUE_1;
+  const supportsLeagueLists = isBotolaPilot || (isRegionalLeague && seasonYear === currentSeasonYear);
+  const statsPageUrl = supportsLeagueLists && section === 'stats' ? pageUrl : undefined;
+  // Only canonical round pages represent a specific round before user interaction.
   const fixtureList =
-    isBotolaPilot && requestedRound === 9
+    requestedRound !== null &&
+    ((isBotolaPilot && requestedRound === 9) ||
+      (supportsLeagueLists && isRegionalLeague && storedRound !== undefined))
       ? buildFixtureItemList(
           pageUrl,
           pageHeading,
@@ -407,7 +419,11 @@ export async function renderLeaguePage(
       : null;
   const tableCaption = tL('tableCaption', { competition: competitionName, season: seasonLabel });
   let standingsList: ReturnType<typeof buildStandingsItemList> = null;
-  if (isBotolaPilot && section === 'standings') {
+  if (
+    supportsLeagueLists &&
+    section === 'standings' &&
+    (isBotolaPilot || uniqueGroups(standings).length <= 1)
+  ) {
     const source = standingsRowsForGroup(standings, undefined);
     const { rows } = standingsForSplit(source, fixtures, 'overall');
     // The overlay returns the source rows only when no live or pending final is applied.
@@ -540,7 +556,10 @@ export async function renderLeaguePage(
             name: pageHeading,
             locale,
             baseUrl: BASE_URL,
-            type: activeSection && !mainList && !statsPageUrl ? 'WebPage' : 'CollectionPage',
+            type:
+              activeSection && !mainList && !(isBotolaPilot && statsPageUrl)
+                ? 'WebPage'
+                : 'CollectionPage',
             hasBreadcrumb: true,
             mainEntityId: mainList?.['@id'],
           }),
