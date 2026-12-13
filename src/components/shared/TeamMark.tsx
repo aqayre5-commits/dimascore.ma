@@ -71,6 +71,7 @@ export function TeamMark({
   return (
     <FallbackMark
       {...rest}
+      title={alt || rest.title}
       className={fallbackClass}
       size={size}
       sizeVar={sizeVar}

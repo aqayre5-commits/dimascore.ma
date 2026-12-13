@@ -176,7 +176,6 @@ function TopPlayerList({
             <PlayerPhoto
               src={player.playerPhoto}
               name={player.playerName}
-              alt={player.playerName}
               size={32}
               className="size-8 rounded-full object-cover"
             />

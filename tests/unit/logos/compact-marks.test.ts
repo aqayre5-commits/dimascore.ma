@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { compactCompetitionLogoSrc } from '@/lib/constants/competition-logos';
 import { compactTeamLogoSrc } from '@/lib/constants/team-logos';
@@ -55,5 +56,28 @@ describe('compact crest artwork', () => {
     expect(render({ size: 22, isNational: true, countryCode: 'MA' })).toContain(
       'src="/flags/ma.svg"',
     );
+  });
+});
+
+describe('image accessibility fallbacks', () => {
+  it('preserves a crest or flag label when the artwork is missing', () => {
+    const named = renderToStaticMarkup(
+      createElement(TeamMark, { name: 'Morocco', alt: 'Morocco' }),
+    );
+    const decorative = renderToStaticMarkup(createElement(TeamMark, { name: 'Morocco' }));
+    expect(named).toContain('aria-label="Morocco"');
+    expect(named).not.toContain('aria-hidden="true"');
+    expect(decorative).toContain('aria-hidden="true"');
+  });
+
+  it('places portrait alt text on the actual photo and keeps the initials fallback silent', () => {
+    const props = { name: 'Example Player', alt: 'Portrait of Example Player' };
+    const photo = renderToStaticMarkup(
+      createElement(PlayerPhoto, { ...props, src: '/player.png' }),
+    );
+    const fallback = renderToStaticMarkup(createElement(PlayerPhoto, props));
+    expect(photo).toContain('alt="Portrait of Example Player"');
+    expect(fallback).toContain('aria-hidden="true"');
+    expect(fallback).not.toContain('Portrait of Example Player');
   });
 });

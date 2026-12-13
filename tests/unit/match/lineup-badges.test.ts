@@ -274,6 +274,8 @@ describe('line-up markup', () => {
       'S. Diop',
       'E. Wahi',
     ]);
+    homeXi[1] = { ...homeXi[1], pos: 'D' };
+    homeXi[3] = { ...homeXi[3], pos: null };
     homeXi[10] = slot(162707, 'E. Wahi', 11, '4:3', 'F');
     const awayXi = xi([
       'Konaté',
@@ -360,7 +362,7 @@ describe('line-up markup', () => {
     );
   }
 
-  it('prints a goal count and a second-yellow badge in English, French and Arabic', () => {
+  it('names goal and second-yellow badges once with their minutes in each language', () => {
     const html = {
       en: render('en', en),
       fr: render('fr', fr),
@@ -371,6 +373,15 @@ describe('line-up markup', () => {
       expect(html[locale]).toContain('lu-second');
       expect(html[locale]).toContain('E. Wahi');
       expect(html[locale]).toContain('Cole Palmer');
+      const buttons = html[locale].match(/<button[^>]*class="lu-player(?: [^"]*)?"[^>]*>/g) ?? [];
+      const scorer = buttons.find((button) => button.includes('E. Wahi'));
+      const dismissed = buttons.find((button) => button.includes('Cole Palmer'));
+      expect(scorer).toContain('aria-label=');
+      expect(scorer).not.toContain(' title=');
+      for (const minute of ['36′', '65′', '69′']) expect(scorer).toContain(minute);
+      expect(dismissed).toContain('71′');
+      expect(dismissed?.match(/80′/g)).toHaveLength(1);
+      expect(dismissed).not.toContain(' title=');
     }
     expect(html.en).toContain('3 goals');
     expect(html.en).toContain('2 yellow cards / sent off');
@@ -379,5 +390,27 @@ describe('line-up markup', () => {
     expect(html.ar).toContain('3 أهداف');
     expect(html.ar).toContain('بطاقتان صفراوان / طرد');
     expect(html.en.match(/lu-tag lu-has-count/g)?.length).toBeGreaterThan(0);
+  });
+
+  it('labels recorded pitch positions in each language and omits unknown positions', () => {
+    for (const [locale, messages] of [
+      ['en', en],
+      ['fr', fr],
+      ['ar', ar],
+    ] as const) {
+      const roles = messages.matchCentre.lineups;
+      const buttons =
+        render(locale, messages).match(/<button[^>]*class="lu-player(?: [^"]*)?"[^>]*>/g) ?? [];
+      for (const [name, role] of [
+        ['Y. Diouf', roles.role0],
+        ['Abdelmonem', roles.role1],
+        ['Boudaoui', roles.role2],
+        ['E. Wahi', roles.role3],
+      ]) {
+        expect(buttons.find((button) => button.includes(name))).toContain(` · ${role} ·`);
+      }
+      const unknown = buttons.find((button) => button.includes('Seidu'));
+      expect(unknown).toContain(`Seidu · ${roles.finished}`);
+    }
   });
 });

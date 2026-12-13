@@ -641,6 +641,7 @@
     "cups": "Cups & Tournaments"
   },
   "playerPage": {
+    "portraitAlt": "Portrait of {name}",
     "clubCareer": "Club career",
     "internationalCareer": "International career",
     "preferredFoot": "Preferred foot",

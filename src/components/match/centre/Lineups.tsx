@@ -38,6 +38,19 @@ const kitStyle = (palette: KitPalette | null | undefined) =>
 const isKeeper = (pos: string | null | undefined, line?: number) =>
   isGoalkeeperPos(pos) || (pos == null && line === 0);
 
+const outfieldRoleKeys: Partial<Record<string, 'role1' | 'role2' | 'role3'>> = {
+  D: 'role1',
+  DEFENDER: 'role1',
+  M: 'role2',
+  MIDFIELDER: 'role2',
+  F: 'role3',
+  FORWARD: 'role3',
+  ATTACKER: 'role3',
+};
+
+const recordedRoleKey = (pos: PitchPlayer['pos']) =>
+  isGoalkeeperPos(pos) ? 'role0' : outfieldRoleKeys[pos?.trim().toUpperCase() ?? ''];
+
 export function Lineups({
   m,
   phase,
@@ -112,33 +125,44 @@ export function Lineups({
     (e.partner != null
       ? ` · ${t(e.kind === 'on' ? 'replaced' : 'by')} ${player(s, e.partner).name}`
       : '');
-  const badgeText = (b: LineupBadge) => {
-    const args = { count: b.count, n: n(b.count) };
-    switch (b.kind) {
+  const badgeText = ({ kind, count }: LineupBadge) => {
+    const args = { count, n: n(count) };
+    switch (kind) {
       case 'goal':
-        return t('goalsCount', args);
+        return count === 1 ? t(kind) : t('goalsCount', args);
       case 'own':
-        return t('ownGoalsCount', args);
+        return count === 1 ? t(kind) : t('ownGoalsCount', args);
       case 'yellow':
-        return t('yellowCount', args);
+        return count === 1 ? t(kind) : t('yellowCount', args);
       case 'secondYellow':
         return t('secondYellowLabel', args);
       case 'red':
-        return t('redCount', args);
+        return count === 1 ? t(kind) : t('redCount', args);
       default:
-        return '';
+        return t(kind);
     }
   };
-  const title = (s: Side, id: number) => {
-    const p = player(s, id);
-    const h = history(id);
-    const summary = lineupBadges(h).map(badgeText).filter(Boolean).join(' · ');
-    return (
-      [p.num == null ? '' : `#${n(p.num)}`, p.name].filter(Boolean).join(' ') +
-      ` · ${statusText(status(s, id, h))}` +
-      (summary ? ` · ${summary}` : '') +
-      h.map((e) => ` · ${minuteStr(e)} ${describe(s, e)}`).join('')
-    );
+  const minuteList = new Intl.ListFormat(m.bcp, { style: 'short', type: 'unit' });
+  const playerButtonLabel = (s: Side, p: PitchPlayer, events: HistoryEntry[], role?: string) => {
+    const name = p.num == null ? p.name : `#${n(p.num)} ${p.name}`;
+    const currentStatus = status(s, p.id, events);
+    const badges = lineupBadges(events);
+    const summary = badges.map((badge) => {
+      const matching = events.filter(
+        (event) =>
+          event.kind === badge.kind || (badge.kind === 'secondYellow' && event.kind === 'yellow'),
+      );
+      const label = badgeText(badge);
+      // If the provider also logged the dismissal as a red, avoid assigning
+      // its minute to a separate red-card badge.
+      if (badge.kind === 'red' && matching.length !== badge.count) return label;
+      return `${label} (${minuteList.format([...new Set(matching.map(minuteStr))])})`;
+    });
+    const statusInSummary =
+      currentStatus === 'off' || badges.some((badge) => badge.kind === 'secondYellow');
+    return [name, role, statusInSummary ? null : statusText(currentStatus), ...summary]
+      .filter(Boolean)
+      .join(' · ');
   };
   const open = (s: Side, id: number) => {
     setSelected([s, id]);
@@ -175,18 +199,19 @@ export function Lineups({
 
   const row = (s: Side, id: number, dir?: 'on' | 'off') => {
     const p = player(s, id);
+    const events = history(id);
     return (
       <button
         type="button"
         className={`lu-player-row${dir ? ` lu-${dir}-row` : ''}`}
-        aria-label={title(s, id)}
+        aria-label={playerButtonLabel(s, p, events)}
         onClick={() => open(s, id)}
       >
         {dir && <EventIcon kind={dir} className="lu-direction" />}
         <span className="lu-num">{p.num == null ? '' : n(p.num)}</span>
         <bdi className="lu-who">{p.name}</bdi>
         <span className="lu-incidents" aria-hidden="true">
-          {rowBadges(history(id))}
+          {rowBadges(events)}
         </span>
       </button>
     );
@@ -209,7 +234,8 @@ export function Lineups({
         {slots.map(({ id, dismissed }, idx) => {
           const pos = slotPosition(side.rows!, idx);
           const p = player(s, id);
-          const caption = title(s, id);
+          const events = history(id);
+          const roleKey = recordedRoleKey(p.pos);
           return (
             <button
               key={`${idx}-${id}`}
@@ -224,8 +250,7 @@ export function Lineups({
                   ...(isKeeper(p.pos, pos.line) ? kitStyle(lineups[s].colors?.goalkeeper) : {}),
                 } as CSSProperties
               }
-              title={caption}
-              aria-label={caption}
+              aria-label={playerButtonLabel(s, p, events, roleKey && t(roleKey))}
               onClick={() => open(s, id)}
             >
               <span className="lu-kit-wrap">
@@ -233,7 +258,7 @@ export function Lineups({
                   <span className="lu-vacancy">
                     <EventIcon
                       kind={
-                        lineupBadges(history(id)).some((b) => b.kind === 'secondYellow')
+                        lineupBadges(events).some((b) => b.kind === 'secondYellow')
                           ? 'secondYellow'
                           : 'red'
                       }
@@ -243,7 +268,7 @@ export function Lineups({
                   <>
                     <PitchShirt number={p.num == null ? null : n(p.num)} />
                     <span className="lu-marks" aria-hidden="true">
-                      {badges(history(id))}
+                      {badges(events)}
                     </span>
                   </>
                 )}
@@ -327,7 +352,8 @@ export function Lineups({
   const sel = selected;
   const selPlayer = sel ? player(sel[0], sel[1]) : null;
   const selHistory = sel ? history(sel[1]) : [];
-  const roleText = selPlayer?.role == null ? '' : t(`role${selPlayer.role}` as 'role0');
+  const roleText =
+    selPlayer?.role == null ? '' : t(recordedRoleKey(selPlayer.pos) ?? `role${selPlayer.role}`);
 
   return (
     <PitchGraphics>

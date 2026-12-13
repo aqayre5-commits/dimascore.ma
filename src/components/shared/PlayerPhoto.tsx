@@ -79,11 +79,9 @@ export function PlayerPhoto({
       viewBox="0 0 24 24"
       width={dim}
       height={dim}
-      role="img"
-      aria-hidden={alt ? undefined : true}
-      aria-label={alt || undefined}
+      aria-hidden="true"
+      focusable="false"
     >
-      {alt ? <title>{alt}</title> : null}
       <circle cx="12" cy="12" r="11.4" fill={palette.fill} />
       <text
         x="12"

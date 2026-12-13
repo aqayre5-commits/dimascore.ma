@@ -366,14 +366,29 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-function MetricRow({ row, t, label }: { row: Metric; t: T; label?: string }) {
+function MetricRow({
+  row,
+  m,
+  t,
+  label,
+}: {
+  row: Metric;
+  m: Pick<McMatch, 'home' | 'away'>;
+  t: T;
+  label?: string;
+}) {
+  const metricLabel = label ?? t(`stats.${row.key}`);
   return (
     <div className="mc-metric">
-      <div>
+      <div aria-hidden="true">
         <bdi>{row.homeText}</bdi>
-        <span>{label ?? t(`stats.${row.key}`)}</span>
+        <span>{metricLabel}</span>
         <bdi>{row.awayText}</bdi>
       </div>
+      <span className="sr">
+        {metricLabel}. <bdi>{m.home.name}</bdi> <bdi>{row.homeText}</bdi>. <bdi>{m.away.name}</bdi>{' '}
+        <bdi>{row.awayText}</bdi>.
+      </span>
       {row.share != null && <Bar share={row.share} />}
     </div>
   );
@@ -416,7 +431,7 @@ function StatCard({
               <div key={g.id}>
                 <h3>{t(`stats.${g.id}`)}</h3>
                 {list.map((r) => (
-                  <MetricRow key={r.key} row={r} t={t} />
+                  <MetricRow key={r.key} row={r} m={m} t={t} />
                 ))}
               </div>
             );
@@ -427,6 +442,7 @@ function StatCard({
               <MetricRow
                 key={r.key}
                 row={r}
+                m={m}
                 t={t}
                 label={r.key === 'shots' ? t('overview.totalShots') : undefined}
               />
