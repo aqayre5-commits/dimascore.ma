@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { cache } from 'react';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -35,12 +36,14 @@ import {
   getPlayerTransfers,
   getPlayerTrophies,
   getPlayerRecentMatches,
+  type PlayerDetail,
 } from '@/lib/db/queries/player';
 import { getPlayerNationalTeams } from '@/lib/db/queries/player-national-teams';
 import { hydrateFixtures } from '@/lib/db/queries-hydrate';
 import { getTeamWindowRows } from '@/lib/db/queries/team-page';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { getCurrentBotolaClubIds } from '@/lib/competitions/botola-clubs';
 import { resolveBotolaEditionLink } from '@/lib/competitions/botola-edition-links';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
@@ -49,12 +52,14 @@ import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { getDirectoryCountry } from '@/lib/directory/country';
 import { BASE_URL } from '@/lib/constants/site';
+import { buildBotolaPlayerMeta } from '@/lib/seo/hub-metadata';
 import { buildPlayerMetaForPilot } from '@/lib/seo/player-title-pilot';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
 import { playerProfileName, teamLabel } from '@/lib/i18n/localized-names';
 import { playerHref } from '@/lib/seo/person-paths';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { clubCountryCode } from '@/lib/team/club-countries';
 import { teamHref } from '@/lib/team/hub-paths';
 import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
 import { isUnderage } from '@/lib/utils/age';
@@ -68,6 +73,29 @@ interface PageProps {
 }
 
 const baseUrl = BASE_URL;
+
+function visiblePlayerSeasonYear(now: Date): number {
+  return now.getFullYear() - (now.getMonth() < 7 ? 1 : 0);
+}
+
+const getVisiblePlayerSeasonStats = cache(async (playerId: number) => {
+  const now = new Date();
+  const maxSeasonYear = visiblePlayerSeasonYear(now);
+  const stats = await getPlayerSeasonStats(db, playerId);
+  return stats.filter(
+    (stat) =>
+      stat.seasonYear <= maxSeasonYear ||
+      (stat.seasonStartDate != null && new Date(stat.seasonStartDate) <= now),
+  );
+});
+
+async function hasCurrentBotolaClub(club: PlayerDetail['currentClub']): Promise<boolean> {
+  if (!club) return false;
+  const country = clubCountryCode(club.id, club.countryCode);
+  return (
+    (country == null || country === 'MA') && (await getCurrentBotolaClubIds()).includes(club.id)
+  );
+}
 
 // ── Metadata ──
 
@@ -86,16 +114,30 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const name = playerProfileName(player, typedLocale, playerSlug);
   // Index policy (src/lib/seo/indexable.ts): Moroccan nationals, or a current team + current/
   // previous-season stats. Runs the same SQL as the sitemap, so page and sitemap agree.
-  const indexable = await isPlayerIndexable(db, player.id, player.slug);
+  const [indexable, botolaPlayer] = await Promise.all([
+    isPlayerIndexable(db, player.id, player.slug),
+    hasCurrentBotolaClub(player.currentClub),
+  ]);
   const club = player.currentClub ? teamLabel(player.currentClub, typedLocale) : undefined;
-  const { title, description } = await buildPlayerMetaForPilot({
-    playerId: player.id,
-    indexable,
-    player: name,
-    club,
-    locale: typedLocale,
-    position: player.position,
-  });
+  const botolaMeta =
+    botolaPlayer && club
+      ? buildBotolaPlayerMeta({
+          player: name,
+          club,
+          locale: typedLocale,
+          hasSeasonStats: (await getVisiblePlayerSeasonStats(player.id)).length > 0,
+        })
+      : null;
+  const { title, description } =
+    botolaMeta ??
+    (await buildPlayerMetaForPilot({
+      playerId: player.id,
+      indexable,
+      player: name,
+      club,
+      locale: typedLocale,
+      position: player.position,
+    }));
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
   const pageUrl = `${baseUrl}${playerHref(locale, player.slug)}`;
@@ -107,7 +149,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   languages['x-default'] = `${baseUrl}${playerHref(defaultLocale, player.slug)}`;
 
   return {
-    title,
+    title: botolaMeta ? `${title} | DimaScore` : title,
     description,
     alternates: { canonical: pageUrl, languages },
     robots: { index: indexable, follow: true },
@@ -142,11 +184,12 @@ export default async function PlayerPage({ params }: PageProps) {
   const club = player.currentClub;
   const now = new Date();
   const currentYear = now.getFullYear();
-  const maxSeasonYear = now.getMonth() >= 7 ? currentYear : currentYear - 1;
+  const maxSeasonYear = visiblePlayerSeasonYear(now);
   const goalkeeper = player.position === 'Goalkeeper';
 
   const [
     clubRows,
+    botolaPlayer,
     seasonStats,
     transfers,
     trophies,
@@ -160,7 +203,8 @@ export default async function PlayerPage({ params }: PageProps) {
     tMenu,
   ] = await Promise.all([
     club ? getTeamWindowRows(db, club.id, currentYear - 1) : [],
-    getPlayerSeasonStats(db, player.id),
+    hasCurrentBotolaClub(club),
+    getVisiblePlayerSeasonStats(player.id),
     getPlayerTransfers(db, player.id),
     getPlayerTrophies(db, player.id),
     getPlayerRecentMatches(db, player.id),
@@ -175,14 +219,7 @@ export default async function PlayerPage({ params }: PageProps) {
     getTranslations({ locale, namespace: 'megaMenu' }),
   ]);
 
-  const ordered = orderedPlayerStats(
-    seasonStats.filter(
-      (stat) =>
-        stat.seasonYear <= maxSeasonYear ||
-        (stat.seasonStartDate != null && new Date(stat.seasonStartDate) <= now),
-    ),
-    club?.id,
-  );
+  const ordered = orderedPlayerStats(seasonStats, club?.id);
   const profile = verifiedPlayerProfile(player, maxSeasonYear);
 
   const availableFixtures = clubRows.filter(
@@ -269,12 +306,18 @@ export default async function PlayerPage({ params }: PageProps) {
           {(statsSummary || botolaStatsLink) && (
             <section className="player-section">
               <div className="player-section-heading">
-                <h2>{tPlayer('seasonOverview')}</h2>
+                <h2>
+                  {tPlayer(
+                    botolaPlayer && statsSummary ? 'latestAvailableStats' : 'seasonOverview',
+                  )}
+                </h2>
                 {statsSummary ? (
                   <a className="player-section-link" href={`#${encodeURIComponent(hashes.season)}`}>
                     {tLeague('allStats')}
                   </a>
-                ) : botolaStatsLink}
+                ) : (
+                  botolaStatsLink
+                )}
               </div>
               {statsSummary && (
                 <>

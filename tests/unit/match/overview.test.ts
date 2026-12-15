@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import type { MatchEvent } from '@/lib/db/queries/match-detail';
 import { isVarOverturn, KEY_MOMENT_CAP, keyMoments } from '@/lib/match/match-view';
 import { buildMatchRecap } from '@/lib/match/match-recap';
@@ -183,6 +184,33 @@ describe('full-time recap', () => {
       score: { home: 0, away: 0 },
     });
     expect(recap([goal(17, HOME, 'A'), red(60, null)], [3, 0])).toBeNull();
+  });
+
+  it('uses the verified Arabic surname in a Botola Pro recap only', () => {
+    const input = {
+      status: 'FT',
+      teams: [
+        { id: HOME, name: 'Wydad AC' },
+        { id: AWAY, name: 'Maghreb Fès' },
+      ],
+      score: [0, 0],
+      penalties: [null, null],
+      events: [
+        ev({
+          type: 'Card',
+          detail: 'Red Card',
+          minute: 45,
+          teamId: AWAY,
+          player: { id: 146786, name: { en: 'A. Khafifi' } },
+        }),
+      ],
+      locale: 'ar',
+    } satisfies Parameters<typeof buildMatchRecap>[0];
+    expect(buildMatchRecap({ ...input, competitionId: LEAGUE_IDS.BOTOLA_PRO_1 })?.moment).toEqual({
+      key: 'red',
+      values: { player: 'خفيفي' },
+    });
+    expect(buildMatchRecap(input)?.moment.values).toEqual({ player: 'Khafifi' });
   });
 
   it('distinguishes the shoot-out score from the match score', () => {

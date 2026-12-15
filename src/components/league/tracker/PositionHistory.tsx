@@ -38,6 +38,7 @@ interface PositionHistoryProps {
   selectedWeek: number;
   mode: 'top' | 'bottom' | 'all';
   chartSeason?: string;
+  chartHeading?: string;
   botolaComparison?: {
     preset: BotolaComparisonPreset;
     onPresetChange: (preset: BotolaComparisonPreset) => void;
@@ -85,6 +86,7 @@ export function PositionHistory({
   selectedWeek,
   mode,
   chartSeason,
+  chartHeading,
   botolaComparison,
   focus,
   comparisons,
@@ -473,29 +475,31 @@ export function PositionHistory({
         aria-labelledby={`${id}-heading`}
       >
         <header className="tracker-chart-heading">
-          <div className="tracker-chart-title">
-            <h2
-              id={`${id}-heading`}
-              className={chartSeason ? 'tracker-chart-title--branded' : undefined}
-            >
+          <div
+            className={
+              chartSeason ? 'tracker-chart-title tracker-chart-title--branded' : 'tracker-chart-title'
+            }
+          >
+            <h2 id={`${id}-heading`}>
               <span data-chart-image-text>
-                {chartSeason
-                  ? t('botolaChartTitle', { season: chartSeason })
-                  : t('positionHistory')}
+                {chartHeading ??
+                  (chartSeason
+                    ? t('botolaChartTitle', { season: chartSeason })
+                    : t('positionHistory'))}
               </span>
-              {chartSeason && (
-                <span className="tracker-chart-brand">
-                  <span data-chart-image-text aria-hidden="true">
-                    |
-                  </span>
-                  <bdi data-chart-image-text dir="ltr">
-                    DimaScore
-                  </bdi>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/flags/ma.svg" alt={t('moroccoFlag')} width={24} height={16} />
-                </span>
-              )}
             </h2>
+            {chartSeason && (
+              <span className="tracker-chart-brand">
+                <span data-chart-image-text aria-hidden="true">
+                  |
+                </span>
+                <bdi data-chart-image-text dir="ltr">
+                  DimaScore
+                </bdi>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/flags/ma.svg" alt={t('moroccoFlag')} width={24} height={16} />
+              </span>
+            )}
           </div>
           {!chartSeason && rangePicker}
         </header>

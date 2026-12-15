@@ -111,6 +111,7 @@ export interface CompetitionPageProps {
   sectionAnchors?: readonly string[];
   clubs: CompetitionClub[];
   tableCaption?: string;
+  fixturesHeading?: string;
   standingsHeading?: string;
   homeCards: CompetitionHomeCards;
   stats: ReactNode;
@@ -188,6 +189,7 @@ export function CompetitionPage({
   sectionAnchors = [],
   clubs,
   tableCaption,
+  fixturesHeading,
   standingsHeading,
   homeCards,
   stats,
@@ -249,7 +251,7 @@ export function CompetitionPage({
   const fixtureRound = usesMatchweekNavigation ? (currentWeek?.roundNumber ?? defaultRound) : round;
   const tvMatchweek =
     currentWeek && currentWeek.roundNumber > 0 ? currentWeek.roundNumber : undefined;
-  const FixtureDateHeading = roundPageHrefs ? 'h2' : 'h3';
+  const FixtureDateHeading = roundPageHrefs && !fixturesHeading ? 'h2' : 'h3';
   const roundPageHref =
     usesMatchweekNavigation && tvMatchweek != null
       ? competitionId === LEAGUE_IDS.BOTOLA_PRO_1
@@ -557,6 +559,11 @@ export function CompetitionPage({
                       </PeriodSelect>
                     </div>
                   )
+                )}
+                {fixturesHeading && (
+                  <div className="pl-head">
+                    <h2>{fixturesHeading}</h2>
+                  </div>
                 )}
                 {weekGroups.length === 0 ? (
                   <p className="pl-empty">{t('noFixtures')}</p>

@@ -667,6 +667,7 @@
     "careerTimeline": "Career Timeline",
     "seasonHighlights": "Season Highlights",
     "seasonOverview": "Season overview",
+    "latestAvailableStats": "Latest available stats",
     "competitionStatsLink": "{competition} stats · <seasonLabel>{season}</seasonLabel>",
     "recentAppearances": "Recent appearances",
     "recordedAppearances": "Recorded appearances",
@@ -741,6 +742,7 @@
   },
   "standingsTracker": {
     "v3": {
+      "heading": "Standings by matchweek",
       "rank": "Position",
       "points": "Points",
       "rankMeaning": "Positions run from 1 at the top to {count, number} at the bottom.",
@@ -1173,7 +1175,7 @@
   },
   "botolaSeasonOpener": {
     "metaTitle": "Botola Pro 2026/27 Calendar | Fixtures and Results",
-    "metaDescription": "See Botola Pro Inwi’s 2026/27 fixtures and results by matchweek, including match dates and the league table.",
+    "metaDescription": "Browse the 2026/27 Botola Pro Inwi season calendar by matchweek. Open a matchweek for kick-off times and available results.",
     "h1": "Botola Pro 2026/27 season calendar",
     "breadcrumb": "2026/27 calendar",
     "lead": "Choose a matchweek in the Botola Pro calendar to see match times and results. The LNFP scheduled the season to start on 24 September 2026.",
@@ -1192,7 +1194,7 @@
     "hl3pairing": "Wydad vs FAR",
     "hl4round": "MD11 / MD26",
     "hl4pairing": "Casablanca derby (Wydad vs Raja)",
-    "fixturesTitle": "Match dates and results by matchweek",
+    "fixturesTitle": "Matchweek dates",
     "standingsTitle": "Botola Pro standings",
     "fixturesEmpty": "Matchweeks will appear when the 2026/27 fixtures are available.",
     "standingsEmpty": "The 2026/27 table will appear here once matchdays are played.",

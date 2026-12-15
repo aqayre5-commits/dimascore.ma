@@ -893,6 +893,7 @@ export function MatchCentre({
     penalties: [live.homePenalties, live.awayPenalties],
     events: data.events,
     locale: m.locale,
+    competitionId: m.competitionId,
   });
   const matchNarrative = (
     <MatchOverviewNarrative m={m} live={live} events={data.events} h2h={h2h} table={table} t={t} />

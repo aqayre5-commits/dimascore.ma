@@ -22,16 +22,17 @@ export async function generateBotolaSeasonOpenerMetadata(locale: string): Promis
   ]);
   const languages = botolaSeasonOpenerHreflang(BASE_URL);
   const pageUrl = languages[typed];
+  const title = t('metaTitle');
 
-  const ogImage = hubOgImage('botola-calendrier', locale, t('metaTitle'));
+  const ogImage = hubOgImage('botola-calendrier', locale, title);
 
   return {
-    title: t('metaTitle'),
+    title: `${title} | DimaScore`,
     description: t('metaDescription'),
     alternates: { canonical: pageUrl, languages },
     robots: { index: indexable, follow: true },
     openGraph: {
-      title: t('metaTitle'),
+      title,
       description: t('metaDescription'),
       url: pageUrl,
       siteName: 'DimaScore',
@@ -41,7 +42,7 @@ export async function generateBotolaSeasonOpenerMetadata(locale: string): Promis
     },
     twitter: {
       card: 'summary_large_image' as const,
-      title: t('metaTitle'),
+      title,
       description: t('metaDescription'),
       images: ogImage.twitter,
     },

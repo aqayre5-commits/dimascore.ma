@@ -2,8 +2,7 @@
  * SEO title and description templates for competition, team and player pages,
  * keyed on locale. Copy mirrors the SEO blueprint (Section 01, "Hubs") and report §E.
  *
- * Same conventions as match-metadata: keyword-first, hyphen/colon separators (no pipes),
- * no brand suffix, localized descriptor. Pure and framework-free for unit testing.
+ * Keyword-first with localized descriptors. Routes add their document title suffix.
  */
 
 import { competitionHeading } from '@/lib/competitions/display-name';
@@ -111,6 +110,37 @@ export function buildTeamMeta(input: TeamVars & { locale: string }): Meta {
   return pick(TEAM, input.locale)({ team: input.team });
 }
 
+export function buildBotolaTeamMeta({
+  team,
+  locale,
+  squad,
+  standings,
+}: TeamVars & { locale: Locale; squad: boolean; standings: boolean }): Meta {
+  const frenchClub = team === 'Wydad AC' ? team : `club ${team}`;
+  return {
+    fr: {
+      title: `${team} : ${squad ? 'matchs, résultats et effectif' : 'matchs et résultats'}`,
+      description:
+        `Suivez le calendrier${squad ? ', les derniers résultats et l’effectif' : ' et les derniers résultats'} du ${frenchClub}.` +
+        (standings ? ' Consultez aussi sa position au classement de la Botola Pro.' : ''),
+    },
+    en: {
+      title: `${team}: ${squad ? 'fixtures, results and squad' : 'fixtures and results'}`,
+      description:
+        `See ${team}’s ${squad ? 'fixtures, recent results and squad' : 'fixtures and recent results'}` +
+        (standings ? ', plus the club’s position in the Botola Pro standings.' : '.'),
+    },
+    ar: {
+      title: `${team}: المباريات والنتائج${squad ? ' وقائمة اللاعبين' : ''}`,
+      description:
+        `تابع مواعيد مباريات ${team} وآخر نتائجه` +
+        (squad ? '، واطّلع على قائمة اللاعبين' : '') +
+        (standings ? ' وترتيبه في البطولة الاحترافية' : '') +
+        '.',
+    },
+  }[locale];
+}
+
 // ── Player ──
 
 interface PlayerVars {
@@ -135,4 +165,38 @@ const PLAYER: ByLocale<PlayerVars> = {
 
 export function buildPlayerMeta(input: PlayerVars & { locale: string }): Meta {
   return pick(PLAYER, input.locale)(input);
+}
+
+export function buildBotolaPlayerMeta({
+  player,
+  club,
+  locale,
+  hasSeasonStats,
+}: {
+  player: string;
+  club: string;
+  locale: Locale;
+  hasSeasonStats: boolean;
+}): Meta {
+  const copy = {
+    ar: {
+      title: `${player}: الإحصائيات والمسيرة`,
+      club: `${player} لاعب في ${club}.`,
+      stats: 'اطّلع على إحصائياته المتاحة حسب الموسم والبطولة ومسيرته مع الأندية.',
+    },
+    fr: {
+      title: `${player} : statistiques et parcours`,
+      club: `${player} joue pour ${club}.`,
+      stats:
+        'Consultez ses statistiques disponibles par saison et par compétition, ainsi que son parcours en club.',
+    },
+    en: {
+      title: `${player}: stats and career`,
+      club: `${player} plays for ${club}.`,
+      stats: 'View his available stats by season and competition and his club career.',
+    },
+  }[locale];
+  return hasSeasonStats
+    ? { title: copy.title, description: `${copy.club} ${copy.stats}` }
+    : { title: buildPlayerMeta({ player, locale }).title, description: copy.club };
 }

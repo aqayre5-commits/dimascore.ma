@@ -240,7 +240,8 @@ html .tracker-position-chart[data-tracker-share-chart] {
   flex: 1 1 17rem;
 }
 
-.tracker-chart-heading h2.tracker-chart-title--branded {
+.tracker-chart-title--branded,
+.tracker-chart-heading .tracker-chart-title--branded h2 {
   font-family: var(--ds-type-family);
   font-size: var(--ds-type-section-size);
   font-weight: var(--ds-type-section-weight);
@@ -248,8 +249,9 @@ html .tracker-position-chart[data-tracker-share-chart] {
   line-height: var(--ds-type-section-leading);
 }
 
-[dir='rtl'] .tracker-chart-heading h2.tracker-chart-title--branded {
-  /* Noto Kufi is regular-only. Match the season and brand to that weight. */
+[dir='rtl'] .tracker-chart-title--branded,
+[dir='rtl'] .tracker-chart-heading .tracker-chart-title--branded h2 {
+  /* Noto Kufi is regular-only. Match the heading and brand to that weight. */
   font-weight: 400;
   letter-spacing: normal;
   line-height: var(--ds-type-body-leading);

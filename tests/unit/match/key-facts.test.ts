@@ -195,3 +195,64 @@ describe('match titles carry the date', () => {
     ).toContain('le 20 nov. 2026');
   });
 });
+
+describe('Botola Pro match metadata', () => {
+  const fullTime = {
+    state: 'finished' as const,
+    homeScore: 0,
+    awayScore: 0,
+    botola: { matchweek: 10, hasLineups: true, hasKeyEvents: true },
+  };
+  const kickoff = new Date('2026-12-13T17:00:00Z');
+
+  it.each([
+    {
+      locale: 'en',
+      home: 'Wydad AC',
+      away: 'Maghreb Fès',
+      competition: 'Botola Pro',
+      description:
+        'Wydad AC drew 0–0 with Maghreb Fès on 13 December 2026 in Botola Pro Matchweek 10. See the lineups and key events.',
+    },
+    {
+      locale: 'fr',
+      home: 'Wydad AC',
+      away: 'Maghreb de Fès',
+      competition: 'Botola Pro',
+      description:
+        'Wydad AC et le Maghreb de Fès ont fait match nul 0–0 le 13 décembre 2026 lors de la 10e journée de Botola Pro. Retrouvez les compositions et les faits marquants.',
+    },
+    {
+      locale: 'ar',
+      home: 'الوداد الرياضي',
+      away: 'المغرب الفاسي',
+      competition: 'البطولة الاحترافية',
+      description:
+        'تعادل الوداد الرياضي والمغرب الفاسي 0–0 يوم 13 دجنبر 2026 ضمن الجولة 10 من البطولة الاحترافية. اطّلع على أحداث المباراة والتشكيلتين.',
+    },
+  ] as const)('shows the approved full-time metadata in $locale', ({ description, ...fixture }) => {
+    const input = {
+      ...fullTime,
+      ...fixture,
+      dateLabelLong: formatLongMatchDate(kickoff, fixture.locale, 'long'),
+    };
+    const h1 = `${fixture.home} 0–0 ${fixture.away} — ${fixture.competition}`;
+    expect(buildMatchMeta(input)).toEqual({ title: `${h1} | DimaScore`, description });
+    expect(buildMatchH1(input)).toBe(h1);
+  });
+
+  it('omits missing matchweeks and sections from the description', () => {
+    const meta = buildMatchMeta({
+      ...fullTime,
+      locale: 'en',
+      competition: 'Botola Pro',
+      home: 'Wydad AC',
+      away: 'Maghreb Fès',
+      dateLabelLong: formatLongMatchDate(kickoff, 'en', 'long'),
+      botola: { matchweek: null, hasLineups: false, hasKeyEvents: false },
+    });
+    expect(meta.description).toBe(
+      'Wydad AC drew 0–0 with Maghreb Fès on 13 December 2026 in Botola Pro.',
+    );
+  });
+});

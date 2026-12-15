@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { cacheLife } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { buildTeamMeta } from '@/lib/seo/hub-metadata';
+import { buildBotolaTeamMeta, buildTeamMeta } from '@/lib/seo/hub-metadata';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import {
   isMoroccoMatchesIndexingTarget,
@@ -29,6 +29,8 @@ import { getDirectoryCountry } from '@/lib/directory/country';
 import { nationalFlagCountry } from '@/lib/logos/flag-src';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { BASE_URL } from '@/lib/constants/site';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { getCurrentBotolaClubIds } from '@/lib/competitions/botola-clubs';
 import { playerHref } from '@/lib/seo/person-paths';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { loadTeamHub, type TeamHubData } from '@/lib/team/load-team-hub';
@@ -94,12 +96,30 @@ export async function teamHubMetadata(
   // teamIndexableSitemapCondition so the page and sitemap agree.
   const { tab } = route;
   const moroccoMatchesTab = isMoroccoMatchesIndexingTarget(team, MOROCCO_MATCHES_INDEX_LOCALE, tab);
-  const indexable =
-    (tab === 'overview' || (moroccoMatchesTab && typedLocale === MOROCCO_MATCHES_INDEX_LOCALE)) &&
-    (await isTeamIndexable(db, team.id));
-  const meta = buildTeamMeta({ team: name, locale });
+  const countryCode = clubCountryCode(team.id, team.countryCode);
+  const [indexable, botolaClubIds, tTab] = await Promise.all([
+    tab === 'overview' || (moroccoMatchesTab && typedLocale === MOROCCO_MATCHES_INDEX_LOCALE)
+      ? isTeamIndexable(db, team.id)
+      : false,
+    kind === 'club' && tab === 'overview' && (countryCode == null || countryCode === 'MA')
+      ? getCurrentBotolaClubIds()
+      : null,
+    getTranslations({ locale, namespace: 'teamHub' }),
+  ]);
+  const botolaData = botolaClubIds?.includes(team.id)
+    ? await loadTeamHub(team.slug, typedLocale)
+    : null;
+  const meta = botolaData
+    ? buildBotolaTeamMeta({
+        team: name,
+        locale: typedLocale,
+        squad: botolaData.populated.squad,
+        standings:
+          botolaData.standings?.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 &&
+          botolaData.standings.rows.some((row) => row.teamId === team.id),
+      })
+    : buildTeamMeta({ team: name, locale });
   const { description } = meta;
-  const tTab = await getTranslations({ locale, namespace: 'teamHub' });
   const title = tab === 'overview' ? meta.title : `${tTab(tab)} · ${meta.title}`;
   const urlFor = (loc: Locale) =>
     `${baseUrl}${hubPath(loc, kind, team.slug, tab, team.countryCode)}`;
@@ -117,7 +137,7 @@ export async function teamHubMetadata(
   }
 
   return {
-    title,
+    title: botolaData ? `${title} | DimaScore` : title,
     description,
     alternates: { canonical: pageUrl, languages },
     robots: { index: indexable, follow: true },

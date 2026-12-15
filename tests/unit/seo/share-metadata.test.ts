@@ -215,17 +215,17 @@ it.each([
 });
 
 it.each([
-  ['ar', 'مباريات السد'],
-  ['fr', 'Barrages d’accession et de maintien'],
-  ['en', 'Promotion and relegation play-offs'],
-] as const)('labels the archived Botola playoffs on the existing %s URL', async (locale, label) => {
+  ['ar', 'مباريات السد', 'مباريات matchday 8 من botolaPro 2025/26'],
+  ['fr', 'Barrages d’accession et de maintien', 'botolaPro 2025/26 · matchday 8'],
+  ['en', 'Promotion and relegation play-offs', 'botolaPro 2025/26 · roundNumber 8'],
+] as const)('labels archived Botola rounds on the existing %s URLs', async (locale, label, title) => {
   const metadata = await competitionRoundMetadata(locale, 'botola-pro', '37', { year: 2025 });
-  expect(metadata.title).toBe(`botolaPro 2025/26 · ${label}`);
+  expect(metadata.title).toBe(`botolaPro 2025/26 · ${label} | DimaScore`);
   expect(metadata.description).toContain(label);
-  expect(metadata.openGraph).toMatchObject({ title: metadata.title });
+  expect(metadata.openGraph).toMatchObject({ title: `botolaPro 2025/26 · ${label}` });
   expect(metadata.alternates?.canonical).toBe(
     new URL(botolaRoundPath(locale, 37, 2025), BASE_URL).href,
   );
   const regularRound = await competitionRoundMetadata(locale, 'botola-pro', '8', { year: 2025 });
-  expect(regularRound.title).toBe('botolaPro 2025/26 · matchday 8');
+  expect(regularRound.title).toBe(`${title} | DimaScore`);
 });

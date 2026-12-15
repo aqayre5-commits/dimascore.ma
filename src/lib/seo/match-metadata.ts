@@ -1,4 +1,5 @@
 import { presentMatchStatus } from '@/lib/match-status';
+import { resultClause } from '@/lib/seo/match-narrative';
 
 type MatchStatusOnly =
   | 'postponed'
@@ -22,6 +23,14 @@ export interface MatchMetaInput {
   awayScore?: number | null;
   dateLabel?: string | null;
   dateLabelLong?: string | null;
+  botola?: {
+    matchweek: number | null;
+    kickoffLabel?: string;
+    hasLineups: boolean;
+    hasKeyEvents: boolean;
+    homePenalties?: number | null;
+    awayPenalties?: number | null;
+  };
 }
 
 export interface MatchMeta {
@@ -162,10 +171,11 @@ export function buildMatchMeta(input: MatchMetaInput): MatchMeta {
   const { locale, state, competition: comp } = input;
   const score = scoreFor(input);
   const pairing = pairingFor(input, state === 'finished' ? score : null);
+  const suffix = input.botola ? ' | DimaScore' : '';
   if (state !== 'upcoming' && state !== 'live' && state !== 'finished') {
     const label = (STATUS_COPY[locale] ?? STATUS_COPY.fr)[state];
     return {
-      title: `${pairing} — ${label}`,
+      title: `${pairing} — ${label}${suffix}`,
       description: `${pairing} — ${comp}. ${label}.`,
     };
   }
@@ -175,13 +185,84 @@ export function buildMatchMeta(input: MatchMetaInput): MatchMeta {
   const descriptionDate = descDate
     ? ` ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'on' : 'le'} ${descDate}`
     : '';
-  return (TEMPLATES[locale] ?? TEMPLATES.fr)[state]({
+  const metadata = (TEMPLATES[locale] ?? TEMPLATES.fr)[state]({
     pairing,
     comp,
     score,
     dateSuffix: date ? ` (${date})` : '',
     descriptionDate,
   });
+
+  if (!input.botola) return metadata;
+  if (state === 'finished' && input.homeScore != null && input.awayScore != null) {
+    return {
+      title: `${pairing} — ${comp}${suffix}`,
+      description: botolaFinishedDescription(
+        input,
+        input.homeScore,
+        input.awayScore,
+        descriptionDate,
+      ),
+    };
+  }
+  const kickoff = input.botola.kickoffLabel;
+  if (state === 'upcoming' && kickoff) {
+    const description =
+      locale === 'ar'
+        ? `مباراة ${pairing} في ${comp}. موعد الانطلاق ${kickoff}. اطّلع على تفاصيل المباراة.`
+        : locale === 'en'
+          ? `${pairing} in ${comp} kicks off ${kickoff}. See the match details.`
+          : `${pairing} en ${comp}. Coup d’envoi ${kickoff}. Retrouvez les détails du match.`;
+    return { title: `${metadata.title}${suffix}`, description };
+  }
+  return { ...metadata, title: `${metadata.title}${suffix}` };
+}
+
+function botolaFinishedDescription(
+  input: MatchMetaInput,
+  homeScore: number,
+  awayScore: number,
+  date: string,
+): string {
+  const { locale, home, away, competition, botola } = input;
+  const english = locale === 'en';
+  const arabic = locale === 'ar';
+  const { homePenalties, awayPenalties, matchweek: week, hasLineups, hasKeyEvents } = botola ?? {};
+  const penaltiesDecided =
+    homePenalties != null && awayPenalties != null && homePenalties !== awayPenalties;
+  const draw = homeScore === awayScore && !penaltiesDecided;
+  const proseAway = draw && locale === 'fr' && away === 'Maghreb de Fès' ? `le ${away}` : away;
+  const result =
+    english && draw
+      ? `${home} drew ${homeScore}–${awayScore} with ${away}`
+      : resultClause({
+          state: 'finished',
+          home,
+          away: proseAway,
+          homeScore,
+          awayScore,
+          homePen: homePenalties,
+          awayPen: awayPenalties,
+          locale,
+        });
+
+  const lead = result + date;
+  if (arabic) {
+    const round = week ? ` ضمن الجولة ${week} من ${competition}` : ` في ${competition}`;
+    const details = [hasKeyEvents && 'أحداث المباراة', hasLineups && 'التشكيلتين'].filter(Boolean);
+    return `${lead}${round}.${details.length ? ` اطّلع على ${details.join(' و')}.` : ''}`;
+  }
+  if (english) {
+    const round = ` in ${competition}${week ? ` Matchweek ${week}` : ''}`;
+    const details = [hasLineups && 'the lineups', hasKeyEvents && 'key events'].filter(Boolean);
+    return `${lead}${round}.${details.length ? ` See ${details.join(' and ')}.` : ''}`;
+  }
+  const ordinal = week === 1 ? '1re' : `${week}e`;
+  const round = week ? ` lors de la ${ordinal} journée de ${competition}` : ` en ${competition}`;
+  const details = [hasLineups && 'les compositions', hasKeyEvents && 'les faits marquants'].filter(
+    Boolean,
+  );
+  return `${lead}${round}.${details.length ? ` Retrouvez ${details.join(' et ')}.` : ''}`;
 }
 
 export function buildMatchH1(input: MatchMetaInput): string {

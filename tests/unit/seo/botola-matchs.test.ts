@@ -141,9 +141,9 @@ describe('botola matchs copy', () => {
   });
 
   it('describes fixture coverage and live scores in each language', () => {
-    expect(packs.fr.metaDescription).toMatch(/aujourd’hui|aujourd'hui/i);
-    expect(packs.fr.metaDescription).toMatch(/prochains/i);
-    expect(packs.fr.metaDescription).toMatch(/LIVE/);
+    expect(packs.fr.metaDescription).toBe(
+      'Consultez les matchs de la Botola Pro Inwi 2026/27 par journée, avec les horaires, les scores en direct et les résultats.',
+    );
     expect(packs.en.metaDescription).toContain('fixtures by matchweek');
     expect(packs.en.metaDescription).toContain('kickoff times');
     expect(packs.en.metaDescription).toContain('live scores and final results');

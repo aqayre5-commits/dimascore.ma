@@ -26,16 +26,17 @@ export async function generateBotolaMatchsMetadata(locale: string): Promise<Meta
   const t = await getTranslations({ locale, namespace: 'botolaMatchs' });
   const languages = botolaMatchsHreflang(BASE_URL);
   const pageUrl = languages[typed];
+  const title = t('metaTitle');
 
-  const ogImage = hubOgImage('botola-matchs', locale, t('metaTitle'));
+  const ogImage = hubOgImage('botola-matchs', locale, title);
 
   return {
-    title: t('metaTitle'),
+    title: `${title} | DimaScore`,
     description: t('metaDescription'),
     alternates: { canonical: pageUrl, languages },
     robots: { index: true, follow: true },
     openGraph: {
-      title: t('metaTitle'),
+      title,
       description: t('metaDescription'),
       url: pageUrl,
       siteName: 'DimaScore',
@@ -45,7 +46,7 @@ export async function generateBotolaMatchsMetadata(locale: string): Promise<Meta
     },
     twitter: {
       card: 'summary_large_image' as const,
-      title: t('metaTitle'),
+      title,
       description: t('metaDescription'),
       images: ogImage.twitter,
     },

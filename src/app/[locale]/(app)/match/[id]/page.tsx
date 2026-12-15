@@ -25,6 +25,7 @@ import { buildMatchMeta, buildMatchH1, getMatchContentState } from '@/lib/seo/ma
 import { summarizeH2H } from '@/lib/seo/match-narrative';
 import { isMatchIndexable } from '@/lib/seo/indexable';
 import { qk } from '@/lib/query-keys';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
@@ -49,7 +50,13 @@ import { matchOgImageAlt, matchOgImageUrl } from '@/lib/og/og-urls';
 import { OG_SIZE } from '@/lib/og/og-size';
 import { sameAsForCompetition } from '@/lib/constants/entity-links';
 import { sameAsForSportsTeam } from '@/lib/seo/club-same-as';
-import { formatLongMatchDate, formatShortMatchDate } from '@/lib/match/key-facts';
+import {
+  formatLongMatchDate,
+  formatMoroccoKickoff,
+  formatShortMatchDate,
+} from '@/lib/match/key-facts';
+import { lineupState } from '@/lib/match/lineup-state';
+import { keyMoments, matchweekNumber } from '@/lib/match/match-view';
 import type { Phase, TableBase } from '@/lib/match/match-centre';
 import { MatchLiveUpdater } from '@/components/match/MatchLiveUpdater';
 import { MatchCentre } from '@/components/match/centre/MatchCentre';
@@ -168,25 +175,49 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const home = getTeamDisplayName(match.homeTeam, locale);
   const away = getTeamDisplayName(match.awayTeam, locale);
-  const compName = await getMatchCompetitionName(match, locale);
+  const typedLocale = locale as Locale;
+  const isBotola = match.competition.id === LEAGUE_IDS.BOTOLA_PRO_1;
+  const state = getMatchContentState(match.statusCode, match.homeScore, match.awayScore);
+  const [compName, book, indexable] = await Promise.all([
+    getMatchCompetitionName(match, locale),
+    isBotola && state === 'finished' && match.homeScore != null && match.awayScore != null
+      ? getCachedMatchBook(
+          fixtureId,
+          match.competition.id,
+          match.seasonYear,
+          { score: match.scoreRevision, events: match.eventsRevision },
+          true,
+        )
+      : null,
+    // Keep the same index policy as the sitemap.
+    isMatchIndexable(db, fixtureId, match.competition.id),
+  ]);
 
   const { title, description } = buildMatchMeta({
     home,
     away,
     competition: compName,
     locale,
-    state: getMatchContentState(match.statusCode, match.homeScore, match.awayScore),
+    state,
     homeScore: match.homeScore,
     awayScore: match.awayScore,
-    dateLabel: formatShortMatchDate(match.kickoffAt, locale as Locale),
-    dateLabelLong: formatLongMatchDate(match.kickoffAt, locale as Locale),
+    dateLabel: formatShortMatchDate(match.kickoffAt, typedLocale),
+    dateLabelLong: formatLongMatchDate(match.kickoffAt, typedLocale, isBotola ? 'long' : 'short'),
+    botola: isBotola
+      ? {
+          matchweek: matchweekNumber(match.round),
+          kickoffLabel:
+            state === 'upcoming' ? formatMoroccoKickoff(match.kickoffAt, typedLocale) : undefined,
+          hasLineups: lineupState(book?.lineups) !== 'none',
+          hasKeyEvents: book?.events ? keyMoments(book.events, 1).length > 0 : false,
+          homePenalties: match.statusCode.toUpperCase() === 'PEN' ? match.homeScorePen : null,
+          awayPenalties: match.statusCode.toUpperCase() === 'PEN' ? match.awayScorePen : null,
+        }
+      : undefined,
   });
   // Slug+ID canonical (Latin, identical across locales); the bare-id request 308s to this.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
   const canonical = `${BASE_URL}${matchPathFromSlug(locale, matchSlug)}`;
-  // Index policy (src/lib/seo/indexable.ts): same SQL as the sitemap. A finished match older
-  // than FINISHED_MATCH_MAX_AGE_MONTHS is noindex, follow unless it is allow-listed and has data.
-  const indexable = await isMatchIndexable(db, fixtureId, match.competition.id);
 
   return {
     title,

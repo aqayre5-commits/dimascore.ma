@@ -82,10 +82,14 @@ export function formatMoroccoKickoff(date: Date, locale: Locale): string {
 }
 
 /** Date with year for finished-match descriptions, e.g. "20 Nov 2026" / "20 nov. 2026". */
-export function formatLongMatchDate(date: Date, locale: Locale): string {
+export function formatLongMatchDate(
+  date: Date,
+  locale: Locale,
+  month: 'short' | 'long' = 'short',
+): string {
   return new Intl.DateTimeFormat(BCP[locale], {
     day: 'numeric',
-    month: 'short',
+    month,
     year: 'numeric',
     timeZone: MOROCCO_TZ,
   }).format(date);

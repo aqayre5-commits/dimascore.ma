@@ -569,6 +569,13 @@ export async function renderLeaguePage(
             sectionAnchors={view?.anchors}
             clubs={clubs}
             tableCaption={tableCaption}
+            fixturesHeading={
+              activeSection === 'fixtures'
+                ? exactRound
+                  ? labels?.matchweekHeading
+                  : labels?.fixturesHeading
+                : undefined
+            }
             standingsHeading={
               section === 'standings' && isRegionalLeague
                 ? {

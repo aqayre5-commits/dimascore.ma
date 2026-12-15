@@ -143,9 +143,12 @@ async function route(params: Props['params']) {
 }
 
 export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
-  const { data } = await route(params);
+  const { data, tab } = await route(params);
   return {
-    title: data.title,
+    title:
+      data.competition.id === LEAGUE_IDS.BOTOLA_PRO_1 && tab === 'fixtures'
+        ? `${data.title} | DimaScore`
+        : data.title,
     description: data.description,
     alternates: data.alternates,
     robots: { index: data.indexable, follow: true },

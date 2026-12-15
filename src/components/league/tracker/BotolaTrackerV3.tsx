@@ -207,6 +207,7 @@ export function BotolaTrackerV3({
         selectedWeek={round - 1}
         mode="all"
         chartSeason={config.season}
+        chartHeading={t('v3.heading')}
         focus={focus}
         comparisons={otherClubs}
         botolaComparison={{ preset, onPresetChange: choosePreset, onReplaceClub: replaceClub }}
