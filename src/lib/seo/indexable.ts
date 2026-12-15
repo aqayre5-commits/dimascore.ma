@@ -3,6 +3,10 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '@/lib/db/schema';
 import { FINISHED_CODES_ARRAY } from '@/lib/match-status';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
+import type { Locale } from '@/lib/i18n/config';
+import type { HubTab } from '@/lib/team/hub-paths';
+import { indexableCompetitionEditions } from './competition-season-indexability';
 
 type DB = NeonHttpDatabase<typeof schema>;
 
@@ -75,6 +79,21 @@ export const teamIndexableSitemapCondition = sql`(
   OR EXISTS (SELECT 1 FROM standings st WHERE st.team_id = ${schema.teams.id})
 )`;
 
+export const MOROCCO_MATCHES_INDEX_LOCALE = 'ar' satisfies Locale;
+
+export function isMoroccoMatchesIndexingTarget(
+  team: { id: number; isNational: boolean | null },
+  locale: Locale,
+  tab: HubTab,
+): boolean {
+  return (
+    team.id === TEAM_IDS.MOROCCO_MEN &&
+    team.isNational === true &&
+    locale === MOROCCO_MATCHES_INDEX_LOCALE &&
+    tab === 'matches'
+  );
+}
+
 export const isTeamIndexable = cache(async function isTeamIndexable(
   db: DB,
   id: number,
@@ -91,7 +110,8 @@ export const isTeamIndexable = cache(async function isTeamIndexable(
  *      Coupe du Trône 822), any data; OR
  *   2. it is not a finished game (FT/AET/PEN/AWD/WO) with no events AND no lineups, AND one of:
  *      a. top women's competition (TOP_WOMEN_COMPETITION_IDS) with kickoff in
- *         [now − 180 days, now + 14 days] — exempt from the youth/women rule below;
+ *         [now − 180 days, now + 14 days], or one of the reviewed Liga F pilot fixtures.
+ *         This branch is exempt from the youth/women rule below;
  *      b. not a youth/women fixture (competition.is_women, team.is_women, or a team name with
  *         U15–U23 / " W" / Women / Ladies) AND one of:
  *         - top-tier competition (UCL 2, UEL 3, UECL 848, PL 39, LaLiga 140, Bundesliga 78,
@@ -159,6 +179,39 @@ const inRecencyWindow = sql`(
   AND ${schema.fixtures.kickoffAt} <= NOW() + INTERVAL '${sql.raw(String(TOP_TIER_FUTURE_DAYS))} days'
 )`;
 
+// The edition and old-finished gates still apply. Limit the extra lineup checks to
+// the three reviewed 2025/26 Liga F fixtures so the rest of the index policy is unchanged.
+const LIGA_F_INDEXING_PILOT_FIXTURE_IDS = [1397198, 1397209, 1397229];
+const ligaFIndexingPilot = sql`(
+  CASE WHEN
+    ${schema.fixtures.id} IN (${idList(LIGA_F_INDEXING_PILOT_FIXTURE_IDS)})
+    AND ${schema.fixtures.competitionId} = 142
+    AND ${schema.fixtures.seasonYear} = 2025
+    AND ${schema.fixtures.kickoffAt} < NOW() - INTERVAL '${sql.raw(String(TOP_TIER_PAST_DAYS))} days'
+    AND ${schema.fixtures.statusCode} = 'FT'
+    AND ${schema.fixtures.homeScore} >= 0
+    AND ${schema.fixtures.awayScore} >= 0
+  THEN
+    EXISTS (SELECT 1 FROM fixture_events pilot_event WHERE pilot_event.fixture_id = ${schema.fixtures.id})
+    AND (
+      SELECT count(*) = 2
+      FROM fixture_lineups pilot_lineup
+      WHERE pilot_lineup.fixture_id = ${schema.fixtures.id}
+        AND pilot_lineup.team_id IN (${homeCol}, ${awayCol})
+        AND (
+          SELECT count(*) = 11 AND count(DISTINCT lower(btrim(starter->>'name'))) = 11
+          FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(pilot_lineup.starters) = 'array'
+              THEN pilot_lineup.starters ELSE '[]'::jsonb END
+          ) AS starting_xi(starter)
+          WHERE btrim(starter->>'name') <> ''
+            AND btrim(starter->>'name') !~* '^(unknown( player)?|player([[:space:]#]+[[:digit:]]+)?|n/a|tbd|[[:digit:]]+|[-–—]+)$'
+        )
+    )
+  ELSE FALSE
+  END
+)`;
+
 const recentMatchPolicy = sql`(
   ${schema.fixtures.competitionId} IN (${idList(FEATURED_COMPETITION_IDS)})
   OR (
@@ -170,7 +223,7 @@ const recentMatchPolicy = sql`(
     AND (
       (
         ${schema.fixtures.competitionId} IN (${idList(TOP_WOMEN_COMPETITION_IDS)})
-        AND ${inRecencyWindow}
+        AND (${inRecencyWindow} OR ${ligaFIndexingPilot})
       )
       OR (
         NOT EXISTS (
@@ -253,19 +306,14 @@ export const oldMatchAllowList = sql`(
 )`;
 
 /**
- * Shared by robots.index and the sitemap. A finished match older than
- * FINISHED_MATCH_MAX_AGE_MONTHS is noindex unless it is on `oldMatchAllowList`
- * and has events or lineups. The page still returns 200 either way.
+ * Search indexing requires an eligible competition edition and the existing match
+ * quality and recency checks. An archive remains available at its match URL.
  */
 export const matchIndexableSitemapCondition = sql`(
-  (
-    NOT ${finishedAndOlderThanCutoff}
-    AND ${recentMatchPolicy}
-  )
-  OR (
-    ${finishedAndOlderThanCutoff}
-    AND ${oldMatchAllowList}
-    AND ${hasEventsOrLineups}
+  (${schema.fixtures.competitionId}, ${schema.fixtures.seasonYear}) IN (${indexableCompetitionEditions})
+  AND (
+    (NOT ${finishedAndOlderThanCutoff} AND ${recentMatchPolicy})
+    OR (${finishedAndOlderThanCutoff} AND ${oldMatchAllowList} AND ${hasEventsOrLineups})
   )
 )`;
 

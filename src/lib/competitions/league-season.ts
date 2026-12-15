@@ -1,3 +1,5 @@
+export const RECENT_COMPETITION_EDITION_LIMIT = 3;
+
 export interface SeasonOption {
   year: number;
   isCurrent: boolean;

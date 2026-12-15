@@ -30,7 +30,8 @@ interface TabDefinition {
   key: string;
   hash: string;
   hashAliases?: string[];
-  labelKey: string;
+  labelKey?: string;
+  label?: string;
   icon?: string;
   content: ReactNode;
 }
@@ -53,6 +54,9 @@ function TabIcon({ name }: { name?: string }) {
 
 export function CenterTabs({ tabs, competitionStyle = false, initialTab }: CenterTabsProps) {
   const t = useTranslations('tournament');
+  function tabLabel(tab: TabDefinition) {
+    return tab.label ?? (tab.labelKey ? t(tab.labelKey) : '');
+  }
   // Always default to the first tab on the server AND the client's first render. Reading
   // window.location.hash in the initializer would make a #hash deep-link select a different
   // tab on the client than the server's default → hydration mismatch (React #418). The hash
@@ -136,7 +140,7 @@ export function CenterTabs({ tabs, competitionStyle = false, initialTab }: Cente
                 }
               >
                 {!competitionStyle && <TabIcon name={tab.icon} />}
-                {t(tab.labelKey)}
+                {tabLabel(tab)}
                 {isActive && !competitionStyle && (
                   <span className="absolute inset-x-0 bottom-0 h-[2.5px] bg-accent-azure" />
                 )}
@@ -152,7 +156,7 @@ export function CenterTabs({ tabs, competitionStyle = false, initialTab }: Cente
         id={`tabpanel-${activeTab?.key}`}
         className={cn('mt-4', competitionStyle && 'min-w-0 overflow-x-auto')}
       >
-        <h2 className="sr-only">{t(activeTab?.labelKey ?? '')}</h2>
+        {activeTab && <h2 className="sr-only">{tabLabel(activeTab)}</h2>}
         {activeTab?.content}
       </div>
     </div>

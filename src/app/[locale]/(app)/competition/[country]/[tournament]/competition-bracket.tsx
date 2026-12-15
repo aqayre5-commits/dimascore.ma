@@ -1,4 +1,6 @@
+import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import type { Metadata } from 'next';
+import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
@@ -14,6 +16,7 @@ import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import { getCompetitionRouteRounds } from '@/lib/seo/competition-round-metadata';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent } from './competition-content';
 
 export interface BracketParams {
@@ -34,29 +37,54 @@ export async function competitionBracketMetadata(
     competitionId,
     explicitYear ?? namedYear ?? null,
   );
-  if (seasonYear == null || requestedOutOfWindow) notFound();
-  const [tCup, tMenu, snapshot] = await Promise.all([
+  if (
+    seasonYear == null ||
+    requestedOutOfWindow ||
+    !supportsCompetitionBracket(competitionId, seasonYear)
+  )
+    notFound();
+  const qualifying = isAfconU23QualifyingEdition(competitionId, seasonYear);
+  const [tCup, tMenu, tDomestic, snapshot, editionIndexable] = await Promise.all([
     getTranslations({ locale, namespace: 'tournament' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
+    qualifying ? getTranslations({ locale, namespace: 'domesticCup' }) : null,
     getCompetitionRouteRounds(competitionId, seasonYear),
+    isCompetitionEditionIndexable(competitionId, seasonYear),
   ]);
   const edition = SINGLE_YEAR_EDITION_IDS.has(competitionId)
     ? editionYearLabel(competitionId, seasonYear)
     : formatSeasonLabel(seasonYear);
   const { indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
-  const title = `${tMenu(entry.labelKey)} ${edition} · ${tCup('bracketPageTitle')}`;
+  const section = tDomestic?.('qualifyingRounds') ?? tCup('bracketPageTitle');
+  const title = `${tMenu(entry.labelKey)} ${edition} · ${section}`;
+  const typedLocale = locale as Locale;
+  const description = {
+    en: `${title}. See the ties, match dates and results for each round.`,
+    fr: `${title}. Retrouvez les affiches, les dates et les résultats de chaque tour.`,
+    ar: `${title}. تابع المواجهات ومواعيد المباريات ونتائج كل دور.`,
+  }[typedLocale];
   const alternates = competitionAlternates(
     entry,
-    locale as Locale,
+    typedLocale,
     seasonYear,
     currentSeasonYear,
     '/bracket',
   );
   return {
     title,
+    description,
     alternates,
-    robots: { index: Array.from(indexable).some((slug) => pathSlot(slug) != null), follow: true },
-    openGraph: { title, url: alternates.canonical, type: 'website' },
+    robots: {
+      index: editionIndexable && Array.from(indexable).some((slug) => pathSlot(slug) != null),
+      follow: true,
+    },
+    openGraph: {
+      title,
+      description,
+      url: alternates.canonical,
+      type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
+    },
   };
 }
 

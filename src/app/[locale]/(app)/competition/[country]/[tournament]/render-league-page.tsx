@@ -1,7 +1,25 @@
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import {
+  canonicalCompetitionPath,
+  competitionAlternates,
+  competitionEditionPath,
+} from '@/lib/seo/competition-canonical';
+import { BOTOLA_URL_SEASON, botolaRoundPath } from '@/lib/seo/botola-round-urls';
+import {
+  BOTOLA_SEASON_OPENER_COMPETITION_ID,
+  botolaSeasonOpenerPath,
+} from '@/lib/seo/botola-season-opener';
+import { Suspense, type ReactNode } from 'react';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
-import { CompetitionPage } from '@/components/league/template/CompetitionPage';
+import {
+  botolaPageContent,
+  botolaRoundStageLabel,
+  botolaSectionContent,
+} from '@/lib/competitions/botola-page-content';
+import { CompetitionPage, LeagueStatsPanel } from '@/components/league/template/CompetitionPage';
+import { CompetitionXI } from '@/components/league/template/PremierLeagueMatchweek';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
@@ -11,18 +29,35 @@ import {
   buildWebPage,
   buildBreadcrumbList,
   buildFixtureItemList,
+  buildStandingsItemList,
+  clubTeamEntityId,
+  buildScorerItemList,
+  playerEntityId,
 } from '@/lib/seo/jsonld';
+import {
+  groupFixturesByDay,
+  listedRoundFixtures,
+  standingsRowsForGroup,
+  standingsForSplit,
+  uniqueGroups,
+  PLAYER_RANKING_INITIAL_LIMIT,
+} from '@/lib/competitions/template-model';
+import { teamHref } from '@/lib/team/hub-paths';
+import { getTeamDisplayName } from '@/lib/utils/team-name';
+import { isConfirmedProviderStandings } from '@/lib/standings/provider-snapshot';
+import { playerHref } from '@/lib/seo/person-paths';
+import { matchHref } from '@/lib/seo/match-slug';
 import { BASE_URL } from '@/lib/constants/site';
-import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import { isDomesticLeague, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import { getDirectoryCountry } from '@/lib/directory/country';
 import { db } from '@/lib/db/client';
-import { getStandings } from '@/lib/db/queries';
+import { getStandings, type FixtureWithTeams } from '@/lib/db/queries';
 import {
   getCompetitionById,
   getLeagueRounds,
   getCurrentRound,
   getLeagueFixtures,
-  getResolvedTopScorers,
-  getResolvedTopAssists,
+  getLeaguePlayerLeaders,
   getCompetitionTeams,
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
@@ -30,6 +65,8 @@ import { getLeagueXIOverview } from '@/lib/db/queries/premier-league-matchweek';
 import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
+import { MATCHWEEK_QUERY_PARAM } from '@/lib/competitions/matchweek-query';
+import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
@@ -39,61 +76,159 @@ import {
 } from '@/lib/competitions/match-card-labels';
 import { competitionHubDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
+import { regionalLeagueContent } from '@/lib/seo/regional-league-content';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { teamLabel } from '@/lib/i18n/localized-names';
+import { localizeRound } from '@/lib/i18n/feed-labels';
+import { matchweekNumber } from '@/lib/match/match-view';
 import { mcFont } from '@/components/match/centre/font';
-import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
-async function getCachedLeagueData(
+export async function getCachedLeagueOverview(
   competitionId: number,
   seasonYear: number,
-  locale: Locale,
   finishedSeason: boolean,
 ) {
   'use cache';
   cacheCompetitionData(finishedSeason);
-  const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
-  const currentRoundRead = getCurrentRound(db, competitionId, seasonYear);
-  const matchweekRead = Promise.all([fixturesRead, currentRoundRead]).then(
-    ([fixtures, currentRound]) =>
-      getLeagueXIOverview(db, competitionId, seasonYear, fixtures, currentRound, locale),
-  );
-  const [
-    standings,
-    rounds,
-    currentRound,
-    fixtures,
-    topScorers,
-    topAssists,
-    cleanSheets,
-    competitionTeams,
-    statsMeta,
-    xi,
-  ] = await Promise.all([
+  const [standings, rounds, currentRound, fixtures, competitionTeams] = await Promise.all([
     getStandings(db, competitionId, seasonYear),
     getLeagueRounds(db, competitionId, seasonYear),
-    currentRoundRead,
-    fixturesRead,
-    getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
-    getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
-    getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
+    getCurrentRound(db, competitionId, seasonYear),
+    getLeagueFixtures(db, competitionId, seasonYear),
     getCompetitionTeams(db, competitionId, seasonYear),
+  ]);
+  return { standings, rounds, currentRound, fixtures, competitionTeams };
+}
+
+interface LeagueEdition {
+  competitionId: number;
+  seasonYear: number;
+  locale: Locale;
+  finishedSeason: boolean;
+}
+
+export async function getCachedLeagueStats({
+  competitionId,
+  seasonYear,
+  locale,
+  finishedSeason,
+}: LeagueEdition) {
+  'use cache';
+  cacheCompetitionData(finishedSeason);
+  const [scorers, assists, cleanSheets, statsMeta] = await Promise.all([
+    getLeaguePlayerLeaders(db, competitionId, seasonYear, locale, 200, 'goals'),
+    getLeaguePlayerLeaders(db, competitionId, seasonYear, locale, 200, 'assists'),
+    getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
     getLeagueStatsMeta(db, competitionId, seasonYear),
-    matchweekRead,
   ]);
   return {
-    standings,
-    rounds,
-    currentRound,
-    fixtures,
-    topScorers,
-    topAssists,
+    topScorers: scorers.rows,
+    topAssists: assists.rows,
+    leaderSources: { goals: scorers.source, assists: assists.source },
     cleanSheets,
-    competitionTeams,
     statsMeta,
-    xi,
   };
+}
+
+async function getCachedLeagueTeamOfWeek({
+  competitionId,
+  seasonYear,
+  locale,
+  finishedSeason,
+}: LeagueEdition) {
+  'use cache';
+  cacheCompetitionData(finishedSeason);
+  const { fixtures, currentRound } = await getCachedLeagueOverview(
+    competitionId,
+    seasonYear,
+    finishedSeason,
+  );
+  return getLeagueXIOverview(db, competitionId, seasonYear, fixtures, currentRound, locale);
+}
+
+export async function LeagueStats({
+  edition,
+  statsPageUrl,
+  renderCollapsedScorerRows,
+}: {
+  edition: LeagueEdition;
+  statsPageUrl?: string;
+  renderCollapsedScorerRows: boolean;
+}) {
+  const { topScorers, topAssists, cleanSheets, statsMeta, leaderSources } =
+    await getCachedLeagueStats(edition);
+  const throughLabel = statsMeta.throughAt
+    ? new Intl.DateTimeFormat(INTL_LOCALE[edition.locale], {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: SITE_TZ,
+      }).format(new Date(statsMeta.throughAt))
+    : null;
+  const isBotolaStatsPage =
+    Boolean(statsPageUrl) && edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1;
+  const t =
+    statsPageUrl && topScorers.length
+      ? await getTranslations({ locale: edition.locale, namespace: 'leaguePage' })
+      : null;
+  const list =
+    statsPageUrl && t
+      ? buildScorerItemList(
+          statsPageUrl,
+          t('topScorers'),
+          topScorers.slice(0, PLAYER_RANKING_INITIAL_LIMIT).map((row) => {
+            const url = BASE_URL + playerHref(edition.locale, row.playerSlug);
+            return {
+              name: row.playerName,
+              url,
+              entityId: playerEntityId(BASE_URL, row.playerId),
+            };
+          }),
+        )
+      : null;
+  return (
+    <>
+      {list && <JsonLd graph={buildGraph(list)} />}
+      <LeagueStatsPanel
+        topScorers={topScorers}
+        topAssists={topAssists}
+        cleanSheets={cleanSheets}
+        locale={edition.locale}
+        playerCount={statsMeta.playerCount}
+        throughLabel={throughLabel}
+        leaderSources={isBotolaStatsPage ? leaderSources : undefined}
+        renderCollapsedScorerRows={renderCollapsedScorerRows && topScorers.length > 0}
+        showMetricHeading={
+          edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 ||
+          Boolean(statsPageUrl && topScorers.length)
+        }
+      />
+    </>
+  );
+}
+
+async function LeagueTeamOfWeek({
+  edition,
+  fixtures,
+}: {
+  edition: LeagueEdition;
+  fixtures: FixtureWithTeams[];
+}) {
+  const league = await getCachedLeagueTeamOfWeek(edition);
+  return (
+    <CompetitionXI
+      key={`${edition.competitionId}-${edition.seasonYear}-${league?.week.roundNumber ?? ''}`}
+      league={league}
+      competitionId={edition.competitionId}
+      seasonYear={edition.seasonYear}
+      fixtures={fixtures}
+      locale={edition.locale}
+    />
+  );
 }
 
 async function getSiteTime() {
@@ -107,17 +242,23 @@ export async function renderLeaguePage(
   entry: MegaMenuEntry,
   locale: Locale,
   rawLocale: string,
-  rawCountry: string,
-  rawTournament: string,
   seasonParam?: string,
   roundSlug?: string,
+  view?: {
+    section: CompetitionTab;
+    selectedMatchweek?: number;
+    anchors?: readonly string[];
+    statsExtras?: ReactNode;
+    heading?: string;
+  },
 ) {
+  const section = view?.section;
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   const roundMatch = /^(?:round-|matchday-)?(\d+)$/.exec(roundSlug ?? '');
   const requestedRound = roundMatch ? Number(roundMatch[1]) : null;
   // Independent reads (translation bundles, season snapshot and today key) run together; only the
   // league data below needs the resolved season year. This used to be six awaits in series.
-  const [tBc, tL, tMenu, season, snapshotTime, homeCardLabels] = await Promise.all([
+  const [tBc, tL, tMenu, season, snapshotTime, homeCardLabels, country] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
@@ -127,6 +268,9 @@ export async function renderLeaguePage(
     ),
     getSiteTime(),
     getCompetitionMatchCardLabels(rawLocale),
+    isDomesticLeague(entry) && competition.countryCode
+      ? getDirectoryCountry(competition.countryCode, locale)
+      : null,
   ]);
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
   const logoSrc = resolveCompetitionHeaderLogo(
@@ -136,8 +280,10 @@ export async function renderLeaguePage(
   );
   const invertLogo = DARK_LOGOS.has(competition.id);
   const flag = countryFlagSrc(competition.countryCode);
-  const countryName = getLeagueCountryName(competition.countryCode, locale);
-  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
+  const countryName =
+    getLeagueCountryName(competition.countryCode, locale) ?? country?.name ?? null;
+  const countryHref = country ? countryDirectoryPath(locale, country.code) : undefined;
+  const basePath = canonicalCompetitionPath(entry, locale);
 
   if (!seasonYear) {
     const name = competitionHubDisplayName(
@@ -157,36 +303,18 @@ export async function renderLeaguePage(
         logoSrc={logoSrc}
         invertLogo={invertLogo}
         countryName={countryName}
+        countryHref={countryHref}
         countryFlag={flag}
       />
     );
   }
 
-  const {
-    standings,
-    rounds,
-    currentRound,
-    fixtures,
-    topScorers,
-    topAssists,
-    cleanSheets,
-    competitionTeams,
-    statsMeta,
-    xi,
-  } = await getCachedLeagueData(
-    competition.id,
-    seasonYear,
-    locale,
-    currentSeasonYear != null && seasonYear < currentSeasonYear,
-  );
-  const statsThroughLabel = statsMeta.throughAt
-    ? new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: SITE_TZ,
-      }).format(new Date(statsMeta.throughAt))
-    : null;
+  const finishedSeason = currentSeasonYear != null && seasonYear < currentSeasonYear;
+  const edition = { competitionId: competition.id, seasonYear, locale, finishedSeason };
+  const isBotola = competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID;
+  const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
+  const { standings, rounds, currentRound, fixtures, competitionTeams } =
+    await getCachedLeagueOverview(competition.id, seasonYear, finishedSeason);
 
   const competitionName = competitionHubDisplayName(
     competition.id,
@@ -197,18 +325,53 @@ export async function renderLeaguePage(
   );
   const seasonLabel = formatSeasonLabel(seasonYear);
 
-  // Kept in JSON-LD only (the visible old-page breadcrumb is gone). Morocco still
-  // has a linked country crumb in the graph so the landing URL is not dropped from structured data.
+  const labels = isBotola ? botolaPageContent(locale) : null;
+  const exactRound = labels != null && requestedRound != null;
+  const activeSection = exactRound ? 'fixtures' : section;
+  const storedRound = rounds.find(({ roundNumber }) => roundNumber === requestedRound)?.round;
+  const roundTitle =
+    requestedRound == null
+      ? null
+      : (botolaRoundStageLabel(competition.id, seasonYear, requestedRound, locale) ??
+        (storedRound && matchweekNumber(storedRound) == null
+          ? localizeRound(storedRound, locale)
+          : tL('roundNumber', { n: requestedRound })));
+  const roundIndex = exactRound
+    ? rounds.findIndex((round) => round.roundNumber === requestedRound)
+    : -1;
+  const previousRound = roundIndex > 0 ? rounds[roundIndex - 1]?.roundNumber : undefined;
+  const nextRound = roundIndex >= 0 ? rounds[roundIndex + 1]?.roundNumber : undefined;
+  const regional = regionalLeagueContent(competition.id, locale, seasonLabel, section);
+  const heading =
+    roundTitle && exactRound
+      ? `${competitionName} ${seasonLabel} · ${roundTitle}`
+      : labels && section
+        ? botolaSectionContent(locale, section, seasonLabel)?.heading
+        : (view?.heading ??
+          (regional && roundTitle ? `${regional.heading} · ${roundTitle}` : regional?.heading));
+  const editionHref = (year: number, tab?: CompetitionTab) =>
+    competitionEditionPath(entry, locale, year, currentSeasonYear, tab ? `/${tab}` : '');
+  const editionPath = editionHref(seasonYear);
+  const fixturesPath = editionHref(seasonYear, 'fixtures');
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
-    ...(countryName
+    ...(countryName ? [{ label: countryName, href: countryHref }] : []),
+    ...(section
       ? [
-          competition.countryCode === 'MA'
-            ? { label: countryName, href: `/${rawLocale}/edition/maroc` }
-            : { label: countryName },
+          { label: competitionName, href: editionPath },
+          {
+            label: tL(
+              section === 'fixtures'
+                ? 'viewFixtures'
+                : section === 'standings'
+                  ? 'tableTab'
+                  : 'stats',
+            ),
+          },
         ]
-      : []),
-    { label: competitionName },
+      : roundTitle
+        ? [{ label: competitionName, href: editionPath }, { label: roundTitle }]
+        : [{ label: competitionName }]),
   ];
 
   const hashes = LEAGUE_TAB_HASHES[locale];
@@ -223,7 +386,105 @@ export async function renderLeaguePage(
   clubs.sort(
     (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
   );
-  const pageUrl = `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
+  const seasonLinks =
+    isBotola || section
+      ? Object.fromEntries(availableSeasons.map(({ year }) => [year, editionHref(year, section)]))
+      : undefined;
+  const pageUrl = competitionAlternates(
+    entry,
+    locale,
+    seasonYear,
+    currentSeasonYear,
+    section ? `/${section}` : requestedRound == null ? '' : `/round/${requestedRound}`,
+  ).canonical;
+  const pageHeading = heading ?? competitionHeading(competitionName, seasonLabel);
+  const isRegionalLeague =
+    competition.id === LEAGUE_IDS.ALGERIA_LIGUE_1 ||
+    competition.id === LEAGUE_IDS.TUNISIA_LIGUE_1 ||
+    competition.id === LEAGUE_IDS.BOTOLA_2;
+  const supportsLeagueLists =
+    isBotolaPilot || (isRegionalLeague && seasonYear === currentSeasonYear);
+  const roundPageHrefs =
+    isRegionalLeague && section === 'fixtures'
+      ? Object.fromEntries(
+          rounds.flatMap(({ roundNumber }) =>
+            roundNumber == null
+              ? []
+              : [
+                  [
+                    roundNumber,
+                    competitionEditionPath(
+                      entry,
+                      locale,
+                      seasonYear,
+                      currentSeasonYear,
+                      `/round/${roundNumber}`,
+                    ),
+                  ],
+                ],
+          ),
+        )
+      : undefined;
+  const statsPageUrl = supportsLeagueLists && section === 'stats' ? pageUrl : undefined;
+  const renderCollapsedScorerRows =
+    section === 'stats' &&
+    !finishedSeason &&
+    (isBotolaPilot || (isDomesticLeague(entry) && seasonYear === currentSeasonYear));
+  // Only canonical round pages represent a specific round before user interaction.
+  const fixtureList =
+    requestedRound !== null &&
+    ((isBotolaPilot && requestedRound === 9) ||
+      (supportsLeagueLists && isRegionalLeague && storedRound !== undefined))
+      ? buildFixtureItemList(
+          pageUrl,
+          pageHeading,
+          groupFixturesByDay(listedRoundFixtures(fixtures, requestedRound, storedRound)).flatMap(
+            ({ fixtures: dayFixtures }) =>
+              dayFixtures.map(
+                (fixture) =>
+                  BASE_URL +
+                  matchHref(locale, {
+                    id: fixture.id,
+                    homeSlug: fixture.homeTeam?.slug,
+                    awaySlug: fixture.awayTeam?.slug,
+                  }),
+              ),
+          ),
+        )
+      : null;
+  const tableCaption = tL('tableCaption', { competition: competitionName, season: seasonLabel });
+  let standingsList: ReturnType<typeof buildStandingsItemList> = null;
+  if (
+    supportsLeagueLists &&
+    section === 'standings' &&
+    (isBotolaPilot || uniqueGroups(standings).length <= 1)
+  ) {
+    const source = standingsRowsForGroup(standings, undefined);
+    const { rows } = standingsForSplit(source, fixtures, 'overall');
+    // The overlay returns the source rows only when no live or pending final is applied.
+    // Fixture-derived fallback tables can be shown, but are not provider standings snapshots.
+    if (
+      rows === source &&
+      isConfirmedProviderStandings(rows, fixtures, competition.id, seasonYear, snapshotTime)
+    ) {
+      standingsList = buildStandingsItemList(
+        pageUrl,
+        tableCaption,
+        rows.flatMap(({ team }) =>
+          team
+            ? [
+                {
+                  name: getTeamDisplayName(team, locale),
+                  url: BASE_URL + teamHref(locale, team),
+                  entityId: clubTeamEntityId(BASE_URL, team),
+                },
+              ]
+            : [],
+        ),
+      );
+    }
+  }
+  const mainList = fixtureList ?? standingsList;
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -235,45 +496,44 @@ export async function renderLeaguePage(
 
   return (
     <>
-      <JsonLd
-        graph={buildGraph(
-          buildWebPage({
-            url: pageUrl,
-            name: competitionHeading(competitionName, seasonLabel),
-            locale,
-            baseUrl: BASE_URL,
-            type: 'CollectionPage',
-            hasBreadcrumb: true,
-            mainEntityId: `${pageUrl}#fixtures`,
-          }),
-          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
-          buildFixtureItemList({
-            fixtures: fixtures
-              .filter((f) => f.homeTeam && f.awayTeam)
-              .map((f) => ({
-                id: f.id,
-                kickoffAt: f.kickoffAt,
-                statusCode: f.statusCode,
-                homeName: teamLabel(f.homeTeam, locale),
-                awayName: teamLabel(f.awayTeam, locale),
-                homeSlug: f.homeTeam!.slug,
-                awaySlug: f.awayTeam!.slug,
-              })),
-            locale,
-            baseUrl: BASE_URL,
-            pageUrl,
-          }),
-        )}
-      />
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
+          {(isBotolaPilot || competition.id === LEAGUE_IDS.BOTOLA_2 || roundTitle || section) && (
+            <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
+          )}
           <CompetitionPage
+            key={pageUrl}
             locale={locale}
             competitionId={competition.id}
             competitionName={competitionName}
+            heading={heading}
+            botolaContent={
+              labels
+                ? {
+                    identity: labels.identity,
+                    teams: labels.teams,
+                    programme: isBotolaPilot
+                      ? { href: botolaSeasonOpenerPath(locale), label: labels.programme }
+                      : undefined,
+                    round: exactRound
+                      ? {
+                          previous:
+                            previousRound == null
+                              ? undefined
+                              : botolaRoundPath(locale, previousRound, seasonYear),
+                          next:
+                            nextRound == null
+                              ? undefined
+                              : botolaRoundPath(locale, nextRound, seasonYear),
+                        }
+                      : undefined,
+                  }
+                : undefined
+            }
             logoSrc={logoSrc}
             invertLogo={invertLogo}
             countryName={countryName}
+            countryHref={countryHref}
             countryFlag={flag}
             seasonYear={seasonYear}
             seasonLabel={seasonLabel}
@@ -281,28 +541,89 @@ export async function renderLeaguePage(
             currentSeasonYear={currentSeasonYear}
             basePath={basePath}
             hashes={hashes}
-            trackerHref={leagueTrackerHref(basePath, seasonYear)}
+            seasonLinks={seasonLinks}
+            trackerHref={
+              competition.id === LEAGUE_IDS.BOTOLA_PRO_1
+                ? botolaTrackerPath(locale, seasonYear)
+                : leagueTrackerHref(
+                    competitionEditionPath(entry, locale, null, null, '/tracker'),
+                    seasonYear,
+                  )
+            }
+            sectionHrefs={{
+              overview: editionPath,
+              fixtures: exactRound
+                ? `${fixturesPath}?${MATCHWEEK_QUERY_PARAM}=${requestedRound}`
+                : fixturesPath,
+              standings: editionHref(seasonYear, 'standings'),
+              stats: editionHref(seasonYear, 'stats'),
+            }}
             fixtures={fixtures}
             standings={standings}
             rounds={rounds}
+            roundPageHrefs={roundPageHrefs}
             defaultRound={requestedRound ?? currentRound ?? 1}
+            selectedMatchweek={view?.selectedMatchweek}
             initialTab={requestedRound == null ? 'overview' : 'fixtures'}
-            topScorers={topScorers}
-            topAssists={topAssists}
-            cleanSheets={cleanSheets}
+            section={activeSection}
+            sectionAnchors={view?.anchors}
             clubs={clubs}
-            tableCaption={tL('tableCaption', {
-              competition: competitionName,
-              season: seasonLabel,
-            })}
+            tableCaption={tableCaption}
+            standingsHeading={
+              section === 'standings' && isRegionalLeague
+                ? {
+                    ar:
+                      competition.id === LEAGUE_IDS.BOTOLA_2
+                        ? 'جدول ترتيب أندية القسم الثاني'
+                        : competition.id === LEAGUE_IDS.ALGERIA_LIGUE_1
+                          ? 'جدول ترتيب الرابطة المحترفة الأولى'
+                          : 'جدول ترتيب أندية الرابطة المحترفة الأولى',
+                    fr: 'Tableau du classement',
+                    en: 'League table',
+                  }[locale]
+                : undefined
+            }
             homeCards={homeCards}
-            statsPlayerCount={statsMeta.playerCount}
-            statsThroughLabel={statsThroughLabel}
-            matchweek={xi?.week}
-            xiPeriods={xi?.periods}
+            stats={
+              !activeSection || activeSection === 'stats' ? (
+                <Suspense fallback={<div aria-busy="true" />}>
+                  <LeagueStats
+                    edition={edition}
+                    statsPageUrl={statsPageUrl}
+                    renderCollapsedScorerRows={renderCollapsedScorerRows}
+                  />
+                  {view?.statsExtras}
+                </Suspense>
+              ) : null
+            }
+            teamOfWeek={
+              !activeSection ? (
+                <Suspense fallback={<div aria-busy="true" />}>
+                  <LeagueTeamOfWeek edition={edition} fixtures={fixtures} />
+                </Suspense>
+              ) : null
+            }
           />
         </div>
       </div>
+      <JsonLd
+        graph={buildGraph(
+          buildWebPage({
+            url: pageUrl,
+            name: pageHeading,
+            locale,
+            baseUrl: BASE_URL,
+            type:
+              activeSection && !mainList && !(isBotolaPilot && statsPageUrl)
+                ? 'WebPage'
+                : 'CollectionPage',
+            hasBreadcrumb: true,
+            mainEntityId: mainList?.['@id'],
+          }),
+          mainList,
+          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
+        )}
+      />
     </>
   );
 }

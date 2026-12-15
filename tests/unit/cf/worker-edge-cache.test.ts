@@ -107,23 +107,40 @@ describe('worker HTML edge cache', () => {
     worker = (await import('../../../cf/worker')).default as never;
   });
 
+  it('forwards the canonical club redirect for a legacy tab with a trailing slash', async () => {
+    const originUrl = 'https://dimascore.ma/fr/teams/england/arsenal-42/effectif?utm_source=old';
+    const canonicalUrl = 'https://dimascore.ma/fr/team/england/arsenal-42/squad?utm_source=old';
+    origin.fetch.mockImplementationOnce(async (request: Request) => {
+      expect(request.url).toBe(originUrl);
+      expect(request.method).toBe('HEAD');
+      return Response.redirect(canonicalUrl, 308);
+    });
+    const response = await get(
+      worker,
+      'https://dimascore.ma/fr/teams/england/arsenal-42/effectif/?utm_source=old',
+    );
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(canonicalUrl);
+    expect(origin.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('caches a player page 10 min per locale and serves it without the origin', async () => {
     origin.fetch.mockImplementation(async (r: Request) =>
       page(`player ${new URL(r.url).pathname}`, {
         headers: { vary: 'rsc, next-router-state-tree' },
       }),
     );
-    const a = await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2?utm=x');
+    const a = await get(worker, 'https://dimascore.ma/en/player/m-hitz-2?utm=x');
     expect(a.headers.get('x-cf-html-cache')).toBe('MISS');
     expect(a.headers.get('cache-control')).toBe(CC);
-    const b = await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2?other=1');
+    const b = await get(worker, 'https://dimascore.ma/en/player/m-hitz-2?other=1');
     expect(b.headers.get('x-cf-html-cache')).toBe('HIT');
-    expect(await b.text()).toBe('player /en/joueur/m-hitz-2');
+    expect(await b.text()).toBe('player /en/player/m-hitz-2');
     expect(b.headers.get('vary')).toBe('rsc, next-router-state-tree');
     expect(b.headers.get('x-cf-origin-vary')).toBeNull();
     expect(
       fc.store
-        .get(activeHtmlKey('https://dimascore.ma/en/joueur/m-hitz-2'))!
+        .get(activeHtmlKey('https://dimascore.ma/en/player/m-hitz-2'))!
         .res.headers.has('vary'),
     ).toBe(false);
     expect(origin.fetch).toHaveBeenCalledTimes(1);
@@ -131,21 +148,21 @@ describe('worker HTML edge cache', () => {
     origin.fetch.mockImplementationOnce(async () =>
       page('rsc payload', { headers: { 'content-type': 'text/x-component' } }),
     );
-    const rsc = await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2', { rsc: '1' });
+    const rsc = await get(worker, 'https://dimascore.ma/en/player/m-hitz-2', { rsc: '1' });
     expect(await rsc.text()).toBe('rsc payload');
     // other locale = other entry, never the English body
-    const fr = await get(worker, 'https://dimascore.ma/fr/joueur/m-hitz-2');
+    const fr = await get(worker, 'https://dimascore.ma/fr/player/m-hitz-2');
     expect(fr.headers.get('x-cf-html-cache')).toBe('MISS');
-    expect(await fr.text()).toBe('player /fr/joueur/m-hitz-2');
+    expect(await fr.text()).toBe('player /fr/player/m-hitz-2');
     // Accept-Language / Cookie do not change the entry (pages ignore them)
-    const ar = await get(worker, 'https://dimascore.ma/ar/joueur/m-hitz-2', {
+    const ar = await get(worker, 'https://dimascore.ma/ar/player/m-hitz-2', {
       'accept-language': 'en',
     });
-    expect(await ar.text()).toBe('player /ar/joueur/m-hitz-2');
+    expect(await ar.text()).toBe('player /ar/player/m-hitz-2');
     // expires after 10 min
     fc.clock.now = 601;
     expect(
-      (await get(worker, 'https://dimascore.ma/en/joueur/m-hitz-2')).headers.get('x-cf-html-cache'),
+      (await get(worker, 'https://dimascore.ma/en/player/m-hitz-2')).headers.get('x-cf-html-cache'),
     ).toBe('MISS');
   });
 
@@ -173,6 +190,28 @@ describe('worker HTML edge cache', () => {
     ).toBe('HIT');
   });
 
+  it('serves separately cached HTML to agents that need metadata in the head', async () => {
+    const url = 'https://dimascore.ma/fr/match/test-home-vs-test-away-123';
+    const body = matchHtml('FT', NOW - 86400);
+    const canonical = `<link rel="canonical" href="${url}">`;
+    const browserHtml = body.replace('</body>', `${canonical}</body>`);
+    const crawlerHtml = body.replace('<html>', `<html><head>${canonical}</head>`);
+    origin.fetch.mockResolvedValueOnce(page(browserHtml)).mockResolvedValueOnce(page(crawlerHtml));
+
+    expect(await (await get(worker, url)).text()).toBe(browserHtml);
+    expect(await (await get(worker, url, { 'user-agent': 'bingbot/2.0' })).text()).toBe(
+      crawlerHtml,
+    );
+
+    const browser = await get(worker, url);
+    const crawler = await get(worker, url, { 'user-agent': 'Googlebot/2.1' });
+    expect(browser.headers.get('x-cf-html-cache')).toBe('HIT');
+    expect(crawler.headers.get('x-cf-html-cache')).toBe('HIT');
+    expect(await browser.text()).toBe(browserHtml);
+    expect(await crawler.text()).toBe(crawlerHtml);
+    expect(origin.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores player and match HTML cached by another deployment', async () => {
     origin.fetch.mockImplementation(async (request: Request) =>
       new URL(request.url).pathname.includes('/match/')
@@ -180,7 +219,7 @@ describe('worker HTML edge cache', () => {
         : page('current player HTML'),
     );
     const urls = [
-      'https://dimascore.ma/en/joueur/a-hakimi-9',
+      'https://dimascore.ma/en/player/a-hakimi-9',
       'https://dimascore.ma/en/match/psg-test-123',
     ];
     for (const url of urls) {
@@ -217,14 +256,14 @@ describe('worker HTML edge cache', () => {
 
   it('never caches cookies, errors, redirects, RSC, markerless matches or unlisted paths', async () => {
     const cases: [string, () => Response][] = [
-      ['https://dimascore.ma/en/joueur/a', () => page('x', { headers: { 'set-cookie': 'a=b' } })],
-      ['https://dimascore.ma/en/joueur/b', () => page('x', { status: 404 })],
+      ['https://dimascore.ma/en/player/a', () => page('x', { headers: { 'set-cookie': 'a=b' } })],
+      ['https://dimascore.ma/en/player/b', () => page('x', { status: 404 })],
       [
-        'https://dimascore.ma/en/joueur/c',
-        () => new Response(null, { status: 308, headers: { location: '/en/joueur/d' } }),
+        'https://dimascore.ma/en/player/c',
+        () => new Response(null, { status: 308, headers: { location: '/en/player/d' } }),
       ],
       [
-        'https://dimascore.ma/en/joueur/e',
+        'https://dimascore.ma/en/player/e',
         () => page('x', { headers: { 'content-type': 'text/x-component' } }),
       ],
       ['https://dimascore.ma/en/match/f', () => page('<html>no marker</html>')],
@@ -248,17 +287,43 @@ describe('worker HTML edge cache', () => {
     expect(forwarded.headers.has('x-dimascore-scheduled')).toBe(false);
   });
 
-  it('dispatches ratings on its own schedule away from fixture details', async () => {
-    origin.fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  it('dispatches player stats jobs away from fixture details', async () => {
+    origin.fetch
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
     await worker.scheduled(
       { cron: '8,23,38,53 * * * *' },
       { CRON_SECRET: 'test-cron-only' },
       { waitUntil: () => {} },
     );
-    expect(origin.fetch).toHaveBeenCalledTimes(1);
-    const request = origin.fetch.mock.calls[0][0] as Request;
-    expect(new URL(request.url).pathname).toBe('/api/cron/fixture-ratings');
-    expect(request.headers.get('authorization')).toBe('Bearer test-cron-only');
+    const requests = origin.fetch.mock.calls.map(([request]) => request as Request);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+      '/api/cron/fixture-ratings',
+      '/api/cron/lions-abroad-stats',
+    ]);
+    expect(requests.map((request) => request.headers.get('authorization'))).toEqual([
+      'Bearer test-cron-only',
+      'Bearer test-cron-only',
+    ]);
+  });
+
+  it('dispatches the season refresh on its own provider time slot', async () => {
+    origin.fetch
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await worker.scheduled(
+      { cron: '5,20,35,50 * * * *' },
+      { CRON_SECRET: 'test-cron-only' },
+      { waitUntil: () => {} },
+    );
+    const requests = origin.fetch.mock.calls.map(([request]) => request as Request);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+      '/api/cron/finalize-stale',
+      '/api/cron/lions-abroad-season-stats',
+    ]);
+    expect(
+      requests.every((request) => request.headers.get('authorization') === 'Bearer test-cron-only'),
+    ).toBe(true);
   });
 
   it('authenticates scheduled jobs and still runs the second job when the first fails', async () => {

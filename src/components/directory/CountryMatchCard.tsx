@@ -34,10 +34,12 @@ export function CountryCompetitionLine({
   fixture,
   locale,
   squadLabel,
+  compact = false,
 }: {
   fixture: CountryDirectoryFixture;
   locale: Locale;
   squadLabel?: string;
+  compact?: boolean;
 }) {
   const round = fixture.round ? localizeRound(fixture.round, locale) : null;
   const edition = editionYearLabel(fixture.competitionId, fixture.seasonYear);
@@ -51,10 +53,14 @@ export function CountryCompetitionLine({
       ) : (
         <strong>{fixture.competitionLabel}</strong>
       )}
-      <bdi>
-        {Number(edition).toLocaleString(countryMatchLocale[locale], { useGrouping: false })}
-      </bdi>
-      {round && <span>{round}</span>}
+      {!compact && (
+        <>
+          <bdi>
+            {Number(edition).toLocaleString(countryMatchLocale[locale], { useGrouping: false })}
+          </bdi>
+          {round && <span>{round}</span>}
+        </>
+      )}
       {squadLabel && <bdi className="country-match-squad">{squadLabel}</bdi>}
     </div>
   );

@@ -1,4 +1,6 @@
-import { type Locale } from '@/lib/i18n/config';
+import { BOTOLA_URL_SEASON, botolaRoundPath, parseBotolaRoundPath } from './botola-round-urls';
+import { botolaPublicPath } from './botola-public-routes';
+import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from './botola-season-opener';
 import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
 import { findEditionYearBySlug, getCupContentForSeason } from '@/lib/constants/cup-content';
 import {
@@ -18,7 +20,8 @@ import {
   isCompetitionCountryAlias,
   parseCompetitionPath,
 } from './competition-canonical';
-import { COMPETITION_TAB_WORDS } from './competition-tab-redirects';
+import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import { COMPETITION_TAB_WORDS, parseLeagueSection } from './competition-tab-redirects';
 import { lookupCompetitionRounds, lookupSeasonSnapshot } from './competition-season-lookup';
 import { competitionRoundSlugs, supportsCompetitionBracket } from './competition-rounds';
 import type { SeasonSnapshot } from './competition-season-redirect';
@@ -26,10 +29,10 @@ import type { SeasonSnapshot } from './competition-season-redirect';
 type Resolution =
   | { kind: 'missing' }
   | { kind: 'unavailable' }
-  | { kind: 'redirect'; pathname: string; dropSeasonQuery: boolean; status: 301 | 308 };
+  | { kind: 'redirect'; pathname: string; dropSeasonQuery: boolean; status: 301 | 307 | 308 };
 
 const MISSING = { kind: 'missing' } as const;
-const COMPETITION_PREFIX = /^\/(fr|en|ar)\/competition(?:\/|$)/;
+const COMPETITION_PREFIX = /^\/(fr|en|ar)\/(?:competition|competitions|leagues)(?:\/|$)/;
 const LEAF = /^(?:\/(\d{4}))?(?:\/(bracket|round\/([^/]+)))?$/;
 // Next appends a base-36 suffix to metadata files inside a route group.
 const OPEN_GRAPH_IMAGE = /^\/opengraph-image(?:-[a-z0-9]{1,6})?(?:\/[^/]+)?$/;
@@ -63,26 +66,62 @@ export async function resolveCompetitionRequest(
   loadSeasons: typeof lookupSeasonSnapshot = lookupSeasonSnapshot,
   loadRounds: typeof lookupCompetitionRounds = lookupCompetitionRounds,
 ): Promise<Resolution | null> {
-  if (!COMPETITION_PREFIX.test(pathname)) return null;
-  const route = parseCompetitionPath(pathname);
+  const botolaRound = parseBotolaRoundPath(pathname);
+  if (!botolaRound && !COMPETITION_PREFIX.test(pathname) && !parseCompetitionPath(pathname)) {
+    return null;
+  }
+  const competitionPath = botolaRound
+    ? `/${botolaRound.locale}/competition/maroc/botola-pro/${BOTOLA_URL_SEASON}/round/${botolaRound.round}`
+    : pathname;
+  const route = parseCompetitionPath(competitionPath);
   if (!route?.entry || !isCompetitionCountryAlias(route.entry, route.country)) return MISSING;
   const { entry, locale, suffix } = route;
   const competitionId = entry.competitionId;
+  const isBotola = competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID;
+  const migratingBotola = isBotola && !samePath(pathname, botolaPublicPath(locale, suffix));
   const base = canonicalCompetitionPath(entry, locale);
   const redirect = (
     target: string,
     dropSeasonQuery = false,
-    status: 301 | 308 = 308,
+    status: 301 | 307 | 308 = 308,
   ): Resolution | null =>
     dropSeasonQuery || !samePath(pathname, target)
-      ? { kind: 'redirect', pathname: target, dropSeasonQuery, status }
+      ? {
+          kind: 'redirect',
+          pathname: target,
+          dropSeasonQuery,
+          status: migratingBotola && status !== 307 ? 301 : status,
+        }
       : null;
 
+  const leagueSection = isDomesticLeague(entry) && parseLeagueSection(suffix);
+  if (leagueSection) {
+    const selected = leagueSection.year ?? query.get('season');
+    const section = `/${leagueSection.tab}`;
+    if (selected == null)
+      return redirect(competitionEditionPath(entry, locale, null, null, section));
+    if (!/^[1-9]\d{3}$/.test(String(selected))) return MISSING;
+    try {
+      const { currentYear, years } = competitionPublicSeasons(
+        competitionId,
+        await loadSeasons(competitionId),
+      );
+      const year = Number(selected);
+      if (!years.includes(year)) return MISSING;
+      return redirect(
+        competitionEditionPath(entry, locale, year, currentYear, section),
+        query.has('season'),
+        year === currentYear ? 307 : 308,
+      );
+    } catch {
+      return { kind: 'unavailable' };
+    }
+  }
   const isOldTab = COMPETITION_TAB_WORDS.some((tab) => suffix === `/${tab}`);
   if (OPEN_GRAPH_IMAGE.test(suffix)) return redirect(`${base}${suffix}`);
   if (suffix === '/tracker') {
     return supportsLeagueStandingsTracker(competitionId)
-      ? redirect(`${base}/tracker`, false, 301)
+      ? redirect(competitionEditionPath(entry, locale, null, null, suffix), false, 301)
       : MISSING;
   }
   const leaf = LEAF.exec(isOldTab ? '' : suffix);
@@ -96,7 +135,9 @@ export async function resolveCompetitionRequest(
   const querySeason = canTakeQuerySeason ? query.get('season') : null;
   if (querySeason != null && !/^\d{4}$/.test(querySeason)) return MISSING;
   const explicit = seasonPath ?? querySeason;
-  if (!explicit && !section) return redirect(base, false, 301);
+  if (!explicit && !section) {
+    return route.editionHubAlias ? null : redirect(base, false, isOldTab ? 301 : 308);
+  }
 
   let round: string | undefined;
   try {
@@ -115,6 +156,8 @@ export async function resolveCompetitionRequest(
     const dedicated = season == null ? undefined : getCupContentForSeason(competitionId, season);
     if (season == null && section) return MISSING;
     if (section && season != null && !years.includes(season) && !dedicated) return MISSING;
+    if (bracket && season != null && !supportsCompetitionBracket(competitionId, season))
+      return MISSING;
 
     let canonicalSection = bracket ? '/bracket' : '';
     if (round && season != null) {
@@ -122,7 +165,7 @@ export async function resolveCompetitionRequest(
       if (
         round === KNOCKOUT_OPEN_SLUG &&
         !roundAlias &&
-        supportsCompetitionBracket(competitionId)
+        supportsCompetitionBracket(competitionId, season)
       ) {
         canonicalSection = '/bracket';
       } else {
@@ -136,6 +179,13 @@ export async function resolveCompetitionRequest(
             ? THIRD_PLACE_SLUG
             : normalized;
         if (!available.has(canonicalRound)) return MISSING;
+        if (isBotola) {
+          return redirect(
+            botolaRoundPath(locale, canonicalRound, season),
+            false,
+            seasonPath ? 308 : 307,
+          );
+        }
         canonicalSection = `/round/${canonicalRound}`;
       }
     }
@@ -143,8 +193,10 @@ export async function resolveCompetitionRequest(
     // Keep a bookmarked annual year URL routable through a season rollover. Its rendered
     // canonical points to the equivalent base during the current season.
     const stableYear = seasonPath && !dedicated && season === currentYear ? null : currentYear;
-    const canonicalBase = competitionEditionPath(entry, locale as Locale, season, stableYear);
-    return redirect(`${canonicalBase}${canonicalSection}`, querySeason != null);
+    return redirect(
+      competitionEditionPath(entry, locale, season, stableYear, canonicalSection),
+      querySeason != null,
+    );
   } catch {
     // A failed data check cannot establish a real 404.
     return { kind: 'unavailable' };

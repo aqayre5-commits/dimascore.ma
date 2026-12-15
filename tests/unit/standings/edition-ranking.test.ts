@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import { rankProvisionalStandings, type RankingFixture } from '@/lib/standings/ranking';
+import { isConfirmedProviderStandings } from '@/lib/standings/provider-snapshot';
 import { applyComputedStandings } from '@/lib/standings/compute';
 import { overlayLiveStandings } from '@/lib/standings/overlay-live';
 import { buildGroups, knockoutPath, rankThirds } from '@/lib/competitions/group-stage';
@@ -326,7 +327,13 @@ describe('stage and archive isolation', () => {
 
   it('keeps a deduction and ignores duplicate finals when rebuilding a lagging group', () => {
     const table = [
-      row(1, 1, 2026, { played: 1, won: 1, drawn: 0, points: 2 }),
+      row(1, 1, 2026, {
+        played: 1,
+        won: 1,
+        drawn: 0,
+        points: 2,
+        providerObservedAt: '2026-12-12T08:00:00.000Z',
+      }),
       row(2, 1, 2026, { played: 1, won: 0, drawn: 0, points: 0 }),
       row(3, 1, 2026, { played: 0, won: 0, drawn: 0, points: 0 }),
     ];
@@ -337,6 +344,8 @@ describe('stage and archive isolation', () => {
       2026,
     );
     expect(rebuilt[0]).toMatchObject({ teamId: 1, points: 5, played: 2, provisional: true });
+    expect(rebuilt[0]).not.toHaveProperty('providerObservedAt');
+    expect(table[0].providerObservedAt).toBe('2026-12-12T08:00:00.000Z');
   });
 
   it('repairs an impossible stored league rank without overriding points or provider tie-breaks', () => {
@@ -433,5 +442,64 @@ describe('knockout results', () => {
     ]);
     expect(caf.twoLegged).toBe(true);
     expect(cupTieWinner(caf.ties[0])).toBe(2);
+  });
+});
+
+describe('confirmed provider standings', () => {
+  it('requires one complete provider observation reconciled to final league fixtures', () => {
+    const now = Date.parse('2026-12-13T12:00:00Z');
+    const kickoffAt = new Date('2026-12-12T12:00:00Z');
+    const fixtures = Array.from({ length: 8 }, (_, i) => ({
+      ...game(i + 1, i * 2 + 1, i * 2 + 2, 2, 0, 'Regular Season - 1'),
+      id: i + 1,
+      kickoffAt,
+    }));
+    const rows = Array.from({ length: 16 }, (_, i) => {
+      const id = i + 1;
+      const win = i % 2 === 0;
+      return row(id, 186, 2026, {
+        providerObservedAt: new Date(now).toISOString(),
+        played: 1,
+        won: win ? 1 : 0,
+        drawn: 0,
+        lost: win ? 0 : 1,
+        goalsFor: win ? 2 : 0,
+        goalsAgainst: win ? 0 : 2,
+        points: win ? 2 : 0,
+        team: {
+          id,
+          slug: `club-${id}`,
+          name: {},
+          shortName: {},
+          code: null,
+          countryCode: 'DZ',
+          logoUrl: null,
+          isNational: false,
+        },
+      });
+    });
+    expect(isConfirmedProviderStandings(rows, fixtures, 186, 2026, now)).toBe(true);
+    expect(isConfirmedProviderStandings(rows, [...fixtures, fixtures[0]], 186, 2026, now)).toBe(
+      true,
+    );
+    expect(
+      isConfirmedProviderStandings(
+        [{ ...rows[0], providerObservedAt: undefined }, ...rows.slice(1)],
+        fixtures,
+        186,
+        2026,
+        now,
+      ),
+    ).toBe(false);
+    expect(isConfirmedProviderStandings(rows, fixtures.slice(1), 186, 2026, now)).toBe(false);
+    expect(
+      isConfirmedProviderStandings(
+        rows,
+        [{ ...fixtures[0], kickoffAt: new Date(now + 1) }, ...fixtures.slice(1)],
+        186,
+        2026,
+        now,
+      ),
+    ).toBe(false);
   });
 });

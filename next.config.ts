@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { HTML_LIMITED_BOTS } from './src/lib/seo/html-limited-bots';
 
 const withNextIntl = createNextIntlPlugin('./src/lib/i18n/request.ts');
 
@@ -40,6 +41,11 @@ const nextConfig: NextConfig = {
       process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_BUILD_ID_SHA || 'dev',
   },
   cacheComponents: true,
+  // GSC-SEO-001: with cacheComponents (PPR) Next streams title/canonical/robots/hreflang into <body>
+  // for user agents outside htmlLimitedBots, and Next's default list leaves out Googlebot. Google only
+  // accepts rel=canonical in <head>. Crawlers listed here get blocking metadata in <head>; browsers
+  // keep streaming metadata and the PPR shell. Values of the tags are unchanged.
+  htmlLimitedBots: HTML_LIMITED_BOTS,
   // Preserve the existing link prefetch behavior during the Next.js upgrade.
   partialPrefetching: false,
   cacheLife: {
@@ -77,109 +83,15 @@ const nextConfig: NextConfig = {
         destination: '/:locale/countries#fifa-rankings',
         permanent: true,
       },
-      // FR SEO alias → canonical Lions Abroad hub
+      {
+        source: '/:locale(en|fr|ar)/lions-abroad',
+        destination: '/:locale/country/morocco/lions-abroad',
+        permanent: true,
+      },
+      // Older French SEO alias → the same country-scoped hub.
       {
         source: '/fr/joueurs-marocains-a-letranger',
-        destination: '/fr/lions-abroad',
-        permanent: true,
-      },
-      // IMP-006: Botola 2026/27 season-opener — FR alias + wrong-locale slugs
-      {
-        source: '/fr/reprise-botola-pro-2026-2027',
-        destination: '/fr/calendrier-botola-pro-2026-2027',
-        permanent: true,
-      },
-      {
-        source: '/en/calendrier-botola-pro-2026-2027',
-        destination: '/en/botola-pro-2026-27-calendar',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-pro-2026-27-calendar',
-        destination: '/fr/calendrier-botola-pro-2026-2027',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-pro-2026-27-calendar',
-        destination: '/ar/calendrier-botola-pro-2026-2027',
-        permanent: true,
-      },
-      // IMP-008: Botola classement-primary — wrong-locale slugs
-      {
-        source: '/en/classement-botola-pro',
-        destination: '/en/botola-pro-standings',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-pro-standings',
-        destination: '/fr/classement-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-pro-standings',
-        destination: '/ar/classement-botola-pro',
-        permanent: true,
-      },
-      // Botola 2 classement-primary — wrong-locale slugs
-      {
-        source: '/en/classement-botola-2',
-        destination: '/en/botola-2-standings',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-2-standings',
-        destination: '/fr/classement-botola-2',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-2-standings',
-        destination: '/ar/classement-botola-2',
-        permanent: true,
-      },
-      // IMP-010: Botola Pro matchs / live-scores — query alias + wrong-locale slugs
-      {
-        source: '/fr/matchs-de-botola',
-        destination: '/fr/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/matchs-de-botola',
-        destination: '/ar/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/en/matchs-de-botola',
-        destination: '/en/botola-pro-matches',
-        permanent: true,
-      },
-      {
-        source: '/en/matchs-botola-pro',
-        destination: '/en/botola-pro-matches',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-pro-matches',
-        destination: '/fr/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-pro-matches',
-        destination: '/ar/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/en/botola-pro-fixtures',
-        destination: '/en/botola-pro-matches',
-        permanent: true,
-      },
-      {
-        source: '/fr/botola-pro-fixtures',
-        destination: '/fr/matchs-botola-pro',
-        permanent: true,
-      },
-      {
-        source: '/ar/botola-pro-fixtures',
-        destination: '/ar/matchs-botola-pro',
+        destination: '/fr/country/morocco/lions-abroad',
         permanent: true,
       },
       // dimascore.ma is the primary domain — served directly (no redirect).
@@ -212,6 +124,15 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: securityHeaders,
+      },
+      {
+        source: '/logos/flags/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+          },
+        ],
       },
       {
         source: '/api/(.*)',

@@ -104,8 +104,15 @@ describe('trust pages copy', () => {
 });
 
 describe('facts the copy relies on', () => {
-  it('"no cookies": next-intl does not set a locale cookie', () => {
+  it('only explicit language selection sets the documented preference cookie', () => {
     expect(routing.localeCookie).toBe(false);
+    const switcher = read('src/components/chrome/LangSwitcher.tsx');
+    expect(switcher).toContain('NEXT_LOCALE=');
+    expect(switcher).toContain('Max-Age=31536000');
+    for (const locale of LOCALES) {
+      expect(text(locale, 'cookiePolicy')).toContain('NEXT_LOCALE');
+      expect(text(locale, 'privacy')).toContain('NEXT_LOCALE');
+    }
   });
 
   it('"no analytics or pixels": no tag snippets in the layout or CSP', () => {
@@ -138,7 +145,8 @@ describe('facts the copy relies on', () => {
 
   it('serves selected flags locally and discloses the provider used for other flags', () => {
     expect(countryFlagSrc('MA')).toBe('/flags/ma.svg');
-    expect(countryFlagSrc('FR')).toBe('https://media.api-sports.io/flags/fr.svg');
+    expect(countryFlagSrc('FR')).toBe('/flags/fr.svg');
+    expect(countryFlagSrc('US')).toBe('https://media.api-sports.io/flags/us.svg');
     for (const locale of LOCALES) {
       expect(text(locale, 'privacy')).toContain('media.api-sports.io');
     }

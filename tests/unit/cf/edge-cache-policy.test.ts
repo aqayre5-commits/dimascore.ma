@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOTOLA_HUB_TTL,
   MATCH_TTL,
   PLAYER_TTL,
   edgeHtmlKind,
@@ -13,17 +14,42 @@ const html = (status: string, ko: number) =>
   `<div class="mc x" data-edge-status="${status}" data-edge-ko="${ko}"><p>score</p></div>`;
 
 describe('edgeHtmlKind', () => {
-  it('matches locale-prefixed player and match pages only', () => {
+  it('matches locale-prefixed player and match pages', () => {
     for (const l of ['en', 'fr', 'ar']) {
-      expect(edgeHtmlKind(`/${l}/joueur/m-hitz-2`)).toBe('player');
+      expect(edgeHtmlKind(`/${l}/player/m-hitz-2`)).toBe('player');
       expect(edgeHtmlKind(`/${l}/match/levante-racing-santander-1570468`)).toBe('match');
     }
-    expect(edgeHtmlKind('/joueur/m-hitz-2')).toBeNull(); // no locale prefix
-    expect(edgeHtmlKind('/en/joueur')).toBeNull();
-    expect(edgeHtmlKind('/en/equipe/raja-1')).toBeNull();
+    expect(edgeHtmlKind('/player/m-hitz-2')).toBeNull(); // no locale prefix
+    expect(edgeHtmlKind('/en/player')).toBeNull();
+    expect(edgeHtmlKind('/en/joueur/m-hitz-2')).toBeNull();
+    expect(edgeHtmlKind('/en/teams/raja-1')).toBeNull();
     expect(edgeHtmlKind('/api/v1/match/1')).toBeNull();
     expect(edgeHtmlKind('/en/match/a/b')).toBeNull();
   });
+});
+
+it('caches only canonical Botola hub HTML without a query', () => {
+  const paths = {
+    en: '/en/football/morocco/botola-pro',
+    fr: '/fr/football/maroc/botola-pro',
+    ar: encodeURI('/ar/كرة-القدم/المغرب/البطولة-الاحترافية'),
+  };
+  for (const [locale, path] of Object.entries(paths)) {
+    expect(edgeHtmlKind(path)).toBe('botola-hub');
+    expect(edgeHtmlKind(path, '?season=2025')).toBeNull();
+    expect(edgeHtmlKind(path, '?_rsc=abc')).toBeNull();
+    expect(edgeHtmlKind(path + '/round/10')).toBeNull();
+    expect(edgeHtmlKind(`/${locale}/competition/morocco/botola-pro`)).toBeNull();
+    expect(edgeHtmlKind(`/${locale}/leagues/morocco/botola-pro`)).toBeNull();
+    expect(edgeHtmlKind(`/${locale}/competitions/morocco/botola-pro`)).toBeNull();
+  }
+  expect(edgeHtmlKind('/ar/football/morocco/botola-pro')).toBeNull();
+  expect(edgeHtmlKind('/fr/football/morocco/botola-pro')).toBeNull();
+  expect(edgeHtmlKind('/ar/leagues/botola-pro')).toBeNull();
+  expect(edgeHtmlKind('/ar/competition/maroc/botola-pro')).toBeNull();
+  expect(edgeHtmlKind('/ar/match/moghreb-tetouan-v-uts-rabat-1651751')).toBe('match');
+  expect(edgeHtmlTtl('botola-hub', null, NOW)).toBe(BOTOLA_HUB_TTL);
+  expect(BOTOLA_HUB_TTL).toBe(30);
 });
 
 describe('matchTtl', () => {

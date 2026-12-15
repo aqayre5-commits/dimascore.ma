@@ -2,12 +2,14 @@ import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import { isLive, getMatchState } from '@/lib/match-status';
 import { overlayLiveStandings } from '@/lib/standings/overlay-live';
 import { applyResult } from '@/lib/standings/apply-result';
+import { dedupeStandingsByTeam } from '@/lib/standings/dedupe';
 import { toSiteDateKey, SITE_TZ } from '@/lib/utils/date';
 import type { Locale } from '@/lib/i18n/config';
 
 const FINISHED = new Set(['FT', 'AET', 'PEN', 'WO', 'AWD']);
 const SKIP = new Set(['PST', 'CANC', 'ABD']);
 
+export const PLAYER_RANKING_INITIAL_LIMIT = 20;
 export type TableSplit = 'overall' | 'home' | 'away';
 export type FixtureFilter = 'all' | 'upcoming' | 'results';
 
@@ -138,6 +140,19 @@ function formatRange(keys: string[], locale: Locale): string {
     : `${fmt(first, true)} – ${fmt(last, true)}`;
 }
 
+export function listedRoundFixtures(
+  fixtures: FixtureWithTeams[],
+  roundNumber: number,
+  roundLabel?: string,
+): FixtureWithTeams[] {
+  return fixtures.filter(
+    (fixture) =>
+      isListedFixture(fixture.statusCode) &&
+      (fixture.roundNumber === roundNumber ||
+        (roundLabel !== undefined && fixture.round === roundLabel)),
+  );
+}
+
 export function buildMatchweekOptions(
   fixtures: FixtureWithTeams[],
   rounds: { roundNumber: number; round: string }[],
@@ -146,10 +161,7 @@ export function buildMatchweekOptions(
 ): MatchweekOption[] {
   return rounds
     .map((r) => {
-      const inRound = fixtures.filter(
-        (f) =>
-          isListedFixture(f.statusCode) && (f.roundNumber === r.roundNumber || f.round === r.round),
-      );
+      const inRound = listedRoundFixtures(fixtures, r.roundNumber, r.round);
       const keys = uniqueDayKeys(inRound);
       const rangeLabel = formatRange(keys, locale);
       return {
@@ -274,6 +286,13 @@ export function liveScoreLabel(teamId: number, fixtures: FixtureWithTeams[]): st
   const scored = f.homeTeamId === teamId ? f.homeScore : f.awayScore;
   const conceded = f.homeTeamId === teamId ? f.awayScore : f.homeScore;
   return `LIVE ${scored}-${conceded}`;
+}
+
+export function standingsRowsForGroup(rows: StandingRow[], group: string | undefined) {
+  const groups = uniqueGroups(rows);
+  return dedupeStandingsByTeam(
+    groups.length > 1 ? rows.filter((row) => row.groupLabel === (group ?? groups[0])) : rows,
+  );
 }
 
 export function uniqueGroups(rows: StandingRow[]): string[] {

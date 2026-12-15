@@ -1,26 +1,46 @@
-import { describe, expect, it } from 'vitest';
-import { parseSlugRedirect, slugRedirectPath } from '@/lib/seo/slug-redirect';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseEntityPath } from '@/lib/seo/entity-http';
+import { resolvePersonDocument } from '@/lib/seo/slug-redirect-lookup';
 
-describe('slug redirects', () => {
-  it('301s a renamed coach slug and leaves the current slug alone', () => {
-    const oldSlug = parseSlugRedirect('/en/entraineur/old-conte-770');
-    expect(oldSlug).toMatchObject({ kind: 'coach', id: 770, requestedSlug: 'old-conte-770' });
-    expect(slugRedirectPath(oldSlug!, 'conte-770')).toBe('/en/entraineur/conte-770');
+const { lookup } = vi.hoisted(() => ({ lookup: vi.fn() }));
+vi.mock('@/lib/db/client', () => ({
+  db: { select: () => ({ from: () => ({ where: () => ({ limit: lookup }) }) }) },
+}));
 
-    const current = parseSlugRedirect('/fr/entraineur/conte-770');
-    expect(slugRedirectPath(current!, 'conte-770')).toBeNull();
+beforeEach(() => lookup.mockReset());
+
+describe('person route resolution', () => {
+  it('maps stale and canonical player paths to one shared destination and renderer', async () => {
+    lookup.mockResolvedValue([{ slug: 'a-hakimi-9' }]);
+    const canonical = '/ar/player/a-hakimi-9';
+    for (const path of ['/ar/joueur/old-hakimi-9', '/ar/joueur/a-hakimi-9', canonical]) {
+      await expect(resolvePersonDocument(parseEntityPath(path)!)).resolves.toEqual({
+        canonical,
+        renderer: '/ar/joueur/a-hakimi-9',
+      });
+    }
   });
 
-  it('301s a renamed player slug', () => {
-    const ref = parseSlugRedirect('/ar/joueur/old-name-42');
-    expect(slugRedirectPath(ref!, 'new-name-42')).toBe('/ar/joueur/new-name-42');
+  it('uses a stable id and ASCII path tokens for a coach', async () => {
+    lookup.mockResolvedValueOnce([{ name: 'José Mourinho' }]);
+    await expect(
+      resolvePersonDocument(parseEntityPath('/fr/entraineur/mourinho-2425')!),
+    ).resolves.toEqual({
+      canonical: '/fr/coach/jose-mourinho-2425',
+      renderer: '/fr/entraineur/jose-mourinho-2425',
+    });
+
+    lookup.mockResolvedValueOnce([{ name: 'محمد وهبي' }]);
+    await expect(resolvePersonDocument(parseEntityPath('/ar/coach/42')!)).resolves.toEqual({
+      canonical: '/ar/coach/42',
+      renderer: '/ar/entraineur/42',
+    });
   });
 
-  it('does not invent a target when the id is unknown or absent', () => {
-    const ref = parseSlugRedirect('/en/joueur/old-player-770');
-    expect(slugRedirectPath(ref!, null)).toBeNull();
-    expect(parseSlugRedirect('/en/joueur/no-id')).toBeNull();
-    expect(parseSlugRedirect('/en/equipe/czech-republic-770')).toBeNull();
-    expect(parseSlugRedirect('/en/match/czech-republic-770')).toBeNull();
+  it('keeps missing entities and lookup failures distinct', async () => {
+    lookup.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('offline'));
+    const entity = parseEntityPath('/fr/joueur/unknown-2780')!;
+    await expect(resolvePersonDocument(entity)).resolves.toEqual({ error: 'missing' });
+    await expect(resolvePersonDocument(entity)).resolves.toEqual({ error: 'unavailable' });
   });
 });

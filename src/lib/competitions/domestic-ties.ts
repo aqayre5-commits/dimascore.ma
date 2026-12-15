@@ -3,6 +3,10 @@
  * Uses the format registry (two-legged rounds) and the shared tie key from PR 1.
  */
 
+import {
+  afconU23QualifyingRoundLabel,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { slugifyRound } from '@/lib/competitions/paths';
 import { canonicalRoundLabel } from '@/lib/competitions/round-labels';
@@ -41,6 +45,7 @@ export interface CupTie {
   round: string;
   roundSlug: string;
   twoLegged: boolean;
+  awayGoals?: boolean;
   /** Chronological; a third fixture in a single-leg round is treated as a replay. */
   fixtures: FixtureWithTeams[];
   homeTeamId: number;
@@ -161,7 +166,9 @@ export function buildCupRounds(
   roundInfos: RoundInfo[] = [],
 ): CupRound[] {
   const uefaPhase = getCompetitionFormat(competitionId, seasonYear)?.leaguePhase != null;
+  const afconU23Qualifying = isAfconU23QualifyingEdition(competitionId, seasonYear);
   const nameOf = (raw: string) => {
+    if (afconU23Qualifying) return afconU23QualifyingRoundLabel(raw);
     const name = canonicalRoundLabel(raw);
     return uefaPhase ? canonicalUefaRound(name) : name;
   };
@@ -236,6 +243,7 @@ function groupTies(
   twoLegged: boolean,
   fixtures: FixtureWithTeams[],
 ): CupTie[] {
+  const awayGoals = getCompetitionFormat(competitionId, seasonYear)?.awayGoals;
   const groups = new Map<string, FixtureWithTeams[]>();
   for (const f of fixtures) {
     if (f.homeTeamId == null || f.awayTeamId == null) continue;
@@ -260,6 +268,7 @@ function groupTies(
       round: label,
       roundSlug: slug,
       twoLegged,
+      awayGoals,
       competitionId,
       fixtures: sorted,
       homeTeamId: first.homeTeamId!,
@@ -340,7 +349,7 @@ export function cupTieWinner(tie: CupTie): number | null {
   const diff = aggregate(home) - aggregate(away);
   if (diff) return diff > 0 ? home : away;
 
-  if (tie.competitionId === 12 || tie.competitionId === 20) {
+  if (tie.awayGoals || tie.competitionId === 12 || tie.competitionId === 20) {
     const road = (team: number) =>
       fixtures.reduce((sum, f) => sum + (f.awayTeamId === team ? f.awayScore! : 0), 0);
     const awayDiff = road(home) - road(away);

@@ -244,6 +244,7 @@ export interface RawStandingsEntry {
 }
 
 export interface RawStandingRow {
+  update?: string | null;
   rank: number;
   team: { id: number; name: string; logo: string | null };
   points: number;
@@ -302,7 +303,8 @@ export interface RawPlayerEntry {
       season: number;
     };
     games: {
-      appearances: number | null;
+      appearences?: number | null;
+      appearances?: number | null;
       lineups: number | null;
       minutes: number | null;
       number: number | null;
@@ -327,6 +329,7 @@ export interface RawPlayerEntry {
     penalty: {
       won: number | null;
       commited: number | null;
+      committed?: number | null;
       scored: number | null;
       missed: number | null;
       saved: number | null;

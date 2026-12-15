@@ -7,7 +7,8 @@
  * 503, never a 404, so a blip cannot drop real pages out of the index.
  */
 
-import { defaultLocale, isRtl, locales, type Locale } from '@/lib/i18n/config';
+import { isRtl, locales, type Locale } from '@/lib/i18n/config';
+import { botolaFixtureRenderPath } from '@/lib/seo/botola-fixture-pilot';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { parseHubPath } from '@/lib/team/hub-paths';
 import { MATCH_OG_SEGMENT } from '@/lib/og/og-urls';
@@ -31,13 +32,19 @@ export interface EntityHttpResponse {
 const SEGMENT_TO_KIND = {
   match: 'match',
   equipe: 'team',
+  player: 'player',
   joueur: 'player',
+  coach: 'coach',
   entraineur: 'coach',
 } as const;
 
-/** Entity URLs, including coaches and a locale-less `/match/…` (default locale). */
-const ENTITY_PATH_RE = /^\/(?:(fr|en|ar)\/)?(match|equipe|joueur|entraineur)\/([^/]+)\/?$/;
-const DOCUMENT_FAMILY_RE = /^\/(?:(fr|en|ar)\/)?(match|joueur|entraineur)(?=\/|$)/;
+// The legacy unprefixed match links were published with English destinations.
+const LEGACY_UNPREFIXED_LOCALE: Locale = 'en';
+
+/** Entity URLs, including coaches and a locale-less `/match/…`. */
+const ENTITY_PATH_RE =
+  /^\/(?:(fr|en|ar)\/)?(match|equipe|player|joueur|coach|entraineur)\/([^/]+)\/?$/;
+const DOCUMENT_FAMILY_RE = /^\/(?:(fr|en|ar)\/)?(match|player|joueur|coach|entraineur)(?=\/|$)/;
 
 /** API-Football ids fit in a Postgres integer. Anything else cannot be a real row. */
 const MAX_ENTITY_ID = 2_000_000_000;
@@ -83,7 +90,7 @@ const UNAVAILABLE_COPY: Record<Locale, { heading: string; body: string; cta: str
 };
 
 export function parseEntityPath(pathname: string): EntityRef | null {
-  // Localised team pages: /en/club/arsenal-42/squad, /ar/منتخب/المغرب-31.
+  // Team pages also carry an optional tab segment.
   const hub = parseHubPath(pathname);
   if (hub) {
     const slug = hub.slug;
@@ -91,7 +98,7 @@ export function parseEntityPath(pathname: string): EntityRef | null {
   }
   const m = ENTITY_PATH_RE.exec(pathname);
   if (!m) return null;
-  const locale = (m[1] ?? defaultLocale) as Locale;
+  const locale = (m[1] ?? LEGACY_UNPREFIXED_LOCALE) as Locale;
   if (!(locales as readonly string[]).includes(locale)) return null;
   let slug: string;
   try {
@@ -102,6 +109,12 @@ export function parseEntityPath(pathname: string): EntityRef | null {
   if (!slug || slug.length > 200 || /[/\\]/.test(slug)) return null;
   const kind = SEGMENT_TO_KIND[m[2] as keyof typeof SEGMENT_TO_KIND];
   return { locale, kind, slug };
+}
+
+export function matchDocumentPathWithoutTrailingSlash(pathname: string): string | null {
+  if (!pathname.endsWith('/')) return null;
+  const path = pathname.slice(0, -1);
+  return parseEntityPath(botolaFixtureRenderPath(path))?.kind === 'match' ? path : null;
 }
 
 /** Reject malformed entity documents before a catch-all page can stream a 200. */
@@ -116,7 +129,7 @@ export function malformedEntityLocale(pathname: string): Locale | null {
     pathname.endsWith(`/${MATCH_OG_SEGMENT}`)
   )
     return null;
-  return (match[1] ?? defaultLocale) as Locale;
+  return (match[1] ?? LEGACY_UNPREFIXED_LOCALE) as Locale;
 }
 
 /**

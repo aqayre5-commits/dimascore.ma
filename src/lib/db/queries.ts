@@ -51,6 +51,8 @@ export interface FixtureWithTeams {
 export interface StandingRow {
   competitionId?: number;
   provisional?: boolean;
+  /** Observation time of the provider table row, when it is still the source of the totals. */
+  providerObservedAt?: string;
   /** Last position occupied by an unresolved tie, inclusive. */
   rankEnd?: number;
   /** Completed table-stage matches hosted by this team. */
@@ -149,6 +151,7 @@ export async function getStandings(
     groupLabel: r.groupLabel.replace(/^Group\s+/i, ''),
     teamId: r.teamId,
     rank: r.rank,
+    ...(r.providerObservedAt ? { providerObservedAt: r.providerObservedAt.toISOString() } : {}),
     points: r.points,
     played: r.played,
     won: r.won,

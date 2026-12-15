@@ -40,6 +40,7 @@ export interface TrackerWeek {
 export interface TrackerEdition {
   teams: TrackerTeam[];
   weeks: TrackerWeek[];
+  roundPageNumbers?: number[];
 }
 
 export interface TrackerFixture extends Omit<TrackerResult, 'homeScore' | 'awayScore'> {

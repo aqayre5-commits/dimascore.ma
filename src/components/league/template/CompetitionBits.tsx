@@ -1,5 +1,6 @@
 'use client';
 
+import { playerHref } from '@/lib/seo/person-paths';
 import { teamHref } from '@/lib/team/hub-paths';
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -15,26 +16,29 @@ import { isLive, isScoredResult, presentMatchStatus } from '@/lib/match-status';
 import { matchHref } from '@/lib/seo/match-slug';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { ScorePair } from '@/components/shared/ScorePair';
+import { FormPills } from '@/components/shared/FormPills';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { FeaturedMatchNotice } from '@/components/home/FeaturedMatchNotice';
-import { localizeRound } from '@/lib/i18n/feed-labels';
+import { localizeRound, matchupLabel } from '@/lib/i18n/feed-labels';
 import { SINGLE_YEAR_EDITION_IDS, editionYearLabel } from '@/lib/competitions/group-stage';
 import {
   pickCompetitionOverview,
   PREMIER_LEAGUE_ID,
 } from '@/lib/competitions/premier-league-featured';
+import { RECENT_COMPETITION_EDITION_LIMIT } from '@/lib/competitions/league-season';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { TopPlayerRow } from '@/lib/db/queries/league';
+import type { LeaguePlayerStatsSource, TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import { translateStandingZoneLabel } from '@/lib/standings/zone-labels';
-import { dedupeStandingsByTeam } from '@/lib/standings/dedupe';
 import {
   asDate,
   standingsForSplit,
+  standingsRowsForGroup,
+  PLAYER_RANKING_INITIAL_LIMIT,
   liveScoreLabel,
   uniqueGroups,
   type FixtureFilter,
@@ -204,12 +208,14 @@ export function PeriodSelect({
   value,
   onChange,
   labelledBy,
+  ariaLabel,
   children,
   display,
 }: {
   value: string;
   onChange: (value: string) => void;
   labelledBy?: string;
+  ariaLabel?: string;
   display: string;
   children: ReactNode;
 }) {
@@ -219,7 +225,12 @@ export function PeriodSelect({
       <svg viewBox="0 0 12 12" aria-hidden="true">
         <path d="M2.5 4.5L6 8l3.5-3.5" />
       </svg>
-      <select aria-labelledby={labelledBy} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select
+        aria-labelledby={labelledBy}
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
         {children}
       </select>
     </label>
@@ -229,9 +240,11 @@ export function PeriodSelect({
 export function CompetitionIdentity({
   competitionId,
   name,
+  heading,
   logoSrc,
   invertLogo,
   countryName,
+  countryHref,
   countryFlag,
   seasonYear,
   availableSeasons,
@@ -241,9 +254,11 @@ export function CompetitionIdentity({
 }: {
   competitionId: number;
   name: string;
+  heading?: string;
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
+  countryHref?: string;
   countryFlag: string | null;
   seasonYear: number;
   availableSeasons: { year: number; isCurrent: boolean }[];
@@ -261,6 +276,15 @@ export function CompetitionIdentity({
   const { followedComps, toggleComp } = useFollows();
   const isFavourite = followedComps.has(competitionId);
   const flagSrc = competitionId === PREMIER_LEAGUE_ID ? '/flags/gb-eng.svg' : countryFlag;
+  const countryLabel = (
+    <>
+      {flagSrc && (
+        // eslint-disable-next-line @next/next/no-img-element -- small country SVG
+        <img className="pl-country-flag" src={flagSrc} alt="" width={28} height={28} />
+      )}
+      <span>{countryName}</span>
+    </>
+  );
   const sorted = [...availableSeasons].sort((a, b) => b.year - a.year);
   const shown = (() => {
     const top = sorted.slice(0, 8);
@@ -277,20 +301,41 @@ export function CompetitionIdentity({
     );
   }
 
+  function seasonLink(s: { year: number }) {
+    return (
+      <Link
+        key={s.year}
+        href={seasonHref(s.year)}
+        prefetch={false}
+        aria-current={s.year === seasonYear ? 'page' : undefined}
+        onClick={(e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          if (window.location.hash) {
+            e.preventDefault();
+            router.push(`${seasonHref(s.year)}${window.location.hash}`);
+          }
+          const details = e.currentTarget.closest<HTMLDetailsElement>('.edition-menu');
+          if (details) details.open = false;
+        }}
+      >
+        <bdi>{editionLabel(s.year)}</bdi>
+      </Link>
+    );
+  }
+
   return (
     <div className="pl-identity">
       <Crest src={logoSrc} invert={invertLogo} name={name} variant="competition" priority />
       <div>
-        <h1>{name}</h1>
-        {countryName && (
-          <p className="byline">
-            {flagSrc && (
-              // eslint-disable-next-line @next/next/no-img-element -- small country SVG
-              <img className="pl-country-flag" src={flagSrc} alt="" width={28} height={28} />
-            )}
-            {countryName}
-          </p>
-        )}
+        <h1>{heading ?? name}</h1>
+        {countryName &&
+          (countryHref ? (
+            <Link className="byline pl-country-link" href={countryHref} prefetch={false}>
+              {countryLabel}
+            </Link>
+          ) : (
+            <p className="byline">{countryLabel}</p>
+          ))}
       </div>
       {shown.length > 0 && (
         <details className="edition-menu">
@@ -300,25 +345,16 @@ export function CompetitionIdentity({
           </summary>
           <div className="edition-options">
             <strong>{t('seasonLabel')}</strong>
-            {shown.map((s) => (
-              <Link
-                key={s.year}
-                href={seasonHref(s.year)}
-                prefetch={false}
-                aria-current={s.year === seasonYear ? 'page' : undefined}
-                onClick={(e) => {
-                  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                  if (window.location.hash) {
-                    e.preventDefault();
-                    router.push(`${seasonHref(s.year)}${window.location.hash}`);
-                  }
-                  const details = e.currentTarget.closest('details') as HTMLDetailsElement | null;
-                  if (details) details.open = false;
-                }}
-              >
-                <bdi>{editionLabel(s.year)}</bdi>
-              </Link>
-            ))}
+            {shown.slice(0, RECENT_COMPETITION_EDITION_LIMIT).map(seasonLink)}
+            {shown.length > RECENT_COMPETITION_EDITION_LIMIT && (
+              <details className="edition-archive">
+                <summary>
+                  {t('olderSeasons')}
+                  <Chevron />
+                </summary>
+                {shown.slice(RECENT_COMPETITION_EDITION_LIMIT).map(seasonLink)}
+              </details>
+            )}
           </div>
         </details>
       )}
@@ -684,7 +720,11 @@ export function HomeFeaturedMatch({
       )}
     </strong>
   );
-  const names = `${teamName(fixture.homeTeam, locale)} v ${teamName(fixture.awayTeam, locale)}`;
+  const names = matchupLabel(
+    teamName(fixture.homeTeam, locale),
+    teamName(fixture.awayTeam, locale),
+    locale,
+  );
   const round =
     roundLabel ??
     (homeLayout ? featuredRound(fixture.round, locale) : localizeRound(fixture.round, locale));
@@ -821,11 +861,15 @@ export function CompetitionMatchRow({
   fixture,
   locale,
   minute,
+  extra,
+  showFavourite = true,
 }: {
   fixture: FixtureWithTeams;
   locale: Locale;
   /** Live match minute; when given, a running match shows "70′" instead of LIVE (Home). */
   minute?: number | null;
+  extra?: ReactNode;
+  showFavourite?: boolean;
 }) {
   const t = useTranslations('matchDetail');
   const tL = useTranslations('leaguePage');
@@ -857,7 +901,11 @@ export function CompetitionMatchRow({
   const homeWon = scoredFinish && (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0);
   const awayWon = scoredFinish && (fixture.awayScore ?? 0) > (fixture.homeScore ?? 0);
   const saved = followedMatches.has(fixture.id);
-  const names = `${teamName(fixture.homeTeam, locale)} vs ${teamName(fixture.awayTeam, locale)}`;
+  const names = matchupLabel(
+    teamName(fixture.homeTeam, locale),
+    teamName(fixture.awayTeam, locale),
+    locale,
+  );
 
   let clock: ReactNode;
   if (fixture.awaitingUpdate) {
@@ -874,7 +922,7 @@ export function CompetitionMatchRow({
   }
 
   return (
-    <div className="matchrow">
+    <div className={extra ? 'matchrow matchrow--with-extra' : 'matchrow'}>
       <MatchLink
         matchId={String(fixture.id)}
         href={href}
@@ -942,19 +990,22 @@ export function CompetitionMatchRow({
           </div>
         </div>
       </MatchLink>
-      <div className="savebox">
-        <button
-          type="button"
-          className="save"
-          aria-pressed={saved}
-          aria-label={
-            saved ? tL('unstarFixture', { match: names }) : tL('starFixture', { match: names })
-          }
-          onClick={() => toggleMatch(fixture.id)}
-        >
-          <StarIcon />
-        </button>
-      </div>
+      {extra}
+      {showFavourite ? (
+        <div className="savebox">
+          <button
+            type="button"
+            className="save"
+            aria-pressed={saved}
+            aria-label={
+              saved ? tL('unstarFixture', { match: names }) : tL('starFixture', { match: names })
+            }
+            onClick={() => toggleMatch(fixture.id)}
+          >
+            <StarIcon />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1007,6 +1058,7 @@ export function StandingsTable({
   split,
   caption,
   plain = false,
+  detailed = false,
   showProvisionalNote = true,
   rowLimit,
 }: {
@@ -1017,16 +1069,16 @@ export function StandingsTable({
   caption?: string;
   /** Omit qualification-zone marks, legend and explanatory caption on Home. */
   plain?: boolean;
+  detailed?: boolean;
   showProvisionalNote?: boolean;
   rowLimit?: number;
 }) {
   const t = useTranslations('leaguePage');
+  const showForm = detailed && split === 'overall';
+  const formLabels = { W: t('formWin'), D: t('formDraw'), L: t('formLoss') };
   const groups = uniqueGroups(standings);
   const [group, setGroup] = useState(groups[0] ?? '');
-  const source = useMemo(() => {
-    const base = groups.length > 1 ? standings.filter((r) => r.groupLabel === group) : standings;
-    return dedupeStandingsByTeam(base);
-  }, [standings, group, groups.length]);
+  const source = useMemo(() => standingsRowsForGroup(standings, group), [standings, group]);
   const { rows, liveTeamIds } = useMemo(
     () => standingsForSplit(source, fixtures, split),
     [source, fixtures, split],
@@ -1061,7 +1113,11 @@ export function StandingsTable({
           </PeriodSelect>
         </div>
       )}
-      <table className="stand-table" aria-label={caption || undefined}>
+      <table
+        className="stand-table"
+        data-detailed={detailed || undefined}
+        aria-label={caption || undefined}
+      >
         {!plain && showProvisionalNote && rows.some((row) => row.provisional) && (
           <caption>{t('provisionalStandings')}</caption>
         )}
@@ -1069,7 +1125,16 @@ export function StandingsTable({
           <col className="stand-pos" />
           <col className="stand-team" />
           <col className="stand-num" />
+          {detailed && (
+            <>
+              <col className="stand-num" />
+              <col className="stand-num" />
+              <col className="stand-num" />
+            </>
+          )}
           <col className="stand-num" />
+          {detailed && <col className="stand-goals" />}
+          {showForm && <col className="stand-form" />}
           <col className="stand-num" />
         </colgroup>
         <thead>
@@ -1081,9 +1146,32 @@ export function StandingsTable({
             <th scope="col" className="stand-num">
               <abbr title={t('colPlayedFull')}>{t('colPlayed')}</abbr>
             </th>
+            {detailed && (
+              <>
+                <th scope="col" className="stand-num">
+                  <abbr title={t('colWonFull')}>{t('colWon')}</abbr>
+                </th>
+                <th scope="col" className="stand-num">
+                  <abbr title={t('colDrawnFull')}>{t('colDrawn')}</abbr>
+                </th>
+                <th scope="col" className="stand-num">
+                  <abbr title={t('colLostFull')}>{t('colLost')}</abbr>
+                </th>
+              </>
+            )}
             <th scope="col" className="stand-num">
               <abbr title={t('colGoalDiffFull')}>{t('colGoalDiff')}</abbr>
             </th>
+            {detailed && (
+              <th scope="col" className="stand-num">
+                <abbr title={t('colGoalsFull')}>{t('colGoals')}</abbr>
+              </th>
+            )}
+            {showForm && (
+              <th scope="col" className="stand-num">
+                {t('colForm')}
+              </th>
+            )}
             <th scope="col" className="stand-num">
               <abbr title={t('colPointsFull')}>{t('colPoints')}</abbr>
             </th>
@@ -1137,7 +1225,24 @@ export function StandingsTable({
                   )}
                 </td>
                 <td className="stand-num">{row.played}</td>
+                {detailed && (
+                  <>
+                    <td className="stand-num">{row.won ?? 0}</td>
+                    <td className="stand-num">{row.drawn ?? 0}</td>
+                    <td className="stand-num">{row.lost ?? 0}</td>
+                  </>
+                )}
                 <td className="stand-num">{formatSigned(row.goalDiff ?? 0)}</td>
+                {detailed && (
+                  <td className="stand-num">
+                    {row.goalsFor ?? 0}:{row.goalsAgainst ?? 0}
+                  </td>
+                )}
+                {showForm && (
+                  <td className="stand-num">
+                    <FormPills form={row.form} formLabels={formLabels} />
+                  </td>
+                )}
                 <td className="stand-num">{row.points}</td>
               </tr>
             );
@@ -1177,6 +1282,7 @@ export function PlayerRanking({
   cutoff,
   hideTitle,
   emptyMessage,
+  renderCollapsedRows = false,
 }: {
   title: string;
   valueLabel?: string;
@@ -1193,6 +1299,7 @@ export function PlayerRanking({
   cutoff?: string | null;
   hideTitle?: boolean;
   emptyMessage?: string;
+  renderCollapsedRows?: boolean;
 }) {
   const t = useTranslations('leaguePage');
   const [open, setOpen] = useState(false);
@@ -1210,9 +1317,11 @@ export function PlayerRanking({
       </section>
     );
   }
-  const collapsedLimit = 20;
-  const canToggle = players.length > collapsedLimit;
-  const visiblePlayers = canToggle && !open ? players.slice(0, collapsedLimit) : players;
+  const canToggle = players.length > PLAYER_RANKING_INITIAL_LIMIT;
+  const tablePlayers =
+    canToggle && !open && !renderCollapsedRows
+      ? players.slice(0, PLAYER_RANKING_INITIAL_LIMIT)
+      : players;
   return (
     <section className="player-ranking">
       {!hideTitle ? (
@@ -1239,13 +1348,14 @@ export function PlayerRanking({
           </tr>
         </thead>
         <tbody>
-          {visiblePlayers.map((p, i) => (
-            <tr key={`${p.id}-${p.team}-${i}`}>
+          {tablePlayers.map((p, i) => (
+            <tr key={`${p.id}-${p.team}-${i}`} hidden={!open && i >= PLAYER_RANKING_INITIAL_LIMIT}>
               <td className="stand-pos">{i + 1}</td>
               <td>
-                <IntentLink className="player-cell" href={`/${locale}/joueur/${p.slug}`}>
+                <IntentLink className="player-cell" href={playerHref(locale, p.slug)}>
                   <Crest compact src={p.teamLogo} name={p.team} />
                   <bdi>{p.name}</bdi>
+                  {p.team && <span className="sr-only">{` · ${p.team}`}</span>}
                 </IntentLink>
               </td>
               <td className="stand-num">{p.value}</td>
@@ -1272,6 +1382,9 @@ export function StatsBoard({
   locale,
   playerCount,
   throughLabel,
+  showMetricHeading = false,
+  leaderSources,
+  renderCollapsedScorerRows = false,
 }: {
   scorers: {
     id: number;
@@ -1293,6 +1406,9 @@ export function StatsBoard({
   locale: Locale;
   playerCount: number;
   throughLabel: string | null;
+  showMetricHeading?: boolean;
+  leaderSources?: Record<'goals' | 'assists', LeaguePlayerStatsSource | null>;
+  renderCollapsedScorerRows?: boolean;
 }) {
   const t = useTranslations('leaguePage');
   const [tab, setTab] = useState<StatsSub>('scorers');
@@ -1305,8 +1421,19 @@ export function StatsBoard({
       players: cleanSheets?.leaders ?? [],
     },
   };
-  const { valueLabel, players } = tabs[tab];
+  const { label, valueLabel, players } = tabs[tab];
+  const metricPlayerCount =
+    showMetricHeading || renderCollapsedScorerRows
+      ? new Set(players.map((player) => player.id)).size
+      : playerCount;
   const isCleanSheets = tab === 'cleanSheets';
+  const source =
+    leaderSources && !isCleanSheets ? leaderSources[tab === 'scorers' ? 'goals' : 'assists'] : null;
+  const sourceLabel = source
+    ? t(source === 'seasonStats' ? 'leaderSourceSeasonStats' : 'leaderSourceRecordedEvents')
+    : null;
+  // The last finished fixture is not a coverage date for either leaders feed.
+  const through = leaderSources && !isCleanSheets ? null : throughLabel;
   const emptyMessage = isCleanSheets
     ? cleanSheets?.complete
       ? t('noCleanSheetsRecorded')
@@ -1332,19 +1459,28 @@ export function StatsBoard({
       {isCleanSheets && cleanSheets
         ? !cleanSheets.complete &&
           players.length > 0 && <div className="pl-stats-meta">{t('cleanSheetsPartial')}</div>
-        : (playerCount > 0 || throughLabel) && (
+        : (metricPlayerCount > 0 || through || sourceLabel) && (
             <div className="pl-stats-meta">
-              {playerCount > 0 ? <span>{t('playersMeta', { n: playerCount })}</span> : <span />}
-              {throughLabel ? <span>{t('throughDate', { date: throughLabel })}</span> : null}
+              {metricPlayerCount > 0 ? (
+                <span>{t('playersMeta', { n: metricPlayerCount })}</span>
+              ) : (
+                <span />
+              )}
+              {sourceLabel ? (
+                <span>{sourceLabel}</span>
+              ) : through ? (
+                <span>{t('throughDate', { date: through })}</span>
+              ) : null}
             </div>
           )}
       <PlayerRanking
-        title={valueLabel}
+        title={label}
         valueLabel={valueLabel}
         players={players}
         locale={locale}
-        hideTitle
+        hideTitle={!showMetricHeading}
         emptyMessage={emptyMessage}
+        renderCollapsedRows={renderCollapsedScorerRows && tab === 'scorers'}
       />
     </div>
   );

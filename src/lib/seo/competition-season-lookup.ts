@@ -3,9 +3,15 @@
 import { db } from '@/lib/db/client';
 import { and, eq } from 'drizzle-orm';
 import {
+  supportsVerifiedFifaU20GroupStandings,
+  verifiedFifaU20GroupStandings,
+} from '@/lib/competitions/fifa-u20-group-standings';
+import { groupTableSlug } from '@/lib/competitions/group-stage';
+import {
   getAvailableSeasons,
   getCompetitionById,
   getCurrentSeasonYear,
+  getLeagueFixtures,
 } from '@/lib/db/queries/league';
 import { fixtures, standings } from '@/lib/db/schema';
 import type { CompetitionRoundSnapshot } from '@/lib/seo/competition-rounds';
@@ -45,11 +51,16 @@ export async function lookupCompetitionRounds(
       .from(standings)
       .where(and(eq(standings.competitionId, competitionId), eq(standings.seasonYear, seasonYear))),
   ]);
-  const value = {
-    type: competition?.type ?? '',
-    rounds,
-    groupLabels: groups.map((row) => row.label),
-  };
+  const groupLabels = groups.map((row) => row.label);
+  if (
+    supportsVerifiedFifaU20GroupStandings(competitionId, seasonYear) &&
+    !groupLabels.some((label) => groupTableSlug(label))
+  ) {
+    const seasonFixtures = await getLeagueFixtures(db, competitionId, seasonYear);
+    const verified = verifiedFifaU20GroupStandings(competitionId, seasonYear, seasonFixtures);
+    groupLabels.push(...new Set(verified.map((row) => row.groupLabel)));
+  }
+  const value = { type: competition?.type ?? '', rounds, groupLabels };
   roundCache.set(key, { at: Date.now(), value });
   return value;
 }

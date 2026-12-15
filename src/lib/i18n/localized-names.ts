@@ -8,9 +8,37 @@
 import { localizedTeamName } from '@/lib/constants/team-names-i18n';
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
 import { AR_COMPETITIONS_BY_EN } from './feed-labels-ar';
+import verifiedArabicPlayerNames from './verified-arabic-player-names.json';
 
 const ARABIC = /[\u0600-\u06FF]/;
 const arabic = (v: string | null | undefined) => (v && ARABIC.test(v) ? v : null);
+
+// From the 14 December Botola Pro spelling review, keyed by the provider player ID.
+const arabicPlayerNames: Readonly<Partial<Record<number, string>>> = verifiedArabicPlayerNames;
+
+export function verifiedArabicPlayerName(
+  playerId: number | null | undefined,
+  locale: string,
+): string | undefined {
+  return locale === 'ar' && playerId != null ? arabicPlayerNames[playerId] : undefined;
+}
+
+export function playerProfileName(
+  player: {
+    id?: number;
+    firstname: string | null;
+    lastname: string | null;
+    name: Record<string, string>;
+  },
+  locale: string,
+  fallback = '—',
+): string {
+  const nativeName =
+    verifiedArabicPlayerName(player.id, locale) ??
+    (locale === 'ar' ? arabic(player.name.ar) : null);
+  const fullName = [player.firstname, player.lastname].filter(Boolean).join(' ');
+  return nativeName || fullName || player.name[locale] || player.name.en || fallback;
+}
 
 type TeamNameSource =
   | {

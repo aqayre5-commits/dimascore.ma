@@ -1,19 +1,27 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Tv } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { TopPlayerRow, RoundInfo } from '@/lib/db/queries/league';
-import type {
-  LeagueXIPeriods,
-  PremierLeagueMatchweek,
-} from '@/lib/db/queries/premier-league-matchweek';
+import type { LeaguePlayerStatsSource, RoundInfo, TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
+import type { CompetitionTab } from '@/lib/seo/competition-tab-redirects';
+import { tvScheduleHref } from '@/lib/tv-schedule/paths';
+import {
+  MATCHWEEK_QUERY_PARAM,
+  parseMatchweekQueryValue,
+} from '@/lib/competitions/matchweek-query';
 import { LeagueNavigation } from './LeagueNavigation';
+import { LeagueMatchweekPicker } from './LeagueMatchweekPicker';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { botolaPageContent, botolaRoundStageLabel } from '@/lib/competitions/botola-page-content';
+import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { formatDateLabel } from '@/lib/utils/date';
 import { useViewerTimeZone } from '@/components/shared/LocalTime';
@@ -21,10 +29,9 @@ import {
   uniqueDayKeys,
   defaultDayKey,
   buildMatchweekOptions,
-  filterFixtures,
+  listedRoundFixtures,
   groupFixturesByDay,
   fixtureDayKey,
-  type FixtureFilter,
   type TableSplit,
 } from '@/lib/competitions/template-model';
 import {
@@ -33,7 +40,6 @@ import {
   type CompetitionHomeCards,
   UpcomingRail,
   CompetitionMatchRow,
-  CompetitionFixtureFilters,
   StandingsTable,
   StatsBoard,
   ClubDirectory,
@@ -44,42 +50,71 @@ import {
   usePatchedFixtures,
   useCompetitionOverview,
 } from './CompetitionBits';
-import { CompetitionXI } from './PremierLeagueMatchweek';
 import '../competition-page.css';
 import '@/components/home/home-page.css';
 
 export type { CompetitionHomeCards } from './CompetitionBits';
 
+export function LeagueStatsPanel({
+  topScorers,
+  topAssists,
+  ...stats
+}: {
+  topScorers: TopPlayerRow[];
+  topAssists: TopPlayerRow[];
+  cleanSheets: PremierLeagueCleanSheets;
+  locale: Locale;
+  playerCount: number;
+  throughLabel: string | null;
+  showMetricHeading?: boolean;
+  leaderSources?: Record<'goals' | 'assists', LeaguePlayerStatsSource | null>;
+  renderCollapsedScorerRows?: boolean;
+}) {
+  return (
+    <StatsBoard {...stats} scorers={mapScorers(topScorers)} assists={mapAssists(topAssists)} />
+  );
+}
+
 export interface CompetitionPageProps {
   locale: Locale;
   competitionId: number;
   competitionName: string;
+  heading?: string;
+  botolaContent?: {
+    identity: string;
+    teams: string;
+    programme?: { href: string; label: string };
+    round?: { previous?: string; next?: string };
+  };
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
+  countryHref?: string;
   countryFlag: string | null;
   seasonYear: number;
   seasonLabel: string;
   availableSeasons: { year: number; isCurrent: boolean }[];
   currentSeasonYear?: number | null;
   basePath: string;
+  seasonLinks?: Readonly<Record<number, string>>;
   hashes: CompetitionTabHashes;
   trackerHref?: string;
   fixtures: FixtureWithTeams[];
   standings: StandingRow[];
   rounds: RoundInfo[];
+  roundPageHrefs?: Readonly<Record<number, string>>;
   defaultRound: number;
+  selectedMatchweek?: number;
+  sectionHrefs?: Partial<Record<TabKey, string>>;
   initialTab?: 'overview' | 'fixtures';
-  topScorers: TopPlayerRow[];
-  topAssists: TopPlayerRow[];
-  cleanSheets?: PremierLeagueCleanSheets;
+  section?: CompetitionTab;
+  sectionAnchors?: readonly string[];
   clubs: CompetitionClub[];
   tableCaption?: string;
+  standingsHeading?: string;
   homeCards: CompetitionHomeCards;
-  statsPlayerCount?: number;
-  statsThroughLabel?: string | null;
-  matchweek?: PremierLeagueMatchweek | null;
-  xiPeriods?: LeagueXIPeriods;
+  stats: ReactNode;
+  teamOfWeek: ReactNode;
 }
 
 const TAB_KEYS = ['overview', 'fixtures', 'standings', 'stats', 'teams'] as const;
@@ -126,34 +161,43 @@ export function CompetitionPage({
   locale,
   competitionId,
   competitionName,
+  heading,
+  botolaContent,
   logoSrc,
   invertLogo,
   countryName,
+  countryHref,
   countryFlag,
   seasonYear,
   seasonLabel,
   availableSeasons,
   currentSeasonYear,
   basePath,
+  seasonLinks,
   hashes,
   trackerHref,
   fixtures,
   standings,
   rounds,
+  roundPageHrefs,
   defaultRound,
+  selectedMatchweek,
+  sectionHrefs,
   initialTab = 'overview',
-  topScorers,
-  topAssists,
-  cleanSheets,
+  section,
+  sectionAnchors = [],
   clubs,
   tableCaption,
+  standingsHeading,
   homeCards,
-  statsPlayerCount = 0,
-  statsThroughLabel = null,
-  matchweek,
-  xiPeriods,
+  stats,
+  teamOfWeek,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
+  const tTopbar = useTranslations('topbar');
+  const isBotolaLeague =
+    competitionId === LEAGUE_IDS.BOTOLA_PRO_1 || competitionId === LEAGUE_IDS.BOTOLA_2;
+  const tTracker = useTranslations('standingsTracker');
   const teamsLabel = useTranslations('chrome')('teams');
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
@@ -180,21 +224,48 @@ export function CompetitionPage({
   const selectedDay = days.includes(day)
     ? day
     : defaultDayKey(patched, timeZone ? now : new Date(), timeZone);
-  const [filter, setFilter] = useState<FixtureFilter>('all');
-  const [round, setRound] = useState(defaultRound);
+  const usesMatchweekNavigation = section === 'fixtures' && !botolaContent?.round;
+  const [round, setRound] = useState(selectedMatchweek ?? defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
 
   const matchweeks = useMemo(
     () =>
-      buildMatchweekOptions(
-        patched,
-        rounds,
-        locale,
-        (n, label) => localizeRound(label, locale) || t('roundNumber', { n }),
-      ),
-    [patched, rounds, locale, t],
+      buildMatchweekOptions(patched, rounds, locale, (n, label) => {
+        if (isBotolaLeague) {
+          return locale === 'en'
+            ? tTracker('shortMatchweek', { number: n })
+            : t('roundNumber', { n });
+        }
+        return localizeRound(label, locale) || t('roundNumber', { n });
+      }),
+    [patched, rounds, locale, t, tTracker, isBotolaLeague],
   );
-  const currentWeek = matchweeks.find((w) => w.roundNumber === round) ?? matchweeks[0];
+  const currentWeek =
+    matchweeks.find((w) => w.roundNumber === round) ??
+    (usesMatchweekNavigation
+      ? matchweeks.find((w) => w.roundNumber === defaultRound)
+      : undefined) ??
+    (botolaContent?.round ? undefined : matchweeks[0]);
+  const fixtureRound = usesMatchweekNavigation ? (currentWeek?.roundNumber ?? defaultRound) : round;
+  const tvMatchweek =
+    currentWeek && currentWeek.roundNumber > 0 ? currentWeek.roundNumber : undefined;
+  const FixtureDateHeading = roundPageHrefs ? 'h2' : 'h3';
+  const roundPageHref =
+    usesMatchweekNavigation && tvMatchweek != null
+      ? competitionId === LEAGUE_IDS.BOTOLA_PRO_1
+        ? botolaRoundPath(locale, tvMatchweek, seasonYear)
+        : roundPageHrefs?.[tvMatchweek]
+      : undefined;
+  const roundPageLink =
+    roundPageHref && tvMatchweek != null
+      ? {
+          href: roundPageHref,
+          label: botolaPageContent(locale).roundPage,
+          round:
+            botolaRoundStageLabel(competitionId, seasonYear, tvMatchweek, locale) ??
+            t('roundNumber', { n: tvMatchweek }),
+        }
+      : null;
 
   const dayFixtures = useMemo(
     () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
@@ -202,18 +273,17 @@ export function CompetitionPage({
   );
   const weekFixtures = useMemo(() => {
     const ids = new Set(currentWeek?.fixtureIds ?? []);
-    const inWeek =
-      ids.size > 0
-        ? patched.filter((f) => ids.has(f.id))
-        : patched.filter((f) => f.roundNumber === round);
-    return filterFixtures(inWeek, filter, now);
-  }, [patched, currentWeek, round, filter, now]);
+    return ids.size > 0
+      ? patched.filter((f) => ids.has(f.id))
+      : listedRoundFixtures(patched, fixtureRound);
+  }, [patched, currentWeek, fixtureRound]);
   const weekGroups = useMemo(
     () => groupFixturesByDay(weekFixtures, timeZone),
     [weekFixtures, timeZone],
   );
 
   useEffect(() => {
+    if (section) return;
     function apply() {
       const key = hashToKey(hashes, window.location.hash.slice(1));
       if (key) {
@@ -224,7 +294,26 @@ export function CompetitionPage({
     apply();
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, [hashes]);
+  }, [hashes, section]);
+
+  useEffect(() => {
+    if (!usesMatchweekNavigation) return;
+    function restoreMatchweek() {
+      const values = new URLSearchParams(window.location.search).getAll(MATCHWEEK_QUERY_PARAM);
+      const selected = parseMatchweekQueryValue(values.length === 1 ? values[0] : undefined);
+      setRound(selected ?? defaultRound);
+    }
+    window.addEventListener('popstate', restoreMatchweek);
+    restoreMatchweek();
+    return () => window.removeEventListener('popstate', restoreMatchweek);
+  }, [defaultRound, usesMatchweekNavigation]);
+
+  function selectMatchweek(roundNumber: number) {
+    const url = new URL(window.location.href);
+    url.searchParams.set(MATCHWEEK_QUERY_PARAM, String(roundNumber));
+    window.history.pushState(null, '', url);
+    setRound(roundNumber);
+  }
 
   const select = useCallback(
     (key: TabKey) => {
@@ -261,201 +350,324 @@ export function CompetitionPage({
       <CompetitionIdentity
         competitionId={competitionId}
         name={competitionName}
+        heading={heading}
         logoSrc={logoSrc}
         invertLogo={invertLogo}
         countryName={countryName}
+        countryHref={countryHref}
         countryFlag={countryFlag}
         seasonYear={seasonYear}
         availableSeasons={availableSeasons}
         currentSeasonYear={currentSeasonYear}
         locale={locale}
         basePath={basePath}
+        seasonLinks={seasonLinks}
       />
 
-      <div ref={rootRef} className="pl-panels" data-tab={tab} data-pl-tabs suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: initScript(hashes) }} />
+      <div
+        ref={rootRef}
+        className="pl-panels"
+        data-tab={section ?? tab}
+        data-pl-tabs
+        suppressHydrationWarning
+      >
+        {!section && <script dangerouslySetInnerHTML={{ __html: initScript(hashes) }} />}
         <LeagueNavigation
           locale={locale}
           name={competitionName}
           hashes={hashes}
-          active={tab}
+          active={section ?? tab}
           includeTeams={clubs.length > 0 || isPremierLeague}
           trackerHref={trackerHref}
-          onSelect={select}
+          sectionHrefs={sectionHrefs}
+          leagueHref={section ? sectionHrefs?.overview : undefined}
+          onSelect={section ? undefined : select}
         />
 
-        <div data-pl-panel="overview" className={matchweek ? 'pl-matchweek-panel' : undefined}>
-          <div className="pl-layout pl-overview">
-            <section className="pl-feature">
-              {featured ? (
-                <HomeFeaturedMatch
-                  fixture={featured}
-                  locale={locale}
-                  competitionName={competitionName}
-                  labels={homeCards}
-                  now={cardTime}
-                  homeLayout
-                />
-              ) : (
-                <p className="pl-empty">{t('noFixturesAvailable')}</p>
-              )}
-            </section>
-            {rail}
-            <div className="pl-main">
-              <section className="pl-schedule">
-                <div className="pl-head">
-                  <h2 id="pl-day-heading">{t('fixtures')}</h2>
-                  {days.length > 0 && (
-                    <PeriodSelect
-                      labelledBy="pl-day-heading"
-                      value={selectedDay}
-                      onChange={setDay}
-                      display={formatDateLabel(selectedDay, locale, '', timeZone)}
-                    >
-                      {days.map((d) => (
-                        <option key={d} value={d}>
-                          {formatDateLabel(d, locale, '', timeZone)}
-                        </option>
-                      ))}
-                    </PeriodSelect>
-                  )}
-                </div>
-                {dayFixtures.length === 0 ? (
-                  <p className="pl-empty">{t('noFixturesOnDay')}</p>
-                ) : (
-                  dayFixtures.map((f) => (
-                    <CompetitionMatchRow key={f.id} fixture={f} locale={locale} minute={f.minute} />
-                  ))
-                )}
-              </section>
-            </div>
-            <div className="pl-side">
-              <section className="pl-summary">
-                <div className="pl-head">
-                  <h2>{t('standings')}</h2>
-                </div>
-                {standings.length > 0 ? (
-                  <StandingsTable
-                    standings={standings}
-                    fixtures={patched}
+        {!section && (
+          <div data-pl-panel="overview" className="pl-league-overview">
+            <div className="pl-layout pl-overview">
+              <section className="pl-feature">
+                {featured ? (
+                  <HomeFeaturedMatch
+                    fixture={featured}
                     locale={locale}
-                    split="overall"
-                    caption={tableCaption}
-                    showProvisionalNote={showProvisionalNote}
-                    plain
-                    rowLimit={6}
+                    competitionName={competitionName}
+                    labels={homeCards}
+                    now={cardTime}
+                    homeLayout
                   />
                 ) : (
-                  <p className="pl-empty">{t('comingSoon')}</p>
+                  <p className="pl-empty">{t('noFixturesAvailable')}</p>
                 )}
               </section>
-              <CompetitionXI
-                key={`${competitionId}-${seasonYear}-${matchweek?.roundNumber ?? ''}`}
-                league={matchweek && xiPeriods ? { week: matchweek, periods: xiPeriods } : null}
-                competitionId={competitionId}
-                seasonYear={seasonYear}
-                fixtures={fixtures}
-                locale={locale}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div data-pl-panel="fixtures">
-          <div className="pl-mobile-top">{rail}</div>
-          <div className="pl-layout">
-            <div className="pl-main">
-              <div className="ds-fixture-toolbar">
-                <CompetitionFixtureFilters value={filter} onChange={setFilter} />
-                {currentWeek && (
-                  <PeriodSelect
-                    value={String(currentWeek.roundNumber)}
-                    onChange={(v) => setRound(Number(v))}
-                    display={currentWeek.rangeLabel || currentWeek.openLabel}
-                  >
-                    {matchweeks.map((w) => (
-                      <option key={w.roundNumber} value={w.roundNumber}>
-                        {w.openLabel}
-                      </option>
-                    ))}
-                  </PeriodSelect>
-                )}
-              </div>
-              {weekGroups.length === 0 ? (
-                <p className="pl-empty">{t('noFixtures')}</p>
-              ) : (
-                weekGroups.map((g) => (
-                  <div key={g.key}>
-                    <h3 className="ghead">{formatDateLabel(g.key, locale, '', timeZone)}</h3>
-                    {g.fixtures.map((f) => (
+              {rail}
+              <div className="pl-main">
+                <section className="pl-schedule">
+                  <div className="pl-head">
+                    <h2 id="pl-day-heading">{t('fixtures')}</h2>
+                    {days.length > 0 && (
+                      <PeriodSelect
+                        labelledBy="pl-day-heading"
+                        value={selectedDay}
+                        onChange={setDay}
+                        display={formatDateLabel(selectedDay, locale, '', timeZone)}
+                      >
+                        {days.map((d) => (
+                          <option key={d} value={d}>
+                            {formatDateLabel(d, locale, '', timeZone)}
+                          </option>
+                        ))}
+                      </PeriodSelect>
+                    )}
+                  </div>
+                  {dayFixtures.length === 0 ? (
+                    <p className="pl-empty">{t('noFixturesOnDay')}</p>
+                  ) : (
+                    dayFixtures.map((f) => (
                       <CompetitionMatchRow
                         key={f.id}
                         fixture={f}
                         locale={locale}
                         minute={f.minute}
                       />
-                    ))}
-                  </div>
-                ))
-              )}
-            </div>
-            <aside className="pl-side pl-aux-desktop">{rail}</aside>
-          </div>
-        </div>
-
-        <div data-pl-panel="standings">
-          <div className="pl-mobile-top">{rail}</div>
-          <div className="pl-layout">
-            <div className="pl-main">
-              <div className="pl-controls" role="group" aria-label={t('standings')}>
-                {(['overall', 'home', 'away'] as const).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={split === key}
-                    onClick={() => setSplit(key)}
-                  >
-                    {t(key === 'overall' ? 'overall' : key)}
-                  </button>
-                ))}
+                    ))
+                  )}
+                  {botolaContent && sectionHrefs?.fixtures && dayFixtures.length > 0 && (
+                    <Link href={sectionHrefs.fixtures} className="pl-context-link" prefetch={false}>
+                      {t('viewFixtures')}
+                    </Link>
+                  )}
+                </section>
               </div>
-              {standings.length > 0 ? (
-                <StandingsTable
-                  standings={standings}
-                  fixtures={patched}
-                  locale={locale}
-                  split={split}
-                  caption={tableCaption}
-                  showProvisionalNote={showProvisionalNote}
-                />
-              ) : (
-                <p className="pl-empty">{t('comingSoon')}</p>
-              )}
+              <div className="pl-side">
+                <section className="pl-summary">
+                  <div className="pl-head">
+                    <h2>{t('standings')}</h2>
+                  </div>
+                  {standings.length > 0 ? (
+                    <StandingsTable
+                      standings={standings}
+                      fixtures={patched}
+                      locale={locale}
+                      split="overall"
+                      caption={tableCaption}
+                      showProvisionalNote={showProvisionalNote}
+                      plain
+                      rowLimit={6}
+                    />
+                  ) : (
+                    <p className="pl-empty">{t('comingSoon')}</p>
+                  )}
+                  {botolaContent && sectionHrefs?.standings && standings.length > 0 && (
+                    <Link
+                      href={sectionHrefs.standings}
+                      className="pl-context-link"
+                      prefetch={false}
+                    >
+                      {t('viewStandings')}
+                    </Link>
+                  )}
+                </section>
+                {teamOfWeek}
+              </div>
             </div>
-            <aside className="pl-side pl-aux-desktop">{rail}</aside>
+            {botolaContent && <p className="pl-botola-intro">{botolaContent.identity}</p>}
           </div>
-        </div>
+        )}
 
-        <div data-pl-panel="stats">
-          <div className="pl-mobile-top">{rail}</div>
-          <div className="pl-layout">
-            <div className="pl-main pl-stats-boards">
-              <StatsBoard
-                scorers={mapScorers(topScorers)}
-                assists={mapAssists(topAssists)}
-                cleanSheets={cleanSheets}
-                locale={locale}
-                playerCount={statsPlayerCount}
-                throughLabel={statsThroughLabel}
-              />
+        {(!section || section === 'fixtures') && (
+          <div data-pl-panel="fixtures">
+            {sectionAnchors.map((anchor) => (
+              <span id={anchor} key={anchor} aria-hidden />
+            ))}
+            <div className="pl-mobile-top">{rail}</div>
+            <div className="pl-layout">
+              <div className="pl-main">
+                {botolaContent?.round ? (
+                  <nav className="pl-round-context" aria-label={t('round')}>
+                    {botolaContent.round.previous && (
+                      <Link href={botolaContent.round.previous} prefetch={false}>
+                        {t('prevRound')}
+                      </Link>
+                    )}
+                    {botolaContent.round.next && (
+                      <Link href={botolaContent.round.next} prefetch={false}>
+                        {t('nextRound')}
+                      </Link>
+                    )}
+                  </nav>
+                ) : usesMatchweekNavigation ? (
+                  <div className="pl-fixture-tv-toolbar">
+                    {currentWeek && (
+                      <LeagueMatchweekPicker
+                        competitionId={competitionId}
+                        seasonYear={seasonYear}
+                        weeks={matchweeks}
+                        current={currentWeek}
+                        onChange={selectMatchweek}
+                      />
+                    )}
+                    {roundPageLink && (
+                      <Link
+                        href={roundPageLink.href}
+                        prefetch={false}
+                        className="pl-matchweek-round-link"
+                        aria-label={`${roundPageLink.label} · ${roundPageLink.round}`}
+                      >
+                        {roundPageLink.label}
+                      </Link>
+                    )}
+                    <Link
+                      href={tvScheduleHref(locale, {
+                        competition: competitionId,
+                        season: tvMatchweek === undefined ? undefined : seasonYear,
+                        matchweek: tvMatchweek,
+                      })}
+                      prefetch={false}
+                      className="tv-schedule-context-link"
+                    >
+                      <Tv size={15} aria-hidden="true" />
+                      {tTopbar('tvSchedule')}
+                    </Link>
+                  </div>
+                ) : (
+                  currentWeek && (
+                    <div
+                      className={
+                        isBotolaLeague
+                          ? 'ds-period-row ds-fixture-toolbar--round-label'
+                          : 'ds-period-row'
+                      }
+                    >
+                      <PeriodSelect
+                        value={String(currentWeek.roundNumber)}
+                        onChange={(v) => setRound(Number(v))}
+                        display={
+                          isBotolaLeague
+                            ? currentWeek.openLabel
+                            : currentWeek.rangeLabel || currentWeek.openLabel
+                        }
+                      >
+                        {matchweeks.map((w) => (
+                          <option key={w.roundNumber} value={w.roundNumber}>
+                            {w.openLabel}
+                          </option>
+                        ))}
+                      </PeriodSelect>
+                    </div>
+                  )
+                )}
+                {weekGroups.length === 0 ? (
+                  <p className="pl-empty">{t('noFixtures')}</p>
+                ) : (
+                  weekGroups.map((g) => (
+                    <div key={g.key}>
+                      <FixtureDateHeading className="ghead">
+                        {formatDateLabel(g.key, locale, '', timeZone)}
+                      </FixtureDateHeading>
+                      {g.fixtures.map((f) => (
+                        <CompetitionMatchRow
+                          key={f.id}
+                          fixture={f}
+                          locale={locale}
+                          minute={f.minute}
+                        />
+                      ))}
+                    </div>
+                  ))
+                )}
+                {section === 'fixtures' && botolaContent?.programme && (
+                  <Link
+                    href={botolaContent.programme.href}
+                    className="pl-context-link"
+                    prefetch={false}
+                  >
+                    {botolaContent.programme.label}
+                  </Link>
+                )}
+              </div>
+              <aside className="pl-side pl-aux-desktop">{rail}</aside>
             </div>
-            <aside className="pl-side pl-aux-desktop">{rail}</aside>
           </div>
-        </div>
+        )}
 
-        <div data-pl-panel="teams">
-          <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
-        </div>
+        {(!section || section === 'standings') && (
+          <div data-pl-panel="standings">
+            {sectionAnchors.map((anchor) => (
+              <span id={anchor} key={anchor} aria-hidden />
+            ))}
+            <div className="pl-mobile-top">{rail}</div>
+            <div className="pl-layout">
+              <div className="pl-main">
+                {standingsHeading && standings.length > 0 && (
+                  <div className="pl-head">
+                    <h2>{standingsHeading}</h2>
+                  </div>
+                )}
+                <div className="pl-controls" role="group" aria-label={t('standings')}>
+                  {(['overall', 'home', 'away'] as const).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={split === key}
+                      onClick={() => setSplit(key)}
+                    >
+                      {t(key === 'overall' ? 'overall' : key)}
+                    </button>
+                  ))}
+                </div>
+                {standings.length > 0 ? (
+                  <div
+                    className={isBotolaLeague ? 'pl-standings-scroll' : undefined}
+                    role={isBotolaLeague ? 'region' : undefined}
+                    aria-label={isBotolaLeague ? tableCaption : undefined}
+                    tabIndex={isBotolaLeague ? 0 : undefined}
+                  >
+                    <StandingsTable
+                      standings={standings}
+                      fixtures={patched}
+                      locale={locale}
+                      split={split}
+                      caption={tableCaption}
+                      detailed={isBotolaLeague}
+                      showProvisionalNote={showProvisionalNote}
+                    />
+                  </div>
+                ) : (
+                  <p className="pl-empty">{t('comingSoon')}</p>
+                )}
+                {botolaContent && trackerHref && standings.length > 0 && (
+                  <Link href={trackerHref} className="pl-context-link" prefetch={false}>
+                    {tTracker('title')}
+                  </Link>
+                )}
+              </div>
+              <aside className="pl-side pl-aux-desktop">{rail}</aside>
+            </div>
+          </div>
+        )}
+
+        {(!section || section === 'stats') && (
+          <div data-pl-panel="stats">
+            <div className="pl-mobile-top">{rail}</div>
+            <div className="pl-layout">
+              <div className="pl-main pl-stats-boards">{stats}</div>
+              <aside className="pl-side pl-aux-desktop">{rail}</aside>
+            </div>
+          </div>
+        )}
+
+        {!section && (
+          <div data-pl-panel="teams">
+            {botolaContent && (
+              <div className="pl-head">
+                <h2>{botolaContent.teams}</h2>
+              </div>
+            )}
+            <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
+          </div>
+        )}
       </div>
     </div>
   );

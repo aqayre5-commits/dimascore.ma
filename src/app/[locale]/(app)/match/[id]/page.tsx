@@ -11,6 +11,8 @@ import {
   getMatchEvents,
   getMatchLineups,
   getMatchStatistics,
+  getHeadToHead,
+  type MatchDetail,
 } from '@/lib/db/queries/match-detail';
 import {
   getCompetitionResults,
@@ -18,30 +20,37 @@ import {
 } from '@/lib/db/queries/match-centre';
 import { getStandings } from '@/lib/db/queries';
 import { getMatchRelated } from '@/lib/top-matches/cached';
-import { getMatchState, LIVE_CODES_ARRAY, matchDisplayPhase } from '@/lib/match-status';
-import { buildMatchMeta, buildMatchH1 } from '@/lib/seo/match-metadata';
+import { LIVE_CODES_ARRAY, matchDisplayPhase } from '@/lib/match-status';
+import { buildMatchMeta, buildMatchH1, getMatchContentState } from '@/lib/seo/match-metadata';
+import { summarizeH2H } from '@/lib/seo/match-narrative';
 import { isMatchIndexable } from '@/lib/seo/indexable';
 import { qk } from '@/lib/query-keys';
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
-import {
-  findEntryByCompetitionId,
-  buildCompetitionHref,
-} from '@/lib/constants/competitions-mega-menu';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildGraph, buildWebPage, buildSportsEventMatch } from '@/lib/seo/jsonld';
+import {
+  clubTeamEntityId,
+  buildGraph,
+  buildWebPage,
+  buildSportsEventMatch,
+  buildBreadcrumbList,
+} from '@/lib/seo/jsonld';
+import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { getMatchNavigation } from '@/lib/seo/match-navigation';
+import { resolveVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
-import { buildMatchSlug } from '@/lib/seo/match-slug';
+import { buildMatchSlug, matchHref, matchPathFromSlug } from '@/lib/seo/match-slug';
 import { matchOgImageAlt, matchOgImageUrl } from '@/lib/og/og-urls';
 import { OG_SIZE } from '@/lib/og/og-size';
-import { sameAsForTeam, sameAsForCompetition } from '@/lib/constants/entity-links';
+import { sameAsForCompetition } from '@/lib/constants/entity-links';
+import { sameAsForSportsTeam } from '@/lib/seo/club-same-as';
 import { formatLongMatchDate, formatShortMatchDate } from '@/lib/match/key-facts';
-import { matchweekNumber } from '@/lib/match/match-view';
 import type { Phase, TableBase } from '@/lib/match/match-centre';
-import { localizeRound } from '@/lib/i18n/feed-labels';
 import { MatchLiveUpdater } from '@/components/match/MatchLiveUpdater';
 import { MatchCentre } from '@/components/match/centre/MatchCentre';
 import { MatchBoard } from '@/components/match/centre/MatchBoard';
@@ -55,6 +64,14 @@ const LIVE_CODES = new Set<string>(LIVE_CODES_ARRAY);
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
+}
+
+async function getMatchCompetitionName(match: MatchDetail, locale: string) {
+  if (isAfconU23QualifyingEdition(match.competition.id, match.seasonYear)) {
+    const t = await getTranslations({ locale, namespace: 'megaMenu' });
+    return t('afconU23Qualifiers');
+  }
+  return getLocalizedCompetitionName(match.competition, locale);
 }
 
 function parseFixtureId(raw: string): number | null {
@@ -95,18 +112,20 @@ async function getCachedPanels(
   seasonYear: number,
   homeTeamId: number,
   awayTeamId: number,
+  kickoffIso: string,
   started: boolean,
 ) {
   'use cache';
   cacheLife('match');
   const hasTeams = homeTeamId > 0 && awayTeamId > 0;
-  const [teamStats, standings, upcoming, results] = await Promise.all([
+  const [teamStats, standings, upcoming, results, meetings] = await Promise.all([
     started ? getMatchStatistics(db, fixtureId) : null,
     hasTeams ? getStandings(db, competitionId, seasonYear) : [],
     hasTeams
       ? getMatchRelated(fixtureId, competitionId, homeTeamId, awayTeamId)
       : getUpcomingCompetitionFixtures(db, competitionId, fixtureId),
     hasTeams ? getCompetitionResults(db, competitionId, seasonYear) : [],
+    hasTeams ? getHeadToHead(db, homeTeamId, awayTeamId, fixtureId, new Date(kickoffIso)) : [],
   ]);
 
   const group = standings.find(
@@ -132,6 +151,7 @@ async function getCachedPanels(
         }
       : null,
     teamStats,
+    h2h: summarizeH2H(meetings, homeTeamId, awayTeamId),
   };
 }
 
@@ -148,18 +168,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const home = getTeamDisplayName(match.homeTeam, locale);
   const away = getTeamDisplayName(match.awayTeam, locale);
-  const compName = getLocalizedCompetitionName(
-    { id: match.competition.id, name: match.competition.name, slug: match.competition.slug },
-    locale,
-  );
+  const compName = await getMatchCompetitionName(match, locale);
 
-  const matchState = getMatchState(match.statusCode, match.kickoffAt);
   const { title, description } = buildMatchMeta({
     home,
     away,
     competition: compName,
     locale,
-    state: matchState === 'live' ? 'live' : matchState === 'finished' ? 'finished' : 'upcoming',
+    state: getMatchContentState(match.statusCode, match.homeScore, match.awayScore),
     homeScore: match.homeScore,
     awayScore: match.awayScore,
     dateLabel: formatShortMatchDate(match.kickoffAt, locale as Locale),
@@ -167,7 +183,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
   // Slug+ID canonical (Latin, identical across locales); the bare-id request 308s to this.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
-  const canonical = `${BASE_URL}/${locale}/match/${matchSlug}`;
+  const canonical = `${BASE_URL}${matchPathFromSlug(locale, matchSlug)}`;
   // Index policy (src/lib/seo/indexable.ts): same SQL as the sitemap. A finished match older
   // than FINISHED_MATCH_MAX_AGE_MONTHS is noindex, follow unless it is allow-listed and has data.
   const indexable = await isMatchIndexable(db, fixtureId, match.competition.id);
@@ -179,8 +195,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: {
       canonical,
       languages: {
-        ...Object.fromEntries(locales.map((l) => [l, `${BASE_URL}/${l}/match/${matchSlug}`])),
-        'x-default': `${BASE_URL}/${defaultLocale}/match/${matchSlug}`,
+        ...Object.fromEntries(
+          locales.map((l) => [l, `${BASE_URL}${matchPathFromSlug(l, matchSlug)}`]),
+        ),
+        'x-default': `${BASE_URL}${matchPathFromSlug(defaultLocale, matchSlug)}`,
       },
     },
     openGraph: {
@@ -221,30 +239,22 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const { match } = data;
   const typedLocale = locale as Locale;
 
-  // Canonical slug+ID URL; 301 the legacy bare-id (or any stale name-part) to it. Resolution was
+  // Canonical slug+ID URL; 308 the legacy bare-id (or any stale name-part) to it. Resolution was
   // by the trailing ID, so the page still renders the right match regardless of the name-part.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
-  if (decodeURIComponent(rawId) !== matchSlug) {
-    permanentRedirect(`/${locale}/match/${matchSlug}`);
+  const matchPath = matchPathFromSlug(locale, matchSlug);
+  if (decodeURIComponent(rawId) !== decodeURIComponent(matchPath.split('/').at(-1)!)) {
+    permanentRedirect(matchPath);
   }
 
   const homeTeamId = match.homeTeam?.id ?? -1;
   const awayTeamId = match.awayTeam?.id ?? -1;
-  const matchState = getMatchState(match.statusCode, match.kickoffAt, new Date(data.asOf));
   const isLive = LIVE_CODES.has(match.statusCode);
   const nowMs = data.asOf;
   const bcp = typedLocale === 'ar' ? 'ar-MA' : typedLocale === 'en' ? 'en-GB' : 'fr-MA';
 
-  const compName = getLocalizedCompetitionName(
-    { id: match.competition.id, name: match.competition.name, slug: match.competition.slug },
-    typedLocale,
-  );
   const home = getTeamDisplayName(match.homeTeam, typedLocale);
   const away = getTeamDisplayName(match.awayTeam, typedLocale);
-  const competitionEntry = findEntryByCompetitionId(match.competition.id);
-  const competitionHref = competitionEntry
-    ? buildCompetitionHref(competitionEntry, typedLocale)
-    : null;
   const teamHref = (team: { slug: string; isNational?: boolean | null } | null | undefined) =>
     team?.slug ? canonicalTeamHref(typedLocale, team) : null;
 
@@ -253,7 +263,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
     away: match.awayScore,
   });
 
-  const [{ coverage, events, lineups }, t] = await Promise.all([
+  const [{ coverage, events, lineups }, compName, navigation, tBreadcrumb] = await Promise.all([
     getCachedMatchBook(
       fixtureId,
       match.competition.id,
@@ -261,7 +271,9 @@ export default async function MatchDetailPage({ params }: PageProps) {
       { score: match.scoreRevision, events: match.eventsRevision },
       phase !== 'upcoming',
     ),
-    getTranslations({ locale: typedLocale, namespace: 'matchCentre' }),
+    getMatchCompetitionName(match, typedLocale),
+    getMatchNavigation(match, typedLocale),
+    getTranslations({ locale: typedLocale, namespace: 'breadcrumb' }),
   ]);
 
   const matchId = String(fixtureId);
@@ -274,20 +286,27 @@ export default async function MatchDetailPage({ params }: PageProps) {
   }
   queryClient.setQueryData(qk.matchLineups(matchId), lineups);
 
-  const mw = matchweekNumber(match.round);
-  const roundLabel =
-    mw != null
-      ? t('board.matchweek', { n: mw.toLocaleString(bcp) })
-      : match.groupLabel || match.round
-        ? localizeRound(match.groupLabel ?? match.round, typedLocale)
-        : null;
+  const { competitionHref, roundHref, roundLabel, country } = navigation;
+  const breadcrumbs: BreadcrumbSegment[] = [
+    { label: tBreadcrumb('football'), href: `/${typedLocale}` },
+  ];
+  if (country) {
+    breadcrumbs.push({
+      label: country.name,
+      href: countryDirectoryPath(typedLocale, country.code),
+    });
+  }
+  breadcrumbs.push({ label: compName, href: competitionHref ?? undefined });
+  if (roundLabel) breadcrumbs.push({ label: roundLabel, href: roundHref });
+  breadcrumbs.push({ label: `${home} – ${away}` });
+  const pageUrl = `${BASE_URL}${matchPath}`;
 
   const matchH1 = buildMatchH1({
     home,
     away,
     competition: compName,
     locale: typedLocale,
-    state: matchState === 'live' ? 'live' : matchState === 'finished' ? 'finished' : 'upcoming',
+    state: getMatchContentState(match.statusCode, match.homeScore, match.awayScore),
     homeScore: match.homeScore,
     awayScore: match.awayScore,
   });
@@ -302,6 +321,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
     primary: tm?.primaryColor ?? null,
     secondary: tm?.secondaryColor ?? null,
   });
+  const venue = resolveVerifiedMatchVenue(match, typedLocale);
+  const address = venue?.address;
   const view: McMatch = {
     competitionId: match.competition.id,
     seasonYear: match.seasonYear,
@@ -321,7 +342,10 @@ export default async function MatchDetailPage({ params }: PageProps) {
     homeScorePen: match.homeScorePen,
     awayScorePen: match.awayScorePen,
     kickoffIso: match.kickoffAt.toISOString(),
-    venue: match.venue?.name ?? null,
+    venue: venue?.name ?? match.venue?.name ?? null,
+    venueAddress: address
+      ? `${address.streetAddress}, ${address.addressLocality} ${address.postalCode}`
+      : null,
     competition: {
       id: match.competition.id,
       name: compName,
@@ -334,27 +358,37 @@ export default async function MatchDetailPage({ params }: PageProps) {
       ),
     },
     roundLabel,
+    roundHref,
     home: team(match.homeTeam, homeTeamId, home),
     away: team(match.awayTeam, awayTeamId, away),
   };
 
+  const competitionSameAs = sameAsForCompetition(match.competition.id);
   const pageContent = (
     <>
       <JsonLd
         graph={buildGraph(
           buildWebPage({
-            url: `${BASE_URL}/${typedLocale}/match/${matchSlug}`,
+            url: pageUrl,
             name: `${home} - ${away} — ${compName}`,
             locale: typedLocale,
             baseUrl: BASE_URL,
-            hasBreadcrumb: false,
+            hasBreadcrumb: true,
+            about: {
+              '@type': 'SportsOrganization',
+              name: compName,
+              ...(competitionHref ? { url: `${BASE_URL}${competitionHref}` } : {}),
+              ...(competitionSameAs?.length ? { sameAs: competitionSameAs } : {}),
+            },
           }),
           buildSportsEventMatch({
-            url: `${BASE_URL}/${typedLocale}/match/${matchSlug}`,
+            url: `${BASE_URL}${matchPath}`,
             name: matchH1,
             locale: typedLocale,
             homeName: home,
             awayName: away,
+            homeTeamEntityId: clubTeamEntityId(BASE_URL, match.homeTeam),
+            awayTeamEntityId: clubTeamEntityId(BASE_URL, match.awayTeam),
             homeUrl: match.homeTeam?.slug ? `${BASE_URL}${teamHref(match.homeTeam)}` : null,
             awayUrl: match.awayTeam?.slug ? `${BASE_URL}${teamHref(match.awayTeam)}` : null,
             // The 1200×630 share image (og:image) is the event image; crests stay on the teams.
@@ -362,18 +396,13 @@ export default async function MatchDetailPage({ params }: PageProps) {
             // The image the header card shows (the flag for national teams).
             homeLogo: match.homeTeam ? flagImageSrc(match.homeTeam) : null,
             awayLogo: match.awayTeam ? flagImageSrc(match.awayTeam) : null,
-            competitionName: compName,
             kickoffAt: match.kickoffAt,
             statusCode: match.statusCode,
-            // The header card shows the stadium name only (no city, no summary text), so the
-            // structured data carries no description or address either.
-            venueName: match.venue?.name,
-            homeSameAs: sameAsForTeam(match.homeTeam?.id),
-            awaySameAs: sameAsForTeam(match.awayTeam?.id),
-            competitionSameAs: sameAsForCompetition(match.competition.id),
+            venue,
+            homeSameAs: sameAsForSportsTeam(match.homeTeam, typedLocale),
+            awaySameAs: sameAsForSportsTeam(match.awayTeam, typedLocale),
           }),
-          // No BreadcrumbList (no visible breadcrumb), no NewsArticle (no visible publish date)
-          // and no VideoObject (no video on the page): structured data only for what is shown.
+          buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />
       {/* Edge cache TTL input (cf/edge-cache-policy.ts): status and kick-off already loaded above. */}
@@ -383,6 +412,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
         data-edge-ko={Math.floor(match.kickoffAt.getTime() / 1000)}
       >
         <div className="mc-mainarea">
+          <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />
           <div className="mc-page">
             <MatchBoard match={view} />
           </div>
@@ -427,6 +457,7 @@ async function MatchPanels({ match }: { match: McMatch }) {
     match.seasonYear,
     match.home.id,
     match.away.id,
+    match.kickoffIso,
     match.phase !== 'upcoming',
   );
   const typedLocale = match.locale;
@@ -435,7 +466,7 @@ async function MatchPanels({ match }: { match: McMatch }) {
   const upcoming: McUpcoming[] = data.upcoming.map((f) => {
     return {
       id: f.id,
-      href: `/${typedLocale}/match/${buildMatchSlug(f.home?.slug, f.away?.slug, f.id)}`,
+      href: matchHref(typedLocale, { id: f.id, homeSlug: f.home?.slug, awaySlug: f.away?.slug }),
       iso: new Date(f.kickoffAt).toISOString(),
       home: {
         name: getTeamDisplayName(f.home, typedLocale),
@@ -474,7 +505,13 @@ async function MatchPanels({ match }: { match: McMatch }) {
   }
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <MatchCentre match={match} upcoming={upcoming} table={table} headerAlreadyRendered />
+      <MatchCentre
+        match={match}
+        upcoming={upcoming}
+        table={table}
+        h2h={data.h2h}
+        headerAlreadyRendered
+      />
     </HydrationBoundary>
   );
 }

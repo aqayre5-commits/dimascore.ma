@@ -1,3 +1,4 @@
+import { playerHref } from '@/lib/seo/person-paths';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
@@ -168,14 +169,13 @@ function TopPlayerList({
         {players.map((player, i) => (
           <Link
             key={player.playerId}
-            href={`/${locale}/joueur/${player.playerSlug}`}
+            href={playerHref(locale, player.playerSlug)}
             className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent-azure/5"
           >
             <span className="w-5 text-center text-xs font-medium text-text-tertiary">{i + 1}</span>
             <PlayerPhoto
               src={player.playerPhoto}
               name={player.playerName}
-              alt={player.playerName}
               size={32}
               className="size-8 rounded-full object-cover"
             />

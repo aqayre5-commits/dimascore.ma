@@ -17,6 +17,7 @@ export function LeagueNavigation({
   includeTeams,
   trackerHref,
   leagueHref = '',
+  sectionHrefs,
   onSelect,
 }: {
   locale: Locale;
@@ -26,18 +27,35 @@ export function LeagueNavigation({
   includeTeams: boolean;
   trackerHref?: string;
   leagueHref?: string;
+  sectionHrefs?: Partial<Record<ContentTab, string>>;
   onSelect?: (tab: ContentTab) => void;
 }) {
   const t = useTranslations('leaguePage');
   const teams = useTranslations('chrome')('teams');
   const tracker = useTranslations('standingsTracker')('tab');
   const tabs: { key: LeagueTab; href: string; label: string }[] = [
-    { key: 'overview', href: `${leagueHref}#${hashes.overview}`, label: t('overviewTab') },
-    { key: 'fixtures', href: `${leagueHref}#${hashes.fixtures}`, label: t('viewFixtures') },
-    { key: 'standings', href: `${leagueHref}#${hashes.standings}`, label: t('tableTab') },
+    {
+      key: 'overview',
+      href: sectionHrefs?.overview ?? `${leagueHref}#${hashes.overview}`,
+      label: t('overviewTab'),
+    },
+    {
+      key: 'fixtures',
+      href: sectionHrefs?.fixtures ?? `${leagueHref}#${hashes.fixtures}`,
+      label: t('viewFixtures'),
+    },
+    {
+      key: 'standings',
+      href: sectionHrefs?.standings ?? `${leagueHref}#${hashes.standings}`,
+      label: t('tableTab'),
+    },
   ];
   if (trackerHref) tabs.push({ key: 'tracker', href: trackerHref, label: tracker });
-  tabs.push({ key: 'stats', href: `${leagueHref}#${hashes.stats}`, label: t('stats') });
+  tabs.push({
+    key: 'stats',
+    href: sectionHrefs?.stats ?? `${leagueHref}#${hashes.stats}`,
+    label: t('stats'),
+  });
   if (includeTeams)
     tabs.push({ key: 'teams', href: `${leagueHref}#${hashes.teams}`, label: teams });
 
@@ -47,7 +65,7 @@ export function LeagueNavigation({
     const step = e.key === 'ArrowRight' ? direction : -direction;
     const next = tabs[(index + step + tabs.length) % tabs.length];
     e.preventDefault();
-    if (next.key !== 'tracker') onSelect?.(next.key);
+    if (next.key !== 'tracker' && !sectionHrefs?.[next.key]) onSelect?.(next.key);
     e.currentTarget.parentElement
       ?.querySelector<HTMLAnchorElement>(`[data-pl-tab="${next.key}"]`)
       ?.focus();
@@ -68,6 +86,7 @@ export function LeagueNavigation({
             if (
               !onSelect ||
               tab.key === 'tracker' ||
+              sectionHrefs?.[tab.key] ||
               e.ctrlKey ||
               e.metaKey ||
               e.shiftKey ||

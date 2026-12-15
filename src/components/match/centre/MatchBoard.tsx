@@ -81,8 +81,10 @@ export function MatchScoreCard({
     | 'bcp'
     | 'competition'
     | 'roundLabel'
+    | 'roundHref'
     | 'kickoffIso'
     | 'venue'
+    | 'venueAddress'
     | 'home'
     | 'away'
   >;
@@ -199,7 +201,11 @@ export function MatchScoreCard({
             <span>{m.competition.name}</span>
           </span>
         )}
-        {m.roundLabel && <span className="mc-round">{m.roundLabel}</span>}
+        {m.roundLabel && (
+          <span className="mc-round">
+            {m.roundHref ? <a href={m.roundHref}>{m.roundLabel}</a> : m.roundLabel}
+          </span>
+        )}
         {!preview && (
           <button
             type="button"
@@ -232,7 +238,17 @@ export function MatchScoreCard({
         <span>
           <LocalTime date={m.kickoffIso} locale={m.locale} format="kickoff" />
         </span>
-        {m.venue && <span>{m.venue}</span>}
+        {m.venue && (
+          <span>
+            {m.venue}
+            {m.venueAddress && (
+              <>
+                {' '}
+                · <bdi>{m.venueAddress}</bdi>
+              </>
+            )}
+          </span>
+        )}
       </div>
     </article>
   );

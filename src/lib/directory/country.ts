@@ -15,6 +15,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { cacheLife } from 'next/cache';
+import { getTranslations } from 'next-intl/server';
 import { db } from '@/lib/db/client';
 import { competitions, countries, fixtures, seasons, teams } from '@/lib/db/schema';
 import type { FixtureWithTeams } from '@/lib/db/queries';
@@ -30,13 +31,16 @@ import {
 } from '@/lib/constants/fifa-ranking';
 import { classifyNationalTeamName } from '@/lib/competitions/national-category';
 import { competitionEditionPath } from '@/lib/seo/competition-canonical';
-import { normalizeCountryDirectoryCode } from '@/lib/seo/country-directory-url';
+import {
+  namedCountryDirectorySlug,
+  normalizeCountryDirectoryCode,
+} from '@/lib/seo/country-directory-url';
 import { competitionPublicSeasons } from '@/lib/seo/competition-http';
 import type { SeasonSnapshot } from '@/lib/seo/competition-season-redirect';
 import type { Locale } from '@/lib/i18n/config';
 import { isLiveObservationStale, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 import { flagImageSrc } from '@/lib/logos/flag-src';
-import { hubPath } from '@/lib/team/hub-paths';
+import { hubPath, registeredCountrySquadIds, teamHubKind } from '@/lib/team/hub-paths';
 import { SITE_TZ, toSiteDateKey } from '@/lib/utils/date';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { countryHighlightCandidates } from './country-highlights';
@@ -75,6 +79,14 @@ export function directoryTimeZone(code: string) {
   return code === MOROCCO ? SITE_TZ : 'UTC';
 }
 
+function domesticCompetitionScope(countryCode: string | typeof countries.code) {
+  return and(
+    eq(competitions.countryCode, countryCode),
+    inArray(competitions.type, ['League', 'Cup']),
+    inArray(competitions.id, registeredDomesticIds),
+  );
+}
+
 function domesticCompetitionFilter(countryCode: string | typeof countries.code) {
   // A published domestic league or cup must have fixture data in a recorded edition.
   // The route registry also distinguishes a domestic competition from a hosted international cup.
@@ -85,12 +97,7 @@ function domesticCompetitionFilter(countryCode: string | typeof countries.code) 
     WHERE f.competition_id = ${competitions.id}
       AND f.home_team_id IS NOT NULL AND f.away_team_id IS NOT NULL
   )`;
-  return and(
-    eq(competitions.countryCode, countryCode),
-    inArray(competitions.type, ['League', 'Cup']),
-    inArray(competitions.id, registeredDomesticIds),
-    hasFixture,
-  );
+  return and(domesticCompetitionScope(countryCode), hasFixture);
 }
 
 function coveredCountryRows(code?: string) {
@@ -190,6 +197,17 @@ interface CompetitionDetails {
   displayPriority: number;
 }
 
+function directoryCompetitionLabel(
+  competition: Pick<CompetitionDetails, 'id' | 'name' | 'slug'>,
+  locale: Locale,
+  labels: Awaited<ReturnType<typeof getTranslations<'megaMenu'>>>,
+) {
+  const label = findEntryByCompetitionId(competition.id)?.labelKey;
+  return label && labels.has(label)
+    ? labels(label)
+    : getLocalizedCompetitionName(competition, locale);
+}
+
 export interface CountryDirectoryFixture extends FixtureWithTeams {
   competitionId: number;
   competition: CompetitionDetails;
@@ -239,8 +257,14 @@ export function countryDirectoryDay(day: string | undefined): string | undefined
     : undefined;
 }
 
-const nationalTeamFilter = (code: string) =>
-  and(eq(teams.isNational, true), eq(teams.countryCode, code));
+function nationalTeamFilter(code: string) {
+  const countrySlug = namedCountryDirectorySlug(code);
+  const registeredIds = countrySlug ? registeredCountrySquadIds(countrySlug) : [];
+  return or(
+    and(eq(teams.countryCode, code), eq(teams.isNational, true)),
+    registeredIds.length ? inArray(teams.id, registeredIds) : undefined,
+  );
+}
 
 export function countrySquadIds(
   countryCode: string,
@@ -249,7 +273,7 @@ export function countrySquadIds(
   return [
     ...new Set(
       participants.flatMap((team) =>
-        team?.countryCode === countryCode && team.isNational === true ? [team.id] : [],
+        team?.countryCode === countryCode && teamHubKind(team) === 'national' ? [team.id] : [],
       ),
     ),
   ];
@@ -313,7 +337,7 @@ async function getCountryCompetitions(countryCode: string) {
     .orderBy(asc(competitions.displayPriority), asc(competitions.id));
 }
 
-async function getFixtureWindow(countryCode: string, day?: string) {
+async function getFixtureWindow(countryCode: string, day?: string, domestic = false) {
   'use cache';
   cacheLife('match');
 
@@ -335,7 +359,22 @@ async function getFixtureWindow(countryCode: string, day?: string) {
   const eligible = and(
     isNotNull(fixtures.homeTeamId),
     isNotNull(fixtures.awayTeamId),
-    or(inArray(fixtures.homeTeamId, nationalIds), inArray(fixtures.awayTeamId, nationalIds)),
+    domestic
+      ? and(
+          domesticCompetitionScope(countryCode),
+          exists(
+            db
+              .select({ year: seasons.year })
+              .from(seasons)
+              .where(
+                and(
+                  eq(seasons.competitionId, fixtures.competitionId),
+                  eq(seasons.year, fixtures.seasonYear),
+                ),
+              ),
+          ),
+        )
+      : or(inArray(fixtures.homeTeamId, nationalIds), inArray(fixtures.awayTeamId, nationalIds)),
   );
   const select = (within: SQL | undefined, order: typeof asc, limit: number) =>
     db
@@ -399,10 +438,10 @@ async function getFixtureWindow(countryCode: string, day?: string) {
     db,
     rows.map(({ match }) => match),
   );
-  const nationalFixtures = rows.flatMap(({ match, competition, localDay, localKickoff }, index) => {
+  const matchFixtures = rows.flatMap(({ match, competition, localDay, localKickoff }, index) => {
     const fixture = hydrated[index];
     const squadIds = countrySquadIds(countryCode, fixture.homeTeam, fixture.awayTeam);
-    if (!fixture.homeTeam || !fixture.awayTeam || !squadIds.length) return [];
+    if (!fixture.homeTeam || !fixture.awayTeam || (!domestic && !squadIds.length)) return [];
     return [
       {
         ...fixture,
@@ -433,7 +472,7 @@ async function getFixtureWindow(countryCode: string, day?: string) {
       },
     ];
   });
-  return { now: now.getTime(), nationalFixtures };
+  return { now: now.getTime(), matchFixtures };
 }
 
 async function getDirectorySeasons(ids: number[]) {
@@ -499,12 +538,23 @@ export async function getCountryDirectory(
 export async function loadCountryDirectoryFixtures(
   code: string,
   locale: Locale,
-  { day, highlightsOnly }: { day?: string; highlightsOnly?: boolean } = {},
+  {
+    day,
+    highlightsOnly,
+    includeDomestic,
+  }: { day?: string; highlightsOnly?: boolean; includeDomestic?: boolean } = {},
 ): Promise<Pick<CountryDirectoryData, 'now' | 'fixtures'>> {
-  const { now, nationalFixtures } = await getFixtureWindow(code, countryDirectoryDay(day));
+  const selectedDay = countryDirectoryDay(day);
+  const [national, domestic, competitionLabels] = await Promise.all([
+    getFixtureWindow(code, selectedDay),
+    includeDomestic ? getFixtureWindow(code, selectedDay, true) : null,
+    getTranslations({ locale, namespace: 'megaMenu' }),
+  ]);
+  const { now } = national;
+  const allFixtures = [...national.matchFixtures, ...(domestic?.matchFixtures ?? [])];
   const visibleFixtures = highlightsOnly
-    ? countryHighlightCandidates(nationalFixtures, now)
-    : nationalFixtures;
+    ? countryHighlightCandidates(allFixtures, now)
+    : allFixtures;
   const linkedIds = [
     ...new Set(
       visibleFixtures.map(({ competition }) => competition.id).filter(findEntryByCompetitionId),
@@ -522,7 +572,7 @@ export async function loadCountryDirectoryFixtures(
       return {
         ...fixture,
         competitionId,
-        competitionLabel: getLocalizedCompetitionName(fixture.competition, locale),
+        competitionLabel: directoryCompetitionLabel(fixture.competition, locale, competitionLabels),
         competitionHref: countryCompetitionHref(
           locale,
           competitionId,
@@ -541,7 +591,8 @@ function directoryTeams(
 ): CountryDirectoryTeam[] {
   const order = { senior: 0, olympic: 1, youth: 2, 'home-based': 3 } as const;
   return nationalTeams
-    .map((team): CountryDirectoryTeam => {
+    .map((row): CountryDirectoryTeam => {
+      const team = { ...row, isNational: true };
       const name = getTeamDisplayName(team, locale);
       return {
         id: team.id,
@@ -582,7 +633,10 @@ export async function loadCountryDirectoryCompetitions(
 ): Promise<CountryDirectoryCompetition[]> {
   const domestic = await getCountryCompetitions(code);
   if (!domestic.length) return [];
-  const snapshots = await getDirectorySeasons(domestic.map(({ id }) => id).sort((a, b) => a - b));
+  const [snapshots, competitionLabels] = await Promise.all([
+    getDirectorySeasons(domestic.map(({ id }) => id).sort((a, b) => a - b)),
+    getTranslations({ locale, namespace: 'megaMenu' }),
+  ]);
   return domestic.flatMap((competition): CountryDirectoryCompetition[] => {
     const snapshot = snapshots.get(competition.id);
     if (!snapshot) return [];
@@ -597,7 +651,7 @@ export async function loadCountryDirectoryCompetitions(
     return [
       {
         id: competition.id,
-        name: getLocalizedCompetitionName(competition, locale),
+        name: directoryCompetitionLabel(competition, locale, competitionLabels),
         href,
         seasonYear: season.year,
         logoUrl: resolveCompetitionLogo(
@@ -615,10 +669,11 @@ export async function loadCountryDirectory(
   country: DirectoryCountry,
   locale: Locale,
   day?: string,
+  includeDomestic = false,
 ): Promise<CountryDirectoryData> {
   const { code } = country;
   const [{ now, fixtures }, teams, domesticCompetitions] = await Promise.all([
-    loadCountryDirectoryFixtures(code, locale, { day }),
+    loadCountryDirectoryFixtures(code, locale, { day, includeDomestic }),
     loadCountryDirectoryTeams(code, locale),
     loadCountryDirectoryCompetitions(code, locale),
   ]);

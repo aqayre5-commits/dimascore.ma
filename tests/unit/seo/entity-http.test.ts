@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { routing } from '@/lib/i18n/routing';
 import {
   NOT_FOUND_COPY,
   createExistenceCache,
   entityHttpResponse,
   entityLookupKey,
   malformedEntityLocale,
+  matchDocumentPathWithoutTrailingSlash,
   parseEntityPath,
   type EntityRef,
 } from '@/lib/seo/entity-http';
@@ -34,7 +34,7 @@ describe('parseEntityPath', () => {
       slug: 'achraf-hakimi-2780',
     });
     expect(parseEntityPath('/match/1528862')).toEqual({
-      locale: routing.defaultLocale,
+      locale: 'en',
       kind: 'match',
       slug: '1528862',
     });
@@ -43,6 +43,12 @@ describe('parseEntityPath', () => {
       kind: 'coach',
       slug: 'a-conte-2425',
     });
+    expect(parseEntityPath('/ar/player/a-hakimi-9')).toEqual({
+      locale: 'ar',
+      kind: 'player',
+      slug: 'a-hakimi-9',
+    });
+    expect(parseEntityPath('/fr/coach/conte-2425')?.kind).toBe('coach');
   });
 
   it('decodes the slug and ignores everything that is not an entity url', () => {
@@ -61,12 +67,25 @@ describe('parseEntityPath', () => {
   });
 });
 
+it('normalizes trailing slashes on match documents and legacy aliases only', () => {
+  const arabicAlias = encodeURI('/ar/مباراة/الوداد-الرياضي-ضد-المغرب-الفاسي-1651759');
+  for (const path of ['/fr/match/morocco-spain-42', '/match/42', arabicAlias]) {
+    expect(matchDocumentPathWithoutTrailingSlash(`${path}/`)).toBe(path);
+    expect(matchDocumentPathWithoutTrailingSlash(path)).toBeNull();
+  }
+  expect(matchDocumentPathWithoutTrailingSlash('/en/player/hakimi-2780/')).toBeNull();
+  expect(
+    matchDocumentPathWithoutTrailingSlash('/en/match/morocco-spain-42/opengraph-image-2z6s0d/'),
+  ).toBeNull();
+});
+
 describe('malformedEntityLocale', () => {
   it('rejects extra entity segments before the catch-all can stream', () => {
     expect(malformedEntityLocale('/en/joueur/hakimi-2780/extra')).toBe('en');
     expect(malformedEntityLocale('/fr/entraineur/extra/a-conte-2425')).toBe('fr');
     expect(malformedEntityLocale('/ar/match/team-a-team-b-42/fixtures')).toBe('ar');
     expect(malformedEntityLocale('/en/joueur/a%2fb-42')).toBe('en');
+    expect(malformedEntityLocale('/ar/coach/extra/conte-2425')).toBe('ar');
   });
 
   it('lets exact documents and generated match images route normally', () => {

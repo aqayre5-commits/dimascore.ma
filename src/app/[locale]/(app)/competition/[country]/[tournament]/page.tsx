@@ -1,34 +1,33 @@
+import {
+  AFCON_U23_QUALIFYING_META,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import type { Metadata } from 'next';
+import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { locales, type Locale } from '@/lib/i18n/config';
-import { findCupContentBySlug } from '@/lib/constants/cup-content';
+import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { ALL_ENTRIES, TOP_NAV_COMPETITION_IDS } from '@/lib/constants/competitions-mega-menu';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
-import { BASE_URL } from '@/lib/constants/site';
+import { regionalLeagueContent } from '@/lib/seo/regional-league-content';
 import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
-import {
-  BOTOLA_2_COMPETITION_ID,
-  botola2CompetitionMetaDescription,
-  botola2CompetitionPageTitle,
-} from '@/lib/seo/botola-2-classement';
 import {
   BOTOLA_PRO_COMPETITION_ID,
   botolaProCompetitionMetaDescription,
   botolaProCompetitionPageTitle,
 } from '@/lib/seo/botola-classement';
-import { canonicalCompetitionPath, competitionAlternates } from '@/lib/seo/competition-canonical';
+import { competitionRendererPath, competitionAlternates } from '@/lib/seo/competition-canonical';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent, resolveEntry } from './competition-content';
 
 interface PageProps {
   params: Promise<{ locale: string; country: string; tournament: string }>;
 }
-
-const baseUrl = BASE_URL;
 
 // ── Static params ──
 // Prebuild the top competitions (default season) so navigation to them serves a
@@ -41,7 +40,7 @@ export function generateStaticParams() {
     const entry = ALL_ENTRIES.find((e) => e.competitionId === id);
     if (!entry) continue;
     for (const locale of locales) {
-      const [, , , country, tournament] = canonicalCompetitionPath(entry, locale).split('/');
+      const [, , , country, tournament] = competitionRendererPath(entry, locale).split('/');
       params.push({ locale, country, tournament });
     }
   }
@@ -61,26 +60,25 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const cupContent = findCupContentBySlug(tournament);
   if (cupContent) {
     const meta = cupContent.meta[typedLocale];
-    const pageUrl = alternates.canonical;
+    const namedEdition = findEditionYearBySlug(entry.competitionId, entry.slugs.en);
+    const indexable =
+      namedEdition === undefined ||
+      (await isCompetitionEditionIndexable(entry.competitionId, namedEdition));
 
     return {
       title: meta.title,
       description: meta.description,
       alternates,
-      robots: { index: true, follow: true },
+      robots: { index: indexable, follow: true },
       openGraph: {
         title: meta.title,
         description: meta.description,
-        url: pageUrl,
+        url: alternates.canonical,
         siteName: 'DimaScore',
         locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
         type: 'website',
-        images: [
-          {
-            url: `${baseUrl}/og/${cupContent.titles.en.toLowerCase().replace(/\s+/g, '-')}.png`,
-            alt: cupContent.titles[typedLocale],
-          },
-        ],
+        // Named editions render via an internal slug that would require an image redirect.
+        images: [DEFAULT_SHARE_IMAGE],
       },
       twitter: {
         card: 'summary_large_image' as const,
@@ -123,9 +121,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           : formatSeasonLabel(seasonYear)
         : '';
       displayName = season ? `${displayName} ${season}` : displayName;
-      if (competition.id === BOTOLA_2_COMPETITION_ID) {
-        title = botola2CompetitionPageTitle(typedLocale, season);
-        description = botola2CompetitionMetaDescription(typedLocale, displayName);
+      const regional = regionalLeagueContent(competition.id, typedLocale, season);
+      if (regional) {
+        title = regional.title;
+        description = regional.description;
+      } else if (isAfconU23QualifyingEdition(competition.id, seasonYear)) {
+        const meta = AFCON_U23_QUALIFYING_META[typedLocale];
+        title = meta.title;
+        description = meta.description;
       } else if (competition.id === BOTOLA_PRO_COMPETITION_ID) {
         title = botolaProCompetitionPageTitle(typedLocale, season);
         description = botolaProCompetitionMetaDescription(typedLocale, displayName);
@@ -141,11 +144,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     }
   }
 
+  const pageTitle = title ?? displayName;
   return {
-    title: title ?? displayName,
+    title: pageTitle,
     description,
     alternates,
     robots: { index: indexable, follow: true },
+    openGraph: {
+      title: pageTitle,
+      description,
+      url: alternates.canonical,
+      siteName: 'DimaScore',
+      locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
+      type: 'website',
+      // The route's opengraph-image file supplies the generated competition artwork.
+    },
   };
 }
 

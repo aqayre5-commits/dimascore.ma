@@ -114,6 +114,20 @@
   gap: 6px;
 }
 
+.pl .pl-identity .byline.pl-country-link {
+  display: inline-flex;
+}
+
+.pl .pl-identity .pl-country-link span {
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+
+.pl .pl-identity .pl-country-link:is(:hover, :focus-visible) span {
+  text-decoration-color: currentColor;
+}
+
 .pl-country-flag {
   inline-size: var(--coming-crest);
   block-size: var(--coming-crest);
@@ -157,14 +171,14 @@
   height: 14px;
 }
 
-.edition-menu[open] summary,
-.edition-menu summary:hover {
+.edition-menu[open] > summary,
+.edition-menu > summary:hover {
   background: var(--hover);
   color: var(--green, #076144);
 }
 
-.pl[data-pl-root] .edition-menu[open] summary,
-.pl[data-pl-root] .edition-menu summary:hover {
+.pl[data-pl-root] .edition-menu[open] > summary,
+.pl[data-pl-root] .edition-menu > summary:hover {
   background: transparent;
   color: var(--pl-active-ink);
 }
@@ -181,6 +195,23 @@
   box-shadow: 0 6px 20px #14241b12;
   font-size: 14px;
   color: var(--ink);
+  max-block-size: min(440px, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.edition-archive {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 4px;
+}
+
+.edition-menu .edition-archive summary {
+  justify-content: space-between;
+  white-space: normal;
+}
+
+.edition-archive[open] summary .ic {
+  transform: rotate(180deg);
 }
 
 .edition-options strong {
@@ -437,7 +468,6 @@
   .mc .pl-home-cards .pl-overview:has(> .pl-coming) > :is(.pl-feature, .pl-coming) {
     align-self: stretch;
   }
-
 }
 @media (768px <= width <= 1100px) {
   .mc .pl-home-cards .pl-overview {
@@ -522,6 +552,14 @@
   margin-block-end: 8px;
 }
 
+.ds-fixture-toolbar--round-label {
+  flex-wrap: wrap;
+}
+
+.ds-fixture-toolbar--round-label .ds-period > bdi {
+  white-space: normal;
+}
+
 .ds-fixture-toolbar > .pl-controls {
   margin: 0;
   border: 0;
@@ -530,6 +568,144 @@
 
 .ds-fixture-toolbar .pl-controls button {
   white-space: nowrap;
+}
+
+.pl-matchweek-picker {
+  display: flex;
+  justify-content: center;
+  padding-block-start: 4px;
+  margin-block-end: -8px;
+}
+
+.pl :is(.tv-schedule-context-link, .pl-matchweek-round-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 36px;
+  color: var(--muted);
+  font-size: var(--ds-type-caption-size);
+  font-weight: 580;
+  text-underline-offset: 3px;
+}
+
+.pl .tv-schedule-context-link svg {
+  flex: none;
+}
+
+.pl :is(.tv-schedule-context-link, .pl-matchweek-round-link):is(:hover, :focus-visible) {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.pl-fixture-tv-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+.pl-fixture-tv-toolbar > .pl-matchweek-picker {
+  grid-column: 1 / -1;
+  margin-block-end: 0;
+}
+
+.pl-fixture-tv-toolbar > .pl-matchweek-round-link {
+  grid-column: 1;
+  justify-self: start;
+  text-decoration: underline;
+}
+
+.pl-fixture-tv-toolbar > .tv-schedule-context-link {
+  grid-column: 2;
+  justify-self: end;
+}
+
+@container public-content (min-width: 820px) {
+  .pl-fixture-tv-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    padding-block-start: 4px;
+    margin-block-end: -8px;
+  }
+
+  .pl-fixture-tv-toolbar > .pl-matchweek-picker {
+    grid-column: 2;
+    grid-row: 1;
+    padding-block-start: 0;
+  }
+
+  .pl-fixture-tv-toolbar > .pl-matchweek-round-link {
+    grid-row: 1;
+  }
+
+  .pl-fixture-tv-toolbar > .tv-schedule-context-link {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+.pl-matchweek-controls {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: min(100%, 220px);
+  max-inline-size: 100%;
+}
+
+.pl-matchweek-controls > .ds-period {
+  flex: 1 1 auto;
+  border-radius: 0;
+}
+
+.pl-matchweek-controls > .ds-period > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-matchweek-controls > .ds-period > select {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.pl .pl-matchweek-controls > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--hit, 44px);
+  min-block-size: 44px;
+  border: 1px solid var(--border);
+  background: var(--field);
+}
+
+.pl .pl-matchweek-controls > button:first-child {
+  border-inline-end: 0;
+  border-start-start-radius: 6px;
+  border-end-start-radius: 6px;
+}
+
+.pl .pl-matchweek-controls > button:last-child {
+  border-inline-start: 0;
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
+}
+
+.pl .pl-matchweek-controls > button:enabled:hover,
+.pl-matchweek-controls > .ds-period:hover {
+  background: var(--hover);
+}
+
+.pl-matchweek-controls > button:focus-visible,
+.pl-matchweek-controls > .ds-period:focus-within {
+  position: relative;
+  z-index: 1;
+}
+
+.pl .pl-matchweek-controls > button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pl-matchweek-controls:dir(rtl) > button svg {
+  transform: scaleX(-1);
 }
 
 /* ── Featured match ── */
@@ -916,6 +1092,22 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
 .pl .stand-table col.stand-num,
 .pl .pl-ranking col.stand-num {
   width: 44px;
+}
+
+.pl .pl-standings-scroll {
+  overflow-x: auto;
+}
+
+.pl .stand-table[data-detailed] {
+  min-width: 35rem;
+}
+
+.pl .stand-table col.stand-goals {
+  width: 3.5rem;
+}
+
+.pl .stand-table col.stand-form {
+  width: 5rem;
 }
 
 .pl .stand-table :is(td, th),
@@ -1603,4 +1795,34 @@ html:not([data-theme='light']) .pl .standing-live {
   .pl-aux-desktop {
     display: none;
   }
+}
+
+.pl .pl-botola-intro {
+  margin-block-start: 1rem;
+  color: var(--mc-muted);
+  font-size: 0.875rem;
+}
+
+.pl .pl-context-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-block-start: 0.25rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pl .pl-round-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+
+.pl .pl-round-context a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

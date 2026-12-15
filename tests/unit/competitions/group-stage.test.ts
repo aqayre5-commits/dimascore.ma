@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildGroups,
+  groupStageRoundSlug,
+  groupTableSlug,
   groupRules,
   knockoutDraw,
   knockoutPath,
@@ -79,6 +81,13 @@ describe('group-stage model', () => {
     ]);
   });
 
+  it('builds the same group link for raw and display standings labels', () => {
+    const groups = buildGroups([row('- Group A', 1, 1, 9)]);
+    expect(groups[0]).toMatchObject({ label: 'Group A', slug: 'group-a' });
+    expect(groupTableSlug('Group - Group A')).toBe(groups[0].slug);
+    expect(groupTableSlug('Group Stage - Group A')).toBe(groups[0].slug);
+  });
+
   it.each(['goalDiff', 'goalsFor'] as const)(
     'keeps an unknown %s in one contiguous tie without awarding qualification through the cutoff',
     (criterion) => {
@@ -134,6 +143,9 @@ describe('group-stage model', () => {
     expect(isGroupRound('League Stage - 5')).toBe(true);
     expect(isGroupRound('Round of 16')).toBe(false);
     expect(isThirdPlaceRound('3rd-place-final')).toBe(true);
+    expect(groupStageRoundSlug('3rd-place')).toBe('third-place-match');
+    expect(groupStageRoundSlug('3rd-place-final')).toBe('third-place-match');
+    expect(groupStageRoundSlug('semi-finals')).toBe('semi-finals');
     expect(pathSlot('quarter-finals')).toBe('quarter-finals');
     expect(pathSlot('knockout-round-play-offs')).toBe('knockout-play-offs');
     const wc = getCompetitionFormat(1, 2026);

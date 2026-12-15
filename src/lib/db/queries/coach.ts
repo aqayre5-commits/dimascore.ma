@@ -26,6 +26,7 @@ export interface CoachDetail {
     id: number;
     slug: string;
     isNational: boolean | null;
+    countryCode: string | null;
     name: Record<string, string>;
     logoUrl: string | null;
   } | null;
@@ -53,6 +54,7 @@ async function getCoachByIdImpl(
       teamId: schema.teams.id,
       teamSlug: schema.teams.slug,
       teamIsNational: schema.teams.isNational,
+      teamCountryCode: schema.teams.countryCode,
       teamName: schema.teams.name,
       // own logo ?? parent club's logo (Phase 16 · Task G).
       teamLogoUrl: sql<
@@ -89,6 +91,7 @@ async function getCoachByIdImpl(
             id: row.teamId,
             slug: row.teamSlug,
             isNational: row.teamIsNational,
+            countryCode: row.teamCountryCode,
             name: row.teamName as Record<string, string>,
             logoUrl: resolveTeamLogo(row.teamId, row.teamLogoUrl, row.teamLogoStatus ?? null),
           }

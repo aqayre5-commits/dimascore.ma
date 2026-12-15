@@ -1,8 +1,9 @@
 import { useTranslations } from 'next-intl';
 import { IntentLink } from '@/components/shared/IntentLink';
-import type { PlayerSeasonStat } from '@/lib/db/queries/player';
+import type { LinkedPlayerSeasonStat } from '@/lib/player/competition-stats-links';
 import type { Locale } from '@/lib/i18n/config';
 import { teamHref } from '@/lib/team/hub-paths';
+import { PlayerCompetitionName } from './PlayerCompetitionName';
 import {
   playerStatEdition,
   playerStatCompetition,
@@ -11,7 +12,7 @@ import {
 } from './player-stat-labels';
 
 interface PlayerCareerTableProps {
-  stats: PlayerSeasonStat[];
+  stats: LinkedPlayerSeasonStat[];
   locale: Locale;
 }
 
@@ -47,7 +48,7 @@ function CareerTable({
   locale,
   title,
 }: {
-  rows: PlayerSeasonStat[];
+  rows: LinkedPlayerSeasonStat[];
   locale: Locale;
   title: string;
 }) {
@@ -71,10 +72,11 @@ function CareerTable({
         <tbody>
           {rows.map((record) => {
             const team = playerStatTeam(record, locale);
+            const edition = playerStatEdition(record);
             return (
               <tr key={playerStatKey(record)}>
                 <td>
-                  <bdi>{playerStatEdition(record)}</bdi>
+                  <bdi>{edition}</bdi>
                 </td>
                 <td>
                   {record.teamSlug ? (
@@ -82,6 +84,7 @@ function CareerTable({
                       href={teamHref(locale, {
                         slug: record.teamSlug,
                         isNational: record.teamIsNational,
+                        countryCode: record.teamCountryCode,
                       })}
                     >
                       <bdi>{team || '—'}</bdi>
@@ -91,7 +94,11 @@ function CareerTable({
                   )}
                 </td>
                 <td>
-                  <bdi>{playerStatCompetition(record, locale) || '—'}</bdi>
+                  <PlayerCompetitionName
+                    name={playerStatCompetition(record, locale)}
+                    href={record.competitionHref}
+                    edition={edition}
+                  />
                 </td>
                 <td>
                   <bdi>{record.metrics.appearances ?? '—'}</bdi>

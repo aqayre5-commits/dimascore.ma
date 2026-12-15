@@ -1,11 +1,13 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { PeriodSelect } from '@/components/league/template/CompetitionBits';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { PlayerSeasonStat } from '@/lib/db/queries/player';
 import type { Locale } from '@/lib/i18n/config';
+import type { LinkedPlayerSeasonStat } from '@/lib/player/competition-stats-links';
+import { PlayerCompetitionName } from './PlayerCompetitionName';
 import {
   orderedPlayerStats,
   playerStatEdition,
@@ -15,7 +17,7 @@ import {
 } from './player-stat-labels';
 
 interface PlayerSeasonStatsProps {
-  stats: PlayerSeasonStat[];
+  stats: LinkedPlayerSeasonStat[];
   locale: Locale;
   currentTeamId?: number;
   goalkeeper: boolean;
@@ -43,18 +45,23 @@ export function PlayerStatSummary({
   goalkeeper,
   compact = false,
 }: {
-  stat: PlayerSeasonStat;
+  stat: LinkedPlayerSeasonStat;
   locale: Locale;
   goalkeeper: boolean;
   compact?: boolean;
 }) {
   const t = useTranslations('playerPage');
+  const format = useFormatter();
   const metrics = stat.metrics;
   const team = playerStatTeam(stat, locale);
   const competition = playerStatCompetition(stat, locale);
   const edition = playerStatEdition(stat);
+  const competitionName = competition && (
+    <PlayerCompetitionName name={competition} edition={edition} href={stat.competitionHref} />
+  );
   const headline = [
-    { label: t('appearances'), value: metrics.appearances },
+    { label: t(compact ? 'appearanceTotal' : 'appearances'), value: metrics.appearances },
+    ...(compact ? [{ label: t('minutes'), value: metrics.minutes }] : []),
     ...(goalkeeper
       ? [
           { label: t('saves'), value: metrics.saves },
@@ -64,8 +71,7 @@ export function PlayerStatSummary({
           { label: t('goals'), value: metrics.goals },
           { label: t('assists'), value: metrics.assists },
         ]),
-  ];
-  const hasHeadline = headline.some(({ value }) => value != null);
+  ].filter(({ value }) => value != null);
   const details = [
     { label: t('minutes'), value: metrics.minutes },
     { label: t('rating'), value: metrics.rating?.toFixed(1) },
@@ -73,52 +79,55 @@ export function PlayerStatSummary({
     { label: t('yellowCards'), value: metrics.yellowCards },
     { label: t('redCards'), value: metrics.redCards },
   ].filter(({ value }) => value != null);
-  const primary = hasHeadline ? headline : compact ? details.slice(0, 3) : [];
+  const primary = headline.length ? headline : compact ? details.slice(0, 3) : [];
 
   return (
-    <div className="player-data-card player-stat-summary">
-      <div className="player-stat-identity">
-        {team && (
-          <TeamMark
-            teamId={stat.teamId}
-            src={stat.teamLogoUrl}
-            countryCode={stat.teamCountryCode}
-            isNational={stat.teamIsNational}
-            name={team}
-            size={32}
-            className="player-affiliation-mark"
-          />
-        )}
-        <div>
+    <div
+      className={compact ? 'player-stat-summary-compact' : 'player-data-card player-stat-summary'}
+    >
+      {compact ? (
+        <p className="player-stat-scope player-muted">
+          {competitionName && <>{competitionName} · </>}
           {team && (
-            <strong>
-              <bdi>{team}</bdi>
-            </strong>
+            <>
+              <bdi>{team}</bdi> ·{' '}
+            </>
           )}
-          <div className="player-muted">
-            {competition && (
-              <>
-                <bdi>{competition}</bdi> ·{' '}
-              </>
+          <bdi>{edition}</bdi>
+        </p>
+      ) : (
+        <div className="player-stat-identity">
+          {team && (
+            <TeamMark
+              teamId={stat.teamId}
+              src={stat.teamLogoUrl}
+              countryCode={stat.teamCountryCode}
+              isNational={stat.teamIsNational}
+              name={team}
+              size={32}
+              className="player-affiliation-mark"
+            />
+          )}
+          <div>
+            {team && (
+              <strong>
+                <bdi>{team}</bdi>
+              </strong>
             )}
-            <bdi>{edition}</bdi>
+            <div className="player-muted">
+              {competitionName && <>{competitionName} · </>}
+              <bdi>{edition}</bdi>
+            </div>
           </div>
         </div>
-      </div>
+      )}
       {primary.length > 0 && (
-        <dl className="player-stat-metrics">
+        <dl className={compact ? 'player-data-card player-stat-metrics' : 'player-stat-metrics'}>
           {primary.map(({ label, value }) => (
             <div key={label}>
               <dt>{label}</dt>
               <dd>
-                {value != null ? (
-                  <bdi>{value}</bdi>
-                ) : (
-                  <>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">{t('notReported')}</span>
-                  </>
-                )}
+                <bdi>{typeof value === 'number' ? format.number(value) : value}</bdi>
               </dd>
             </div>
           ))}
@@ -136,7 +145,7 @@ export function PlayerStatSummary({
           ))}
         </dl>
       )}
-      {!hasHeadline && details.length === 0 && <p className="player-empty">{t('noSeasonData')}</p>}
+      {!headline.length && !details.length && <p className="player-empty">{t('noSeasonData')}</p>}
     </div>
   );
 }

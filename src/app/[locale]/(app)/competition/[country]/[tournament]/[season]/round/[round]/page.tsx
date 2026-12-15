@@ -1,3 +1,4 @@
+import type { ResolvingMetadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
@@ -15,14 +16,14 @@ interface PageProps {
   }>;
 }
 
-export async function generateMetadata({ params }: PageProps) {
+export async function generateMetadata({ params }: PageProps, parent: ResolvingMetadata) {
   const { locale, tournament, season, round } = await params;
   if (!isSeasonSegment(season)) notFound();
   return competitionRoundMetadata(
     locale as Locale,
     decodeURIComponent(tournament),
     decodeURIComponent(round),
-    Number(season),
+    { year: Number(season), parent },
   );
 }
 

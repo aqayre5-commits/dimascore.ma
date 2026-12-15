@@ -4,6 +4,8 @@ export interface PositionHistoryWeek {
 }
 
 export const POSITION_HISTORY_STYLES = ['blue', 'amber', 'magenta', 'teal'] as const;
+export const BOTOLA_COMPARISON_PRESETS = ['top', 'bottom', 'custom'] as const;
+export type BotolaComparisonPreset = (typeof BOTOLA_COMPARISON_PRESETS)[number];
 
 export interface PositionHistoryClub {
   id: number;
@@ -44,10 +46,10 @@ export function positionBounds(
   weeks: readonly PositionHistoryWeek[],
   clubs: readonly number[],
   clubCount: number,
-  mode: 'top' | 'bottom',
+  mode: 'top' | 'bottom' | 'all',
 ) {
   const span = Math.min(8, Math.max(1, clubCount));
-  let min = mode === 'top' ? 1 : Math.max(1, clubCount - span + 1);
+  let min = mode === 'bottom' ? Math.max(1, clubCount - span + 1) : 1;
   let max = mode === 'top' ? span : Math.max(1, clubCount);
   for (const week of weeks) {
     for (const id of clubs) {

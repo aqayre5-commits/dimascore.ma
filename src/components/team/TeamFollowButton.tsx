@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useFollows } from '@/hooks/useFollows';
 import { FollowStar } from '@/components/shared/FollowStar';
-import { hubPath, parseHubPath } from '@/lib/team/hub-paths';
+import { parsedHubPath, parseHubPath } from '@/lib/team/hub-paths';
 
 /** Client follow toggle for a team, for use inside the (server) team page header. */
 export function TeamFollowButton({
@@ -21,7 +21,7 @@ export function TeamFollowButton({
   const { followedTeams, toggleTeam } = useFollows();
   const followed = followedTeams.has(teamId);
   const hub = parseHubPath(pathname);
-  const href = hub ? hubPath(hub.locale, hub.kind, hub.slug) : undefined;
+  const href = hub ? parsedHubPath(hub.locale, hub, 'overview') : undefined;
 
   return (
     <FollowStar

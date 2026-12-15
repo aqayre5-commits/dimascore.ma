@@ -94,6 +94,23 @@ function event(
 }
 
 describe('null player ids stay distinct on the pitch', () => {
+  it('keeps profile links on verified lineup slots with a player name', () => {
+    const starter = {
+      ...slot(644417, 'Zhaolei Kuang', 7, '4:3', 'F'),
+      slug: 'zhaolei-kuang-644417',
+    };
+    const substitute = {
+      ...slot(514770, 'Shuai Weihao', 20, '', 'F'),
+      slug: 'shuai-weihao-514770',
+    };
+    const missingName = { ...slot(10, '', 21, '1:1', 'G'), slug: 'player-10' };
+    const side = pitchSide(lineup(HOME, [starter, { ...starter }, missingName], [substitute]));
+
+    expect(side.players[side.xi[0]].slug).toBe(starter.slug);
+    expect(side.players[side.bench[0]].slug).toBe(substitute.slug);
+    expect(side.players[side.xi[1]].slug).toBeUndefined();
+    expect(side.players[side.xi[2]].slug).toBeUndefined();
+  });
   it('keeps every named starter when the provider id is null', () => {
     const keyed = keyLineups([china, fiji]);
     const home = pitchSide(keyed[0]);
@@ -198,6 +215,7 @@ describe('null player ids stay distinct on the pitch', () => {
     const ownGoal = incidents.find((i) => i.minute === 32)!;
     expect(goal.player).toBe('Wan Xiang');
     expect(goal.playerId).toBe(xiang);
+    expect(goal.playerSlug).toBeUndefined();
     expect(playerHistory(incidents, xiang).map((e) => e.minute)).toEqual([72]);
     expect(ownGoal.player).toBe('Isoa Baselala');
     expect(ownGoal.playerId).toBe(baselala);
@@ -210,8 +228,27 @@ describe('null player ids stay distinct on the pitch', () => {
     expect(sub.inName).toBe('Shuai Weihao');
     expect(sub.outName).toBe('He Sifan');
     expect(sub.inId).not.toBe(sub.outId);
+    expect(sub.inSlug).toBeUndefined();
+    expect(sub.outSlug).toBeUndefined();
     expect(incidents.find((i) => i.minute === 45)!.inName).toBeNull();
     expect(incidents.find((i) => i.minute === 45)!.outName).toBeNull();
+  });
+
+  it('carries the verified profile slugs with both substitution roles', () => {
+    const incoming = { id: 514770, name: { en: 'Shuai Weihao' }, slug: 'shuai-weihao-514770' };
+    const outgoing = { id: 659508, name: { en: 'He Sifan' }, slug: 'he-sifan-659508' };
+    const [incident] = buildIncidents(
+      [event({ id: 1, minute: 73, type: 'subst', player: incoming, assist: outgoing })],
+      HOME,
+      [china, fiji],
+      'en',
+    );
+    expect(incident).toMatchObject({
+      inName: 'Shuai Weihao',
+      inSlug: incoming.slug,
+      outName: 'He Sifan',
+      outSlug: outgoing.slug,
+    });
   });
 });
 
@@ -239,6 +276,12 @@ describe('missing player names', () => {
       name: { en: 'Zhaolei Kuang' },
     });
     expect(mergeEventPerson(null, {}, '  ')).toBeNull();
+    expect(mergeEventPerson(644417, { en: 'Zhaolei Kuang' }, 'Kuang', 'z-kuang-644417')).toEqual({
+      id: 644417,
+      name: { en: 'Zhaolei Kuang' },
+      slug: 'z-kuang-644417',
+    });
+    expect(mergeEventPerson(null, null, 'Wan Xiang', 'unverified')).not.toHaveProperty('slug');
     expect(isPersistablePlayerId(null)).toBe(false);
     expect(isPersistablePlayerId(-1)).toBe(false);
     expect(isPersistablePlayerId(644417)).toBe(true);

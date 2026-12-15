@@ -1,3 +1,4 @@
+import { botolaSectionPath, parseBotolaSectionPath } from './botola-section-urls';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
@@ -25,7 +26,7 @@ export function botolaClassementSlug(locale: Locale): string {
 }
 
 export function botolaClassementPath(locale: Locale): string {
-  return `/${locale}/${BOTOLA_CLASSEMENT_SLUGS[locale]}`;
+  return botolaSectionPath(locale, 'standings');
 }
 
 export function isBotolaClassementSlug(slug: string | undefined): boolean {
@@ -37,18 +38,17 @@ export function isBotolaClassementSlug(slug: string | undefined): boolean {
  * canonical path.
  */
 export function rewriteBotolaClassementPath(pathname: string, newLocale: Locale): string | null {
-  const segments = pathname.split('/');
-  const slug = segments[2];
-  if (!isBotolaClassementSlug(slug)) return null;
-  return botolaClassementPath(newLocale);
+  return parseBotolaSectionPath(pathname.replace(/^\/(?:ar|fr|en)(?=\/)/, '')) === 'standings'
+    ? botolaClassementPath(newLocale)
+    : null;
 }
 
 export function botolaClassementHreflang(baseUrl: string): Record<string, string> {
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = `${baseUrl}${botolaClassementPath(loc)}`;
+    languages[loc] = new URL(botolaClassementPath(loc), baseUrl).href;
   }
-  languages['x-default'] = `${baseUrl}${botolaClassementPath(defaultLocale)}`;
+  languages['x-default'] = new URL(botolaClassementPath(defaultLocale), baseUrl).href;
   return languages;
 }
 
@@ -93,15 +93,15 @@ export function botolaProCompetitionMetaDescription(locale: Locale, displayName:
   if (locale === 'ar') {
     return `${displayName} — المباريات والترتيب والإحصائيات`;
   }
-  return `${displayName} — matches, standings and statistics`;
+  return `Follow ${displayName}, Morocco’s top football league. See fixtures and results, league standings and player stats.`;
 }
 
-/** Self-canonical + hreflang for the Botola Pro competition hub (Latin AR slug). */
+/** Self-canonical + hreflang for the Botola Pro localized competition hub. */
 export function botolaProCompetitionHreflang(baseUrl: string): Record<string, string> {
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = `${baseUrl}${BOTOLA_COMPETITION_HUB[loc]}`;
+    languages[loc] = new URL(BOTOLA_COMPETITION_HUB[loc], baseUrl).href;
   }
-  languages['x-default'] = `${baseUrl}${BOTOLA_COMPETITION_HUB[defaultLocale]}`;
+  languages['x-default'] = new URL(BOTOLA_COMPETITION_HUB[defaultLocale], baseUrl).href;
   return languages;
 }

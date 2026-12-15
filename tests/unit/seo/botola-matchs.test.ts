@@ -28,9 +28,9 @@ const ELBOTOLA_RE = /elbotola|el botola/i;
 
 describe('botola matchs routes (IMP-010)', () => {
   it('uses the canonical FR/EN/AR slugs', () => {
-    expect(botolaMatchsPath('fr')).toBe('/fr/matchs-botola-pro');
-    expect(botolaMatchsPath('en')).toBe('/en/botola-pro-matches');
-    expect(botolaMatchsPath('ar')).toBe('/ar/matchs-botola-pro');
+    expect(botolaMatchsPath('fr')).toBe('/fr/football/maroc/botola-pro/matchs');
+    expect(botolaMatchsPath('en')).toBe('/en/football/morocco/botola-pro/fixtures');
+    expect(botolaMatchsPath('ar')).toBe('/ar/كرة-القدم/المغرب/البطولة-الاحترافية/المباريات');
   });
 
   it('keeps the AR path on a Latin slug', () => {
@@ -38,12 +38,16 @@ describe('botola matchs routes (IMP-010)', () => {
     expect(BOTOLA_MATCHS_SLUGS.ar).toMatch(/^[a-z0-9-]+$/);
   });
 
-  it('maps hreflang with x-default to EN', () => {
+  it('maps hreflang with x-default to Arabic', () => {
     const languages = botolaMatchsHreflang('https://dimascore.ma');
-    expect(languages.fr).toBe('https://dimascore.ma/fr/matchs-botola-pro');
-    expect(languages.en).toBe('https://dimascore.ma/en/botola-pro-matches');
-    expect(languages.ar).toBe('https://dimascore.ma/ar/matchs-botola-pro');
-    expect(languages['x-default']).toBe(languages.en);
+    expect(languages.fr).toBe(
+      encodeURI('https://dimascore.ma/fr/football/maroc/botola-pro/matchs'),
+    );
+    expect(languages.en).toBe('https://dimascore.ma/en/football/morocco/botola-pro/fixtures');
+    expect(languages.ar).toBe(
+      encodeURI('https://dimascore.ma/ar/كرة-القدم/المغرب/البطولة-الاحترافية/المباريات'),
+    );
+    expect(languages['x-default']).toBe(languages.ar);
   });
 
   it('recognizes the query-shaped 301 aliases', () => {
@@ -54,11 +58,27 @@ describe('botola matchs routes (IMP-010)', () => {
   });
 
   it('rewrites language-switcher paths to the locale canonical', () => {
-    expect(rewriteBotolaMatchsPath('/fr/matchs-botola-pro', 'en')).toBe('/en/botola-pro-matches');
-    expect(rewriteBotolaMatchsPath('/en/botola-pro-matches', 'ar')).toBe('/ar/matchs-botola-pro');
-    expect(rewriteBotolaMatchsPath('/ar/matchs-botola-pro', 'fr')).toBe('/fr/matchs-botola-pro');
-    expect(rewriteBotolaMatchsPath('/fr/matchs-de-botola', 'en')).toBe('/en/botola-pro-matches');
-    expect(rewriteBotolaMatchsPath('/en/botola-pro-fixtures', 'fr')).toBe('/fr/matchs-botola-pro');
+    expect(rewriteBotolaMatchsPath('/fr/leagues/morocco/botola-pro/fixtures', 'ar')).toBe(
+      '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/المباريات',
+    );
+    expect(rewriteBotolaMatchsPath('/ar/leagues/botola-pro/fixtures', 'fr')).toBe(
+      '/fr/football/maroc/botola-pro/matchs',
+    );
+    expect(rewriteBotolaMatchsPath('/fr/matchs-botola-pro', 'en')).toBe(
+      '/en/football/morocco/botola-pro/fixtures',
+    );
+    expect(rewriteBotolaMatchsPath('/en/botola-pro-matches', 'ar')).toBe(
+      '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/المباريات',
+    );
+    expect(rewriteBotolaMatchsPath('/ar/matchs-botola-pro', 'fr')).toBe(
+      '/fr/football/maroc/botola-pro/matchs',
+    );
+    expect(rewriteBotolaMatchsPath('/fr/matchs-de-botola', 'en')).toBe(
+      '/en/football/morocco/botola-pro/fixtures',
+    );
+    expect(rewriteBotolaMatchsPath('/en/botola-pro-fixtures', 'fr')).toBe(
+      '/fr/football/maroc/botola-pro/matchs',
+    );
     expect(isBotolaMatchsSlug('matchs-botola-pro')).toBe(true);
     expect(rewriteBotolaMatchsPath('/fr/classement-botola-pro', 'en')).toBeNull();
     expect(rewriteBotolaMatchsPath('/fr/lions-abroad', 'en')).toBeNull();
@@ -83,12 +103,12 @@ describe('botola matchs deep-link hashes', () => {
 
 describe('botola matchs hubs', () => {
   it('cross-links classement, calendrier, competition Matchs, and Botola 2 see-also', () => {
-    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/competition/maroc/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/competition/morocco/botola-pro');
-    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/competition/maroc/botola-pro');
-    expect(botolaClassementPath('fr')).toBe('/fr/classement-botola-pro');
-    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/calendrier-botola-pro-2026-2027');
-    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/competition/maroc/botola-2#matchs');
+    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/football/maroc/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.en).toBe('/en/football/morocco/botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.ar).toBe('/ar/كرة-القدم/المغرب/البطولة-الاحترافية');
+    expect(botolaClassementPath('fr')).toBe('/fr/football/maroc/botola-pro/classement');
+    expect(botolaSeasonOpenerPath('fr')).toBe('/fr/football/maroc/botola-pro/2026/calendrier');
+    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/football/maroc/botola-2/matchs');
   });
 });
 
@@ -120,16 +140,17 @@ describe('botola matchs copy', () => {
     expect(packs.ar.h1).toMatch(/مباريات/);
   });
 
-  it('meta descriptions mention today / upcoming / LIVE', () => {
+  it('describes fixture coverage and live scores in each language', () => {
     expect(packs.fr.metaDescription).toMatch(/aujourd’hui|aujourd'hui/i);
     expect(packs.fr.metaDescription).toMatch(/prochains/i);
     expect(packs.fr.metaDescription).toMatch(/LIVE/);
-    expect(packs.en.metaDescription).toMatch(/today/i);
-    expect(packs.en.metaDescription).toMatch(/upcoming/i);
-    expect(packs.en.metaDescription).toMatch(/LIVE/);
-    expect(packs.ar.metaDescription).toMatch(/اليوم/);
-    expect(packs.ar.metaDescription).toMatch(/القادمة/);
-    expect(packs.ar.metaDescription).toMatch(/مباشر/);
+    expect(packs.en.metaDescription).toContain('fixtures by matchweek');
+    expect(packs.en.metaDescription).toContain('kickoff times');
+    expect(packs.en.metaDescription).toContain('live scores and final results');
+    expect(packs.ar.metaDescription).toContain('حسب الجولة');
+    expect(packs.ar.metaDescription).toContain('مواعيد المباريات');
+    expect(packs.ar.metaDescription).toContain('النتائج المباشرة والنهائية');
+    expect(packs.ar.metaDescription).not.toContain('البث المباشر');
   });
 
   it('SSR lead answers live matchs + same SoT + free/no betting and points to classement + calendrier', () => {

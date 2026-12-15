@@ -8,6 +8,29 @@ import { DirectoryFlag } from './DirectoryFlag';
 
 type Entry = DirectoryCountry & { href: string };
 
+function CountryCards({ entries }: { entries: Entry[] }) {
+  return (
+    <ul className="country-index country-list">
+      {entries.map((country) => (
+        <li key={country.code}>
+          <Link className="country-directory-row" href={country.href} prefetch={false}>
+            <DirectoryFlag
+              country={country}
+              className="country-squad-flag"
+              width={25}
+              height={18}
+            />
+            <strong className="country-row-copy">
+              <bdi>{country.name}</bdi>
+            </strong>
+            <ChevronRight aria-hidden="true" className="country-chevron" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function searchKey(text: string) {
   return text
     .normalize('NFKD')
@@ -21,12 +44,18 @@ export function CountryIndex({
   labels,
 }: {
   entries: Entry[];
-  labels: { label: string; search: string; clear: string; noResults: string; rankings: string };
+  labels: {
+    label: string;
+    search: string;
+    clear: string;
+    noResults: string;
+    rankings: string;
+  };
 }) {
   const [query, setQuery] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const key = searchKey(query);
-  const matches = key
+  const visible = key
     ? entries.filter(
         ({ name, code }) => searchKey(name).includes(key) || code.toLowerCase().includes(key),
       )
@@ -63,26 +92,8 @@ export function CountryIndex({
           <ChevronRight aria-hidden="true" className="country-chevron" />
         </a>
       </div>
-      {matches.length ? (
-        <ul className="country-index country-list">
-          {matches.map((country) => (
-            <li className="country-panel" key={country.code}>
-              <Link className="country-directory-row" href={country.href} prefetch={false}>
-                <DirectoryFlag
-                  country={country}
-                  className="country-squad-flag"
-                  width={25}
-                  height={18}
-                />
-                <strong className="country-row-copy">
-                  <bdi>{country.name}</bdi>
-                </strong>
-                <ChevronRight aria-hidden="true" className="country-chevron" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
+      {visible.length > 0 && <CountryCards entries={visible} />}
+      {key && visible.length === 0 && (
         <p className="country-empty" role="status">
           {labels.noResults}
         </p>

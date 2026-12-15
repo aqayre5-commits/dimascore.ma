@@ -1,4 +1,4 @@
-import { and, sql, inArray, eq } from 'drizzle-orm';
+import { and, or, sql, inArray, notInArray, eq } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '../schema';
@@ -8,6 +8,7 @@ import { usableLogoUrl } from '@/lib/logos/status';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
 import { flagImageSrc, nationalFlagCountry } from '@/lib/logos/flag-src';
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
+import { REGISTERED_NATIONAL_TEAM_IDS, teamHubKind } from '@/lib/team/hub-paths';
 
 // ── Types ──
 
@@ -81,9 +82,12 @@ async function searchTeams(
       )`;
   const scopedTeam =
     scope === 'national-teams'
-      ? eq(team.isNational, true)
+      ? or(eq(team.isNational, true), inArray(team.id, REGISTERED_NATIONAL_TEAM_IDS))
       : scope === 'clubs'
-        ? sql`${team.isNational} IS NOT TRUE`
+        ? and(
+            sql`${team.isNational} IS NOT TRUE`,
+            notInArray(team.id, REGISTERED_NATIONAL_TEAM_IDS),
+          )
         : undefined;
 
   const rows = await db
@@ -106,12 +110,16 @@ async function searchTeams(
 
   if (suggestions) rows.sort((a, b) => suggestions.indexOf(a.id) - suggestions.indexOf(b.id));
 
-  return rows.slice(0, limit).map((row) => ({
-    type: 'team',
-    ...row,
-    countryCode: nationalFlagCountry(row.id, row.isNational, row.countryCode) ?? row.countryCode,
-    logoUrl: flagImageSrc({ ...row, teamId: row.id }),
-  }));
+  return rows.slice(0, limit).map((row) => {
+    const isNational = teamHubKind(row) === 'national' ? true : row.isNational;
+    return {
+      type: 'team',
+      ...row,
+      isNational,
+      countryCode: nationalFlagCountry(row.id, isNational, row.countryCode) ?? row.countryCode,
+      logoUrl: flagImageSrc({ ...row, isNational, teamId: row.id }),
+    };
+  });
 }
 
 export async function searchAll(

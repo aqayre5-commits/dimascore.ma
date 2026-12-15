@@ -35,6 +35,11 @@ const SLUG_TO_ENTRY: Map<string, MegaMenuEntry> = (() => {
     for (const slug of Object.values(entry.slugs)) {
       map.set(slugKey(slug), entry);
     }
+    if (entry.publicSlug) {
+      const key = slugKey(entry.publicSlug);
+      const registeredYear = map.get(key)?.editionYear ?? 0;
+      if ((entry.editionYear ?? 0) >= registeredYear) map.set(key, entry);
+    }
   }
   // Short aliases that are not locale-canonical mega-menu slugs (BUG-016).
   const ucl = ALL_ENTRIES.find((e) => e.competitionId === 2);
@@ -55,5 +60,7 @@ export function resolveCompetitionId(tournament: string): number | undefined {
 export function competitionSlugAliases(competitionId: number): string[] {
   const entry = ALL_ENTRIES.find((e) => e.competitionId === competitionId);
   if (!entry) return [];
-  return [...new Set(Object.values(entry.slugs).map(normalizeCompetitionSlug))];
+  const slugs = Object.values(entry.slugs);
+  if (entry.publicSlug) slugs.push(entry.publicSlug);
+  return [...new Set(slugs.map(normalizeCompetitionSlug))];
 }

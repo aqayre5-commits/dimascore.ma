@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import Link from 'next/link';
 import { setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { SITE_PAGES_CONTENT } from '@/lib/constants/site-pages-content';
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function AboutPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const content = SITE_PAGES_CONTENT[locale as Locale].about;
+  const { about: content, faq, contact } = SITE_PAGES_CONTENT[locale as Locale];
   return (
     <>
       <JsonLd graph={buildAboutPageGraph(BASE_URL, locale, content)} />
@@ -39,7 +40,16 @@ export default async function AboutPage({ params }: PageProps) {
             unoptimized
           />
         }
-      />
+      >
+        <div className="mt-6 flex flex-wrap gap-4 text-sm">
+          <Link href={`/${locale}/contact`} className="text-accent-azure hover:underline">
+            {contact.title}
+          </Link>
+          <Link href={`/${locale}/faq`} className="text-accent-azure hover:underline">
+            {faq.title}
+          </Link>
+        </div>
+      </StaticPage>
     </>
   );
 }

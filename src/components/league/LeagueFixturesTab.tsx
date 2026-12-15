@@ -11,6 +11,7 @@ interface LeagueFixturesTabProps {
   rounds: RoundInfo[];
   defaultRound: number;
   locale: Locale;
+  unconfirmedKickoffLabel?: string;
 }
 
 export function LeagueFixturesTab({
@@ -18,6 +19,7 @@ export function LeagueFixturesTab({
   rounds,
   defaultRound,
   locale,
+  unconfirmedKickoffLabel,
 }: LeagueFixturesTabProps) {
   const t = useTranslations('leaguePage');
   if (rounds.length === 0) {
@@ -34,6 +36,7 @@ export function LeagueFixturesTab({
       rounds={rounds}
       defaultRound={defaultRound}
       locale={locale}
+      unconfirmedKickoffLabel={unconfirmedKickoffLabel}
     />
   );
 }

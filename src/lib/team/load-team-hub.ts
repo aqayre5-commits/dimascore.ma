@@ -25,11 +25,19 @@ import {
   type TeamPageFixture,
 } from '@/lib/db/queries/team-page';
 import { isFinished } from '@/lib/match-status';
+import { resolveBotolaEditionLink } from '@/lib/competitions/botola-edition-links';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
-import { arabicCompetitionName, teamLabel } from '@/lib/i18n/localized-names';
+import {
+  arabicCompetitionName,
+  teamLabel,
+  verifiedArabicPlayerName,
+} from '@/lib/i18n/localized-names';
 import { buildCompetitionHubHref } from '@/lib/competitions/paths';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeason } from '@/lib/utils/date';
+import { LEAGUE_IDS, TEAM_IDS } from '@/lib/constants/canonical-ids';
+import { coachSlug, personHref } from '@/lib/seo/person-paths';
+import { teamHubKind } from './hub-paths';
 import {
   buildTallies,
   hubName as nameOfRecord,
@@ -57,6 +65,7 @@ export interface HubTeam {
 
 export interface HubFixture extends FixtureWithTeams {
   competitionId: number | null;
+  seasonYear: number;
   competitionName: string;
   roundLabel: string | null;
 }
@@ -98,6 +107,7 @@ export interface TeamHubData {
     seasonYear: number;
     competitionName: string;
     href: string | null;
+    editionStandingsHref?: string;
     rows: StandingRow[];
   } | null;
   squad: HubSquadPlayer[];
@@ -108,6 +118,7 @@ export interface TeamHubData {
   progress: HubProgressRow[];
   details: {
     coach: string | null;
+    coachHref?: string;
     captain: { name: string; slug: string } | null;
     venue: string | null;
     founded: number | null;
@@ -154,22 +165,24 @@ function teamTotals(f: TeamPageFixture, teamId: number) {
 export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<TeamHubData | null> {
   'use cache';
   cacheLife('minutes');
-  const [team, t] = await Promise.all([
+  const [teamRow, t] = await Promise.all([
     getTeamBySlug(db, teamSlug),
     getTranslations({ locale, namespace: 'teamHub' }),
   ]);
   const msg = {
     nationalTeam: t('nationalTeam'),
     womenNationalTeam: t('womenNationalTeam'),
+    regionalTeam: t('regionalTeam'),
     leaguePlace: (place: string, points: number) => t('leaguePlace', { place, points }),
     winsFrom: (round: string, wins: number, played: number) =>
       t('winsFrom', { round, wins, played }),
   };
-  if (!team) return null;
+  if (!teamRow) return null;
+  const national = teamHubKind(teamRow) === 'national';
+  const team = { ...teamRow, isNational: national };
   const now = Date.now();
   const thisYear = new Date(now).getUTCFullYear();
   const window = await getTeamWindowFixtures(db, team.id, thisYear - 2);
-  const national = !!team.isNational;
   const { season, fixtures, tallyScope } = teamFixtureScope(window.fixtures, national, now);
   const latest = teamMatchView(fixtures, team.id, now).results[0];
   const sheetIds = [...new Set([...tallyScope.map((f) => f.id), ...(latest ? [latest.id] : [])])];
@@ -197,14 +210,16 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     }
   for (const m of transferRows) if (m.otherTeamId != null) clubIds.add(m.otherTeamId);
   const clubs = await getTeamsMap(db, [...clubIds]);
+  const displayPlayerName = (player: { id: number; name: Record<string, string> }) =>
+    verifiedArabicPlayerName(player.id, locale) ?? nameOfRecord(player.name, locale);
   const playerName = (id: number) => {
     const p = players.get(id);
-    return p ? nameOfRecord(p.name, locale) || null : null;
+    return p ? displayPlayerName(p) || null : null;
   };
 
   const compName = (c: TeamPageFixture['competition'] | undefined) =>
     c ? (arabicCompetitionName(c, locale) ?? competitionDisplayName(c.name, locale)) : '';
-  const hubFixtures: HubFixture[] = fixtures.map(({ competition, seasonYear: _s, ...f }) => ({
+  const hubFixtures: HubFixture[] = fixtures.map(({ competition, ...f }) => ({
     ...f,
     competitionName: compName(competition),
     roundLabel: f.round ? localizeRound(f.round, locale) : null,
@@ -249,14 +264,22 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     const seasonYear = key ? Number(key.split('-').at(-1)) : null;
     const rows =
       seasonYear == null ? [] : pickRows(await getStandings(db, standingComp.id, seasonYear));
-    if (rows.length)
+    if (seasonYear != null && rows.length) {
+      const edition =
+        !national &&
+        standingComp.id === LEAGUE_IDS.BOTOLA_PRO_1 &&
+        rows.some((row) => row.teamId === team.id)
+          ? await resolveBotolaEditionLink(locale, '/standings', [seasonYear])
+          : null;
       standings = {
         competitionId: standingComp.id,
-        seasonYear: seasonYear!,
+        seasonYear,
         competitionName: compName({ ...standingComp }),
         href: buildCompetitionHubHref(standingComp.id, locale),
+        editionStandingsHref: edition?.href,
         rows,
       };
+    }
   }
 
   // Season competitions (club): league place, league-phase record, or the latest round reached.
@@ -333,7 +356,7 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     return {
       id: p.id,
       slug: p.slug,
-      name: nameOfRecord(p.name, locale),
+      name: displayPlayerName(p),
       number: p.shirtNumber,
       position: squadPosition(p.position),
       nationality: regionName(p.nationalityCode, locale),
@@ -359,7 +382,7 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
         const other = m.otherTeamId != null ? clubs.get(m.otherTeamId) : null;
         return {
           key: `${dir}-${m.playerId}-${i}`,
-          player: { name: nameOfRecord(p.name, locale), slug: p.slug },
+          player: { name: displayPlayerName(p), slug: p.slug },
           other: other ? teamLabel(other, locale) : '',
           type: m.type,
         };
@@ -398,10 +421,17 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
       competitionDisplayName(primaryComp.name, locale))
     : (competitions[0]?.name ?? '');
   const subtitle = national
-    ? team.isWomen
-      ? msg.womenNationalTeam
-      : msg.nationalTeam
+    ? team.id === TEAM_IDS.BASQUE_COUNTRY
+      ? msg.regionalTeam
+      : team.isWomen
+        ? msg.womenNationalTeam
+        : msg.nationalTeam
     : [leagueName, team.venue?.city].filter(Boolean).join(' · ');
+  const { coach } = team;
+  const coachHref =
+    locale === 'ar' && team.id === TEAM_IDS.NANTES && coach
+      ? personHref(locale, 'coach', coachSlug(coach.name, coach.id))
+      : undefined;
 
   return {
     team: hubTeam,
@@ -422,10 +452,9 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     latestScorers,
     progress,
     details: {
-      coach: team.coach?.name ?? null,
-      captain: captainRef
-        ? { name: nameOfRecord(captainRef.name, locale), slug: captainRef.slug }
-        : null,
+      coach: coach?.name ?? null,
+      coachHref,
+      captain: captainRef ? { name: displayPlayerName(captainRef), slug: captainRef.slug } : null,
       venue: team.venue?.name ?? null,
       founded: team.founded,
     },

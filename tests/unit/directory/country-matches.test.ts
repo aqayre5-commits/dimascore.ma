@@ -174,4 +174,26 @@ describe('Morocco directory matches', () => {
     );
     expect(html).toMatch(/<time[^>]*><bdi>22:05<\/bdi><\/time>/);
   });
+
+  it('renders the standard match card for a fixture previously listed in the TV guide', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(CountryDirectoryMatchCard, {
+          locale: 'en',
+          fixture: {
+            ...fixture,
+            id: 1651752,
+            kickoffAt: new Date('2026-12-06T20:00:00Z'),
+            statusCode: 'FT',
+          },
+        }),
+      ),
+    );
+    expect(html).toContain('class="country-match-card"');
+    expect(html).toContain('href="/en/match/fus-rabat-vs-ittihad-tanger-1651752"');
+    expect(html).toContain('class="country-match-chevron"');
+    expect(html.match(/<a\b/g)).toHaveLength(1);
+  });
 });

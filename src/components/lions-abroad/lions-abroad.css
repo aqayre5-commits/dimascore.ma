@@ -1,0 +1,341 @@
+.lions-abroad {
+  padding-inline: clamp(14px, 1.6vi, 22px);
+}
+
+.lions-abroad > nav {
+  padding: 0;
+  margin-block-end: 8px;
+}
+
+.lions-abroad > nav a[href$='/country/morocco'] {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lions-abroad .lions-identity {
+  gap: 16px;
+  padding-block: 12px 20px;
+}
+
+.lions-identity .lions-flag {
+  inline-size: clamp(56px, 7vi, 88px);
+  block-size: auto;
+  flex: none;
+  border-radius: 2px;
+}
+
+.lions-abroad .pl-tab {
+  padding: 7px clamp(11px, 1.4vi, 20px);
+  border-block-end: 3px solid transparent;
+  font-size: clamp(13px, 1.4vi, 16px);
+}
+
+.lions-abroad .pl-tab[aria-selected='true'] {
+  color: var(--green);
+  border-block-end-color: currentColor;
+  font-weight: var(--ds-type-action-weight);
+}
+
+.lions-abroad h2 {
+  color: var(--ink);
+  font-size: clamp(18px, 1.6vi, 23px);
+  font-weight: var(--ds-type-section-weight);
+  line-height: 1.25;
+}
+
+.lions-abroad .lions-muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.lions-abroad .lions-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: var(--gutter);
+}
+
+.lions-overview > :is(section, aside) {
+  min-inline-size: 0;
+}
+
+.lions-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.lions-schedule {
+  display: grid;
+  gap: 14px;
+  margin-block-start: 12px;
+}
+
+.lions-day {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 620;
+  margin-block-end: 6px;
+}
+
+.lions-fixtures {
+  display: grid;
+  gap: 7px;
+}
+
+.lions-fixture {
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+}
+
+.lions-abroad .lions-match-link {
+  display: grid;
+  grid-template-columns: clamp(46px, 5.75vi, 60px) minmax(0, 1fr) minmax(0, 23%);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--card-radius) var(--card-radius) 0 0;
+}
+
+.lions-abroad .lions-match-link:hover {
+  background: var(--hover);
+}
+
+.lions-clock,
+.lions-competition {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.lions-clock.lions-live {
+  color: var(--live-ink);
+  font-weight: 700;
+}
+
+.lions-competition {
+  text-align: end;
+}
+
+.lions-teams {
+  display: grid;
+  gap: 4px;
+  font-size: var(--row-size);
+  font-weight: var(--ds-type-row-weight);
+}
+
+.lions-teams > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-inline-size: 0;
+}
+
+.lions-teams bdi,
+.lions-performance-body {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.lions-teams .lions-team-mark {
+  inline-size: 22px;
+  block-size: 22px;
+  flex: none;
+  object-fit: contain;
+}
+
+.lions-teams strong {
+  margin-inline-start: auto;
+}
+
+.lions-fixture-players {
+  border-block-start: 1px solid var(--line);
+  padding-block: 2px;
+  padding-inline: 10px;
+  padding-inline-start: calc(18px + clamp(46px, 5.75vi, 60px));
+}
+
+.lions-fixture-players > li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.lions-fixture-players .lions-tracked-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 34px;
+  color: var(--green);
+  font-weight: var(--ds-type-action-weight);
+}
+
+.lions-abroad :is(.lions-affiliation, .lions-ranking-club, .lions-performance-match) {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.lions-abroad
+  :is(
+    .lions-affiliation,
+    .lions-ranking-club,
+    .lions-performance-match,
+    .lions-person,
+    .lions-tracked-player,
+    .lions-action
+  ):is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lions-performances {
+  margin-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+.lions-performance {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(30%);
+  align-items: start;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.lions-performance-photo {
+  flex: none;
+  object-fit: contain;
+}
+
+.lions-performance-body {
+  min-inline-size: 0;
+}
+
+.lions-person {
+  font-weight: var(--ds-type-action-weight);
+}
+
+.lions-performance-match {
+  display: block;
+  margin-block-start: 4px;
+}
+
+.lions-contributions {
+  display: grid;
+  gap: 3px;
+  max-inline-size: 95px;
+  text-align: end;
+  color: var(--green);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.lions-abroad .lions-action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 42px;
+  color: var(--green);
+  font-size: 0.875rem;
+  font-weight: var(--ds-type-action-weight);
+}
+
+.lions-abroad .lions-recent {
+  max-inline-size: 720px;
+}
+
+.lions-leaders .lions-rank {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.lions-rank select {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding-inline: 7px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.lions-rankings {
+  inline-size: 100%;
+  margin-block-start: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+}
+
+.lions-rankings :is(th, td) {
+  padding: 8px;
+  border-block-end: 1px solid var(--line);
+  text-align: end;
+}
+
+.lions-rankings thead th {
+  color: var(--muted);
+  background: var(--hover);
+  font-weight: 600;
+}
+
+.lions-rankings tr > :first-child {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.lions-ranking-club {
+  display: block;
+  font-weight: 400;
+}
+
+.lions-faq {
+  margin-block-start: 24px;
+  border-block-start: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.lions-abroad .lions-faq summary {
+  min-block-size: 44px;
+  padding-block: 12px;
+}
+
+.lions-faq dl > div {
+  margin-block-end: 12px;
+}
+
+.lions-faq dt {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+@container public-content (max-width: 680px) {
+  .lions-abroad .lions-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container public-content (max-width: 460px) {
+  .lions-competition {
+    font-size: 0.75rem;
+  }
+
+  .lions-fixture-players .lions-tracked-player {
+    min-block-size: 44px;
+  }
+
+  .lions-rankings :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  .lions-rankings .lions-extra-metric {
+    display: none;
+  }
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import { playerHref } from '@/lib/seo/person-paths';
+
 import { teamHref } from '@/lib/team/hub-paths';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -103,7 +105,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
         player.name['en'] ??
         [player.firstname, player.lastname].filter(Boolean).join(' ') ??
         '—';
-      flatItems.push({ href: `/${locale}/joueur/${player.slug}`, label: name });
+      flatItems.push({ href: playerHref(locale, player.slug), label: name });
     }
     for (const comp of results.competitions) {
       // Canonical URL by id; skip competitions with no real page (must match the render below
@@ -250,7 +252,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                     <ResultRow
                       key={`player-${player.id}`}
                       active={idx === activeIndex}
-                      onClick={() => navigate(`/${locale}/joueur/${player.slug}`)}
+                      onClick={() => navigate(playerHref(locale, player.slug))}
                     >
                       <PlayerPhoto
                         src={player.photoUrl}

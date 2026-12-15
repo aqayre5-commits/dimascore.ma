@@ -18,8 +18,7 @@ export async function CountriesDirectoryHeader({ locale }: { locale: Locale }) {
       </nav>
       <header className="pl-identity country-identity country-index-identity">
         <div>
-          <h1>{title}</h1>
-          <p className="byline">{t('countriesDescription')}</p>
+          <h1>{t('directoryHeading')}</h1>
         </div>
       </header>
     </>

@@ -1,5 +1,6 @@
 'use client';
 
+import { playerHref } from '@/lib/seo/person-paths';
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -207,7 +208,7 @@ export function CompetitionFavourites({ groups }: { groups: RailGroup[] }) {
           <h2 className="competition-rail-group-heading">{t('players')}</h2>
           <ul>
             {savedPlayers.map((player) => {
-              const href = `/${locale}/joueur/${encodeURIComponent(player.slug ?? String(player.id))}`;
+              const href = playerHref(locale, player.slug ?? String(player.id));
               return (
                 <li key={player.id}>
                   <IntentLink

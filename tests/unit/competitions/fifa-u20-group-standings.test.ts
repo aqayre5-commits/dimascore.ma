@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { verifiedFifaU20GroupStandings } from '@/lib/competitions/fifa-u20-group-standings';
 import type { TeamSnapshot } from '@/lib/db/queries-hydrate';
+import { competitionRoundSlugs } from '@/lib/seo/competition-rounds';
 
 const groups = [
   'JP2EG0 CL2NZ1 EG1NZ2 CL0JP2 NZ0JP3 EG2CL1',
@@ -67,5 +68,28 @@ describe('verified FIFA U-20 World Cup archive standings', () => {
     expect(verifiedFifaU20GroupStandings(490, 2025, fixtures.slice(1))).toEqual([]);
     expect(verifiedFifaU20GroupStandings(490, 2027, fixtures)).toEqual([]);
     expect(verifiedFifaU20GroupStandings(538, 2025, fixtures)).toEqual([]);
+  });
+
+  it('makes the six verified group tables and best-thirds stage available as round URLs', () => {
+    const groupLabels = verifiedFifaU20GroupStandings(490, 2025, fixtures).map(
+      (row) => row.groupLabel,
+    );
+    const { available, indexable } = competitionRoundSlugs(490, 2025, {
+      type: 'Cup',
+      rounds: [],
+      groupLabels,
+    });
+    for (const slug of [
+      'group-a',
+      'group-b',
+      'group-c',
+      'group-d',
+      'group-e',
+      'group-f',
+      'best-thirds',
+    ]) {
+      expect(available.has(slug)).toBe(true);
+      expect(indexable.has(slug)).toBe(false);
+    }
   });
 });

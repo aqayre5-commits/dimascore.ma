@@ -121,22 +121,65 @@ describe('ApiFootballAdapter normalization', () => {
   });
 
   it.each([
-    ['/fixtures', () => adapter.getFixturesWithDetails({ ids: [1050001] }), { plan: 'refusal' }],
-    ['/fixtures/players', () => adapter.getFixturePlayers({ fixture: 1050001 }), ['refusal']],
+    [
+      '/fixtures',
+      () => adapter.getFixturesWithDetails({ ids: [1050001] }),
+      { plan: 'refusal' },
+      ' (plan)',
+      undefined,
+    ],
+    [
+      '/fixtures',
+      () => adapter.getFixturesWithDetails({ ids: [1050001] }),
+      { requests: 'limit' },
+      ' (requests)',
+      429,
+    ],
+    [
+      '/fixtures/players',
+      () => adapter.getFixturePlayers({ fixture: 1050001 }),
+      ['refusal'],
+      '',
+      undefined,
+    ],
   ] as const)(
     'rejects a provider error envelope for %s and accepts empty data',
-    async (endpoint, get, errors) => {
+    async (endpoint, get, errors, suffix, statusCode) => {
       const url = `https://v3.football.api-sports.io${endpoint}`;
       server.use(http.get(url, () => HttpResponse.json({ errors, response: [] })));
       await expect(get()).rejects.toMatchObject({
         name: 'ApiFootballError',
-        message: `API-Football reported an error for ${endpoint}`,
+        message: `API-Football reported an error for ${endpoint}${suffix}`,
         endpoint,
+        statusCode,
       });
       server.use(http.get(url, () => HttpResponse.json({ errors: [], response: [] })));
       await expect(get()).resolves.toEqual([]);
     },
   );
+
+  it('rejects a standings snapshot with a missing club ID', async () => {
+    server.use(
+      http.get('https://v3.football.api-sports.io/standings', () =>
+        HttpResponse.json({
+          errors: [],
+          response: [
+            {
+              league: {
+                id: 202,
+                season: 2026,
+                standings: [[{ rank: 3, points: 18, team: { id: null, name: 'Monastir' } }]],
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    await expect(adapter.getStandings({ league: 202, season: 2026 })).rejects.toMatchObject({
+      name: 'ApiFootballError',
+      endpoint: '/standings',
+    });
+  });
 
   it('getStandings normalizes standings shape', async () => {
     const standings = await adapter.getStandings({ league: LEAGUE_IDS.BOTOLA_PRO_1, season: 2025 });
@@ -150,6 +193,7 @@ describe('ApiFootballAdapter normalization', () => {
   it('getPlayers normalizes player statistics', async () => {
     const players = await adapter.getPlayers({ league: LEAGUE_IDS.BOTOLA_PRO_1, season: 2025 });
     expect(players[0].player.name).toBe('Ayoub Jabrane');
+    expect(players[0].statistics[0].games.appearances).toBe(20);
     expect(players[0].statistics[0].goals).toHaveProperty('total');
     expect(players[0].statistics[0].goals).toHaveProperty('assists');
   });

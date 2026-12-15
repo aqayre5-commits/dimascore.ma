@@ -1,23 +1,24 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import type { ReactElement } from 'react';
-import { locales, type Locale } from '@/lib/i18n/config';
+import { Suspense, type ReactElement } from 'react';
+import { locales } from '@/lib/i18n/config';
 import { kindOfSegment, tabOfSegment } from '@/lib/team/hub-paths';
+import type { TeamMatchSearchParams } from '@/lib/team/match-filters';
 import { TeamHubPage, teamHubMetadata, type TeamHubRoute } from '@/lib/team/team-hub-page';
 
 export interface HubRouteParams {
   params: Promise<{ locale: string; slug: string; tab?: string[] }>;
+  searchParams?: Promise<TeamMatchSearchParams>;
 }
 
 /**
- * One implementation behind the localised folders (club, national-team and selection).
- * The folder's segment must be the one of the request's locale and the tab segment one
- * of that locale's tabs; anything else is a 404.
+ * One renderer behind the team folders. Middleware resolves legacy paths and tab names
+ * to this renderer's shared tab segments.
  */
 async function resolve(segment: string, { params }: HubRouteParams) {
   const { locale, slug, tab } = await params;
   if (!(locales as readonly string[]).includes(locale)) notFound();
-  const kind = kindOfSegment(locale as Locale, segment);
+  const kind = kindOfSegment(segment);
   if (!kind || (tab && tab.length > 1)) notFound();
   // Optional catch-all params can arrive percent-encoded on a streamed request.
   let teamSlug: string;
@@ -28,7 +29,7 @@ async function resolve(segment: string, { params }: HubRouteParams) {
   } catch {
     notFound();
   }
-  const tabKey = tabOfSegment(locale as Locale, tabSegment);
+  const tabKey = tabOfSegment('en', tabSegment);
   if (!tabKey) notFound();
   const route: TeamHubRoute = { kind, tab: tabKey };
   return { locale, teamSlug, route };
@@ -41,5 +42,17 @@ export async function hubRouteMetadata(segment: string, p: HubRouteParams): Prom
 
 export async function HubRoutePage(segment: string, p: HubRouteParams): Promise<ReactElement> {
   const { locale, teamSlug, route } = await resolve(segment, p);
+  if (route.kind === 'club' && route.tab === 'matches' && p.searchParams) {
+    return (
+      <Suspense fallback={null}>
+        <TeamHubPage
+          locale={locale}
+          teamSlug={teamSlug}
+          route={route}
+          searchParams={p.searchParams}
+        />
+      </Suspense>
+    );
+  }
   return TeamHubPage({ locale, teamSlug, route });
 }

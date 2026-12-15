@@ -63,14 +63,17 @@ import {
   isValidLeagueEntry,
 } from './validators';
 
-function assertFixtureResponse(
+function assertProviderResponse(
   errors: ApiResponse<unknown>['errors'],
-  endpoint: '/fixtures' | '/fixtures/players',
+  endpoint: '/fixtures' | '/fixtures/players' | '/standings',
 ) {
-  if (errors && Object.keys(errors).length > 0) {
+  const keys = Object.keys(errors ?? {});
+  if (keys.length > 0) {
+    const categories = keys.filter((key) => /^[a-z][a-z_]{0,24}$/i.test(key));
+    const quotaExceeded = categories.some((key) => /^(requests|rate_?limit|quota)$/i.test(key));
     throw new ApiFootballError(
-      `API-Football reported an error for ${endpoint}`,
-      undefined,
+      `API-Football reported an error for ${endpoint}${categories.length ? ` (${categories.join(', ')})` : ''}`,
+      quotaExceeded ? 429 : undefined,
       endpoint,
     );
   }
@@ -249,6 +252,7 @@ function normalizeFixturePlayer(raw: RawFixturePlayerEntry): NormalizedFixturePl
 
 function normalizeStandingRow(raw: RawStandingRow) {
   return {
+    providerUpdatedAt: raw.update ?? null,
     rank: raw.rank,
     team: raw.team,
     points: raw.points,
@@ -284,7 +288,7 @@ function normalizePlayerStatistics(raw: RawPlayerEntry): NormalizedPlayerStatist
       team: s.team,
       league: { id: s.league.id, name: s.league.name, season: s.league.season },
       games: {
-        appearances: s.games.appearances,
+        appearances: s.games.appearences ?? s.games.appearances ?? null,
         minutes: s.games.minutes,
         position: s.games.position,
         rating: s.games.rating,
@@ -474,7 +478,7 @@ export class ApiFootballAdapter implements DataProvider {
   async getFixturesWithDetails(params: { ids: number[] }): Promise<NormalizedFixtureWithDetails[]> {
     if (params.ids.length === 0) return [];
     const res = await endpoints.fetchFixtures({ ids: params.ids.join('-') });
-    assertFixtureResponse(res.errors, '/fixtures');
+    assertProviderResponse(res.errors, '/fixtures');
     const valid = filterValid(res.response, isValidFixtureEntry, 'fixtures-ids');
     return valid.map((raw) => ({
       id: raw.fixture.id,
@@ -519,15 +523,28 @@ export class ApiFootballAdapter implements DataProvider {
 
   async getFixturePlayers(params: { fixture: number }): Promise<NormalizedFixturePlayer[]> {
     const res = await endpoints.fetchFixturePlayers(params);
-    assertFixtureResponse(res.errors, '/fixtures/players');
+    assertProviderResponse(res.errors, '/fixtures/players');
     return res.response.map(normalizeFixturePlayer);
   }
 
   async getStandings(params: { league: number; season: number }): Promise<NormalizedStandings> {
     const res = await endpoints.fetchStandings(params);
-    const valid = filterValid(res.response, isValidStandingsEntry, 'standings');
-    if (valid.length === 0) return [];
-    return valid[0].league.standings.map((group) => group.map(normalizeStandingRow));
+    assertProviderResponse(res.errors, '/standings');
+    if (Array.isArray(res.response) && res.response.length === 0) return [];
+    const snapshot = res.response?.[0];
+    if (
+      res.response?.length !== 1 ||
+      !isValidStandingsEntry(snapshot) ||
+      snapshot.league.id !== params.league ||
+      snapshot.league.season !== params.season
+    ) {
+      throw new ApiFootballError(
+        `Invalid API-Football standings snapshot for league ${params.league}, season ${params.season}`,
+        undefined,
+        '/standings',
+      );
+    }
+    return snapshot.league.standings.map((group) => group.map(normalizeStandingRow));
   }
 
   async getPlayers(params: {

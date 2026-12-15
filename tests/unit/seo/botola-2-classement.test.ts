@@ -13,8 +13,6 @@ import {
   botola2ClassementTableHash,
   botola2ClassementTableHashAliases,
   botola2CompetitionFixturesHref,
-  botola2CompetitionMetaDescription,
-  botola2CompetitionPageTitle,
   botola2CompetitionStandingsHref,
   botola2HeaderTeamsCount,
   botola2SeasonLabel,
@@ -29,12 +27,12 @@ const INVENTED_RULES_RE = /barrage|se qualifient pour|automatic promotion|يصع
 
 describe('botola 2 classement routes', () => {
   it('uses the canonical FR/EN/AR slugs', () => {
-    expect(botola2ClassementPath('fr')).toBe('/fr/classement-botola-2');
-    expect(botola2ClassementPath('en')).toBe('/en/botola-2-standings');
-    expect(botola2ClassementPath('ar')).toBe('/ar/classement-botola-2');
+    expect(botola2ClassementPath('fr')).toBe('/fr/football/maroc/botola-2/classement');
+    expect(botola2ClassementPath('en')).toBe('/en/football/morocco/botola-2/standings');
+    expect(botola2ClassementPath('ar')).toBe('/ar/كرة-القدم/المغرب/بطولة-القسم-الثاني/الترتيب');
   });
 
-  it('keeps the AR path on a Latin slug', () => {
+  it('keeps the Arabic renderer on its legacy Latin slug', () => {
     expect(BOTOLA_2_CLASSEMENT_SLUGS.ar).toBe(BOTOLA_2_CLASSEMENT_SLUGS.fr);
     expect(BOTOLA_2_CLASSEMENT_SLUGS.ar).toMatch(/^[a-z0-9-]+$/);
   });
@@ -48,23 +46,31 @@ describe('botola 2 classement routes', () => {
     expect(BOTOLA_2_COMPETITION_ID).toBe(201);
   });
 
-  it('maps hreflang with x-default to EN', () => {
+  it('maps hreflang with x-default to Arabic', () => {
     const languages = botola2ClassementHreflang('https://dimascore.ma');
-    expect(languages.fr).toBe('https://dimascore.ma/fr/classement-botola-2');
-    expect(languages.en).toBe('https://dimascore.ma/en/botola-2-standings');
-    expect(languages.ar).toBe('https://dimascore.ma/ar/classement-botola-2');
-    expect(languages['x-default']).toBe(languages.en);
+    expect(languages.fr).toBe('https://dimascore.ma/fr/football/maroc/botola-2/classement');
+    expect(languages.en).toBe('https://dimascore.ma/en/football/morocco/botola-2/standings');
+    expect(languages.ar).toBe(
+      'https://dimascore.ma/ar/كرة-القدم/المغرب/بطولة-القسم-الثاني/الترتيب',
+    );
+    expect(languages['x-default']).toBe(languages.ar);
   });
 
   it('rewrites language-switcher paths to the locale canonical', () => {
+    expect(rewriteBotola2ClassementPath('/en/leagues/morocco/botola-2/standings', 'fr')).toBe(
+      '/fr/football/maroc/botola-2/classement',
+    );
+    expect(rewriteBotola2ClassementPath('/fr/leagues/botola-2/standings', 'en')).toBe(
+      '/en/football/morocco/botola-2/standings',
+    );
     expect(rewriteBotola2ClassementPath('/fr/classement-botola-2', 'en')).toBe(
-      '/en/botola-2-standings',
+      '/en/football/morocco/botola-2/standings',
     );
     expect(rewriteBotola2ClassementPath('/en/botola-2-standings', 'ar')).toBe(
-      '/ar/classement-botola-2',
+      '/ar/كرة-القدم/المغرب/بطولة-القسم-الثاني/الترتيب',
     );
     expect(rewriteBotola2ClassementPath('/ar/classement-botola-2', 'fr')).toBe(
-      '/fr/classement-botola-2',
+      '/fr/football/maroc/botola-2/classement',
     );
     expect(isBotola2ClassementSlug('classement-botola-2')).toBe(true);
     expect(rewriteBotola2ClassementPath('/fr/classement-botola-pro', 'en')).toBeNull();
@@ -85,16 +91,16 @@ describe('botola 2 classement deep-link hashes', () => {
 
 describe('botola 2 classement hubs', () => {
   it('points Matchs/Classement at Botola 2 SoT and see-also at Pro only', () => {
-    expect(BOTOLA_2_COMPETITION_HUB.fr).toBe('/fr/competition/maroc/botola-2');
-    expect(BOTOLA_2_COMPETITION_HUB.en).toBe('/en/competition/morocco/botola-2');
-    expect(BOTOLA_2_COMPETITION_HUB.ar).toBe('/ar/competition/maroc/botola-2');
-    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/competition/maroc/botola-2#matchs');
-    expect(botola2CompetitionStandingsHref('en')).toBe(
-      '/en/competition/morocco/botola-2#standings',
+    expect(BOTOLA_2_COMPETITION_HUB.fr).toBe('/fr/football/maroc/botola-2');
+    expect(BOTOLA_2_COMPETITION_HUB.en).toBe('/en/football/morocco/botola-2');
+    expect(BOTOLA_2_COMPETITION_HUB.ar).toBe('/ar/كرة-القدم/المغرب/بطولة-القسم-الثاني');
+    expect(botola2CompetitionFixturesHref('fr')).toBe('/fr/football/maroc/botola-2/matchs');
+    expect(botola2CompetitionStandingsHref('en')).toBe('/en/football/morocco/botola-2/standings');
+    expect(botola2CompetitionFixturesHref('ar')).toBe(
+      '/ar/كرة-القدم/المغرب/بطولة-القسم-الثاني/المباريات',
     );
-    expect(botola2CompetitionFixturesHref('ar')).toBe('/ar/competition/maroc/botola-2#المباريات');
-    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/competition/maroc/botola-pro');
-    expect(botolaClassementPath('fr')).toBe('/fr/classement-botola-pro');
+    expect(BOTOLA_COMPETITION_HUB.fr).toBe('/fr/football/maroc/botola-pro');
+    expect(botolaClassementPath('fr')).toBe('/fr/football/maroc/botola-pro/classement');
   });
 });
 
@@ -160,31 +166,6 @@ describe('botola 2 classement copy (LANG-023)', () => {
     for (const pack of Object.values(packs)) {
       expect(Object.values(pack).join('\n')).not.toMatch(ODDS_UI_RE);
     }
-  });
-});
-
-describe('botola 2 competition hub meta (LANG-023)', () => {
-  it('uses locked FR/AR titles and appends the product season', () => {
-    expect(botola2CompetitionPageTitle('fr', null)).toBe('Botola 2 — classement, matchs et stats');
-    expect(botola2CompetitionPageTitle('fr', '2025/26')).toBe(
-      'Botola 2 2025/26 — classement, matchs et stats',
-    );
-    expect(botola2CompetitionPageTitle('ar', null)).toBe(
-      'القسم الثاني — الترتيب والمباريات والإحصائيات',
-    );
-    expect(botola2CompetitionPageTitle('ar', '2025/26')).toBe(
-      'القسم الثاني 2025/26 — الترتيب والمباريات والإحصائيات',
-    );
-    expect(botola2CompetitionPageTitle('en', '2025/26')).toBeNull();
-  });
-
-  it('does not put EN standings wording on FR/AR hub descriptions', () => {
-    expect(botola2CompetitionMetaDescription('fr', 'Botola 2 2025/26')).not.toMatch(
-      EN_STANDINGS_META_RE,
-    );
-    expect(botola2CompetitionMetaDescription('ar', 'القسم الثاني 2025/26')).not.toMatch(
-      EN_STANDINGS_META_RE,
-    );
   });
 });
 

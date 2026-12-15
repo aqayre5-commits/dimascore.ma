@@ -7,6 +7,8 @@
  * the first ingest. Do not treat them as live API-Football facts.
  */
 
+import { AFCON_U23_QUALIFYING_COMPETITION_ID, AFCON_U23_QUALIFYING_YEAR } from './afcon-u23-2027';
+
 export type CompetitionFormatKind =
   | 'league'
   | 'domestic-cup'
@@ -31,6 +33,7 @@ export interface EditionFormat {
   twoLeggedRounds?: string[];
   /** Every knockout round of the edition, qualifying rounds and final included, is two legs. */
   allRoundsTwoLegged?: boolean;
+  awayGoals?: boolean;
   thirdPlaceMatch?: boolean;
   groups?: { count: number; size: number };
   /** Best third-placed sides that go through (0 / absent: none, so no best-thirds stage). */
@@ -487,6 +490,13 @@ const FORMATS: EditionFormat[] = [
     seasonYear: 'default',
     kind: 'finals-tournament',
     unverified: ['group count, thirds, third-place match'],
+  },
+  {
+    competitionId: AFCON_U23_QUALIFYING_COMPETITION_ID,
+    seasonYear: AFCON_U23_QUALIFYING_YEAR,
+    kind: 'qualifiers',
+    allRoundsTwoLegged: true,
+    awayGoals: true,
   },
   { competitionId: 953, seasonYear: 'default', kind: 'qualifiers' },
 ];

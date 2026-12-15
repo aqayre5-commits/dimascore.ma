@@ -1,8 +1,26 @@
 import type { LogoStatus } from './status';
 import { providerTeamId, resolveTeamLogo } from '@/lib/constants/team-logos';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 
 const PROVIDER_FLAGS = 'https://media.api-sports.io/flags/';
-const LOCAL_FLAGS = new Set(['ba', 'bq', 'dz', 'gb-eng', 'ma', 'mq', 'nc']);
+const LOCAL_FLAGS = new Set([
+  'ae',
+  'ba',
+  'bq',
+  'de',
+  'dz',
+  'eg',
+  'es',
+  'fr',
+  'gb-eng',
+  'it',
+  'ma',
+  'mq',
+  'nc',
+  'sa',
+  'tn',
+  'tr',
+]);
 
 // Verified national sides whose provider record lacks or misidentifies the country.
 const NATIONAL_COUNTRY_OVERRIDES: Readonly<Partial<Record<number, string>>> = {
@@ -177,12 +195,11 @@ export function flagImageSrc({
   isNational,
   logoStatus,
 }: FlagImageInput): string | null {
-  const nationalCountry = nationalFlagCountry(
-    teamId ?? providerTeamId(logoUrl),
-    isNational,
-    countryCode,
-  );
-  if (nationalCountry || isNational) return countryFlagSrc(nationalCountry);
+  const id = teamId ?? providerTeamId(logoUrl);
+  const nationalCountry = nationalFlagCountry(id, isNational, countryCode);
+  if (id !== TEAM_IDS.BASQUE_COUNTRY && (nationalCountry || isNational)) {
+    return countryFlagSrc(nationalCountry);
+  }
   const crest = resolveTeamLogo(teamId, logoUrl ?? null, logoStatus);
   return crest ?? (isNational == null ? countryFlagSrc(countryCode) : null);
 }

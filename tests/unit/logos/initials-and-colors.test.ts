@@ -159,6 +159,13 @@ describe('national-team flags', () => {
         isNational: false,
         logoUrl: 'https://media.api-sports.io/football/teams/27551.png',
       }),
-    ).toBe('https://media.api-sports.io/flags/eg.svg');
+    ).toBe('/flags/eg.svg');
+  });
+
+  it('keeps the Basque regional crest on the representative team page', () => {
+    const crest = 'https://media.api-sports.io/football/teams/23263.png';
+    expect(
+      flagImageSrc({ teamId: 23263, isNational: true, countryCode: 'ES', logoUrl: crest }),
+    ).toBe(crest);
   });
 });

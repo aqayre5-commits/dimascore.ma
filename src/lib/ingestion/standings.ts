@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import type { DataProvider } from '@/lib/data/provider';
 import type { NormalizedStandingEntry } from '@/lib/data/types';
+import { expectedProviderStandingsTeams } from '@/lib/standings/provider-snapshot';
 import * as schema from '@/lib/db/schema';
 import type { SyncStats } from './types';
 
@@ -29,6 +30,10 @@ export function mapStandingToInsert(
     goalDiff: entry.goalsDiff,
     form: entry.form,
     description: entry.description,
+    providerUpdatedAt:
+      entry.providerUpdatedAt && Number.isFinite(Date.parse(entry.providerUpdatedAt))
+        ? new Date(entry.providerUpdatedAt)
+        : null,
   };
 }
 
@@ -86,13 +91,26 @@ export async function syncStandings(
     .from(schema.standings)
     .where(edition);
   const teams = new Set(rows.map((row) => row.teamId));
+  const expectedTeams = expectedProviderStandingsTeams(params.leagueId);
+  if (
+    expectedTeams &&
+    params.season === 2026 &&
+    (groups.length !== 1 || incoming.length !== expectedTeams || teams.size !== expectedTeams)
+  ) {
+    throw new Error(
+      `Incomplete standings snapshot for league ${params.leagueId}, season ${params.season}`,
+    );
+  }
   if (existing.some((row) => row.teamId != null && !teams.has(row.teamId))) {
     throw new Error('Standings response is missing teams from the previous snapshot');
   }
-  // Neon HTTP batches execute in one transaction. Readers never see a deleted or half-written table.
+  // Record provenance only on this validated provider write, never on synthetic or legacy rows.
+  const observedAt = new Date();
   await db.batch([
     db.delete(schema.standings).where(edition),
-    db.insert(schema.standings).values(rows),
+    db
+      .insert(schema.standings)
+      .values(rows.map((row) => ({ ...row, providerObservedAt: observedAt }))),
   ]);
   return { inserted: 0, updated: rows.length };
 }

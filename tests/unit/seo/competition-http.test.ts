@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
 import { competitionAlternates, rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
-import { competitionRoundSlugs } from '@/lib/seo/competition-rounds';
+import { competitionFixtureRoundSlug, competitionRoundSlugs } from '@/lib/seo/competition-rounds';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 
 const year = (value: number, isCurrent = false) => ({ year: value, fixtureCount: 42, isCurrent });
 const loadSeasons = async (id: number) => ({
@@ -15,8 +16,14 @@ const loadSeasons = async (id: number) => ({
     year(2026, id !== 922),
   ],
 });
+const leagueIds = new Set<number>([
+  LEAGUE_IDS.BOTOLA_PRO_1,
+  LEAGUE_IDS.BOTOLA_2,
+  LEAGUE_IDS.ALGERIA_LIGUE_1,
+  LEAGUE_IDS.TUNISIA_LIGUE_1,
+]);
 const loadRounds = async (id: number) => ({
-  type: id === 200 ? 'League' : 'Cup',
+  type: leagueIds.has(id) ? 'League' : 'Cup',
   groupLabels: ['Group Stage - Group A', 'Group B'],
   rounds: [
     { round: 'Quarter-finals', roundNumber: null },
@@ -26,12 +33,95 @@ const loadRounds = async (id: number) => ({
 const resolve = (path: string, query = '') =>
   resolveCompetitionRequest(path, new URLSearchParams(query), loadSeasons, loadRounds);
 
-const BOTOLA = '/en/competition/morocco/botola-pro';
-const UCL = '/en/competition/uefa/champions-league';
+const BOTOLA = '/en/football/morocco/botola-pro';
+const BOTOLA_AR = '/ar/كرة-القدم/المغرب/البطولة-الاحترافية';
+const BOTOLA_FR = '/fr/football/maroc/botola-pro';
+const localizedHubs = {
+  'botola-2': {
+    ar: '/ar/كرة-القدم/المغرب/بطولة-القسم-الثاني',
+    fr: '/fr/football/maroc/botola-2',
+    en: '/en/football/morocco/botola-2',
+  },
+  'algeria-ligue-1': {
+    ar: '/ar/كرة-القدم/الجزائر/الدوري-الجزائري',
+    fr: '/fr/football/algerie/ligue-1-algerie',
+    en: '/en/football/algeria/algeria-ligue-1',
+  },
+  'tunisia-ligue-1': {
+    ar: '/ar/كرة-القدم/تونس/الدوري-التونسي',
+    fr: '/fr/football/tunisie/ligue-1-tunisie',
+    en: '/en/football/tunisia/tunisia-ligue-1',
+  },
+};
+const regionalSuffix = (suffix: string, locale: 'ar' | 'fr' | 'en') =>
+  suffix.replace(
+    /\b(fixtures|standings|stats|round|tracker)\b/,
+    (segment) =>
+      ({
+        fixtures: { ar: 'المباريات', fr: 'matchs', en: 'fixtures' },
+        standings: { ar: 'الترتيب', fr: 'classement', en: 'standings' },
+        stats: { ar: 'الإحصائيات', fr: 'statistiques', en: 'stats' },
+        round: { ar: 'الجولة', fr: 'journee', en: 'round' },
+        tracker: { ar: 'تطور-ترتيب-البطولة', fr: 'evolution-du-classement', en: 'tracker' },
+      })[segment as 'fixtures' | 'standings' | 'stats' | 'round' | 'tracker'][locale],
+  );
+
+const UCL = '/en/competition/europe/uefa-champions-league';
+
+describe('2027 AFCON U23 qualifying links', () => {
+  const loadQualifierSeasons = async () => ({
+    currentSeasonYear: 2027,
+    availableSeasons: [{ ...year(2027, true), startDate: '2026-09-20', endDate: '2027-03-30' }],
+  });
+  const loadQualifierRounds = async () => ({
+    type: 'Cup',
+    groupLabels: [],
+    rounds: ['Quarter-finals', 'Semi-finals', 'Final'].map((round) => ({
+      round,
+      roundNumber: null,
+    })),
+  });
+
+  it.each(['ar', 'fr', 'en'])(
+    'retains round links as direct localized redirects in %s',
+    async (locale) => {
+      const base = `/${locale}/competition/africa/afcon-u23`;
+      const resolveRound = (path: string) =>
+        resolveCompetitionRequest(
+          path,
+          new URLSearchParams(),
+          loadQualifierSeasons,
+          loadQualifierRounds,
+        );
+      for (const [legacy, ordinal] of [
+        ['quarter-finals', '1st'],
+        ['semi-finals', '2nd'],
+        ['final', '3rd'],
+      ]) {
+        const target = `${base}/round/${ordinal}-qualifying-round`;
+        expect(await resolveRound(`${base}/round/${legacy}`)).toEqual({
+          kind: 'redirect',
+          pathname: target,
+          dropSeasonQuery: false,
+          status: 308,
+        });
+        expect(await resolveRound(target)).toBeNull();
+      }
+      expect(await resolveRound(`${base}/round/group-a`)).toEqual({ kind: 'missing' });
+      expect(await resolveRound(`${base}/bracket`)).toBeNull();
+    },
+  );
+});
 
 describe('competition routing before streaming', () => {
   it.each([
     '/en/competition/dummy/botola-pro',
+    '/en/leagues/morocco/premier-league',
+    '/en/competition/england/la-liga/fixtures',
+    '/en/competition/spain/fa-cup',
+    '/en/competition/england/fa-cup/bracket',
+    '/en/competition/tunisia/algeria-ligue-1',
+    '/en/competition/algeria/tunisia-ligue-1',
     '/en/competition/morocco/not-a-league',
     '/en/competition/morocco/botola-pro/unpublished-section',
     '/en/competition/morocco/botola-pro/2024/round',
@@ -39,14 +129,255 @@ describe('competition routing before streaming', () => {
     '/en/competition/morocco/botola-pro/2024/round/11',
     '/en/competition/morocco/botola-pro/bracket',
     '/en/competition/uefa/champions-league/2031',
+    '/en/competition/africa/uefa-champions-league',
+    '/en/competition/europe/caf-champions-league/2025/bracket',
     '/en/competition/uefa/champions-league/2023/round/knockout-play-offs',
   ])('rejects %s with an HTTP-level missing result', async (path) => {
     expect(await resolve(path)).toEqual({ kind: 'missing' });
   });
 
+  it('sends the previous Botola hub to the localized URL and preserves historic seasons', async () => {
+    const legacy = '/ar/competition/maroc/botola-pro';
+    const localized = BOTOLA_AR;
+    expect(await resolve(legacy)).toEqual({
+      kind: 'redirect',
+      pathname: localized,
+      dropSeasonQuery: false,
+      status: 301,
+    });
+    expect(await resolve(encodeURI(localized))).toBeNull();
+    expect(await resolve(`${legacy}/2024`)).toMatchObject({
+      pathname: `${localized}/2024`,
+      status: 301,
+    });
+    expect(rewriteCompetitionPath(encodeURI(localized), 'en')).toBe(BOTOLA);
+  });
+
+  it.each(['ar', 'fr', 'en'] as const)(
+    'migrates the published Morocco competition families in %s',
+    async (locale) => {
+      const bases = [
+        [
+          'leagues/botola-2',
+          'competition/morocco/botola-2',
+          [
+            '',
+            '/fixtures',
+            '/standings',
+            '/stats',
+            '/2024',
+            '/2024/round/9',
+            '/2026/round/9',
+            '/round/9',
+          ],
+        ],
+        [
+          'competitions/coupe-du-trone',
+          'competition/morocco/coupe-du-trone',
+          ['', '/2024', '/2024/round/quarter-finals'],
+        ],
+      ] as const;
+      for (const [oldBase, newBase, suffixes] of bases) {
+        for (const suffix of suffixes) {
+          const before = `/${locale}/${oldBase}${suffix}`;
+          const final =
+            oldBase === 'leagues/botola-2'
+              ? localizedHubs['botola-2'][locale] + regionalSuffix(suffix, locale)
+              : `/${locale}/${newBase}${suffix}`;
+          expect(await resolve(before)).toEqual({
+            kind: 'redirect',
+            pathname: final,
+            dropSeasonQuery: false,
+            status: 308,
+          });
+          expect(await resolve(final)).toBeNull();
+        }
+      }
+    },
+  );
+
+  it.each([
+    [BOTOLA_AR, 'المباريات', 'الترتيب', 'الإحصائيات', 'الجولة', 'تطور-ترتيب-البطولة'],
+    [BOTOLA_FR, 'matchs', 'classement', 'statistiques', 'journee', 'evolution-du-classement'],
+    [BOTOLA, 'fixtures', 'standings', 'stats', 'round', 'tracker'],
+  ])(
+    'migrates previous Botola paths directly to %s',
+    async (hub, fixtures, table, stats, round, tracker) => {
+      const locale = hub.slice(0, 3);
+      const paths = [
+        ['', ''],
+        ['/fixtures', `/${fixtures}`],
+        ['/standings', `/${table}`],
+        ['/stats', `/${stats}`],
+        ['/tracker', `/${tracker}`],
+        ['/2024', '/2024'],
+        ['/2024/fixtures', `/2024/${fixtures}`],
+        ['/2026', '/2026'],
+        ['/2026/round/9', `/2026/${round}/9`],
+      ];
+      for (const [previous, current] of paths) {
+        const canonical = `${hub}${current}`;
+        for (const prefix of ['/leagues/botola-pro', '/football/morocco/botola-pro']) {
+          const alias = `${locale}${prefix}${previous}`;
+          if (alias === canonical) continue;
+          expect(await resolve(alias)).toEqual({
+            kind: 'redirect',
+            pathname: canonical,
+            dropSeasonQuery: false,
+            status: 301,
+          });
+        }
+        expect(await resolve(encodeURI(canonical))).toBeNull();
+      }
+    },
+  );
+
+  it('handles a recorded ISO-code alias and season queries without following another alias', async () => {
+    expect(await resolve('/ar/competition/ma/botola-2')).toMatchObject({
+      pathname: '/ar/كرة-القدم/المغرب/بطولة-القسم-الثاني',
+      status: 308,
+    });
+    const archive = '/fr/football/maroc/botola-2/2025/classement';
+    expect(await resolve('/fr/leagues/botola-2/standings', 'season=2025&utm=archive')).toEqual({
+      kind: 'redirect',
+      pathname: archive,
+      dropSeasonQuery: true,
+      status: 308,
+    });
+    expect(await resolve(archive, 'utm=archive')).toBeNull();
+    const currentTable = `${BOTOLA_AR}/الترتيب`;
+    expect(await resolve('/ar/leagues/botola-pro/2026/standings')).toEqual({
+      kind: 'redirect',
+      pathname: currentTable,
+      dropSeasonQuery: false,
+      status: 307,
+    });
+    expect(await resolve(currentTable)).toBeNull();
+  });
+
+  it.each(['ar', 'fr', 'en'] as const)(
+    'migrates the Algerian and Tunisian leagues and all their published section routes in %s',
+    async (locale) => {
+      for (const [country, slug] of [
+        ['algeria', 'algeria-ligue-1'],
+        ['tunisia', 'tunisia-ligue-1'],
+      ] as const) {
+        const oldHub = `/${locale}/leagues/${slug}`;
+        const newHub = localizedHubs[slug][locale];
+        for (const suffix of [
+          '',
+          '/fixtures',
+          '/standings',
+          '/stats',
+          '/tracker',
+          '/2024',
+          '/2024/stats',
+          '/2024/round/9',
+          '/2026/round/9',
+          '/round/9',
+          '/opengraph-image-i9zysm',
+        ]) {
+          for (const previous of [oldHub, `/${locale}/leagues/${country}/${slug}`]) {
+            expect(await resolve(`${previous}${suffix}`)).toEqual({
+              kind: 'redirect',
+              pathname: newHub + regionalSuffix(suffix, locale),
+              dropSeasonQuery: false,
+              status: suffix === '/tracker' ? 301 : 308,
+            });
+          }
+          expect(await resolve(newHub + regionalSuffix(suffix, locale))).toBeNull();
+        }
+        expect(await resolve(`${oldHub}/standings`, 'season=2025&scope=away')).toEqual({
+          kind: 'redirect',
+          pathname: newHub + regionalSuffix('/2025/standings', locale),
+          dropSeasonQuery: true,
+          status: 308,
+        });
+        expect(
+          await resolve(newHub + regionalSuffix('/2025/standings', locale), 'scope=away'),
+        ).toBeNull();
+        expect(await resolve(`${oldHub}/2026/fixtures`)).toMatchObject({
+          pathname: newHub + regionalSuffix('/fixtures', locale),
+          status: 307,
+        });
+      }
+    },
+  );
+
+  it.each([
+    ['en', 'dz/algeria-ligue-1', 'algeria-ligue-1'],
+    ['fr', 'algerie/ligue-1-algerie', 'algeria-ligue-1'],
+    ['ar', 'الجزائر/الدوري-الجزائري', 'algeria-ligue-1'],
+    ['en', 'tn/tunisia-ligue-1', 'tunisia-ligue-1'],
+    ['fr', 'tunisie/ligue-1-tunisie', 'tunisia-ligue-1'],
+    ['ar', 'تونس/الدوري-التونسي', 'tunisia-ligue-1'],
+  ] as const)(
+    'resolves old %s competition names to the final league and round',
+    async (locale, old, next) => {
+      const target = localizedHubs[next][locale] + regionalSuffix('/2025/round/9', locale);
+      expect(await resolve(encodeURI(`/${locale}/competition/${old}/2025/round/09`))).toEqual({
+        kind: 'redirect',
+        pathname: target,
+        dropSeasonQuery: false,
+        status: 308,
+      });
+      expect(await resolve(target)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['en', 'england/fa-cup', 'gb-eng/fa-cup'],
+    ['fr', 'spain/copa-del-rey', 'espagne/coupe-du-roi'],
+    ['ar', 'england/fa-cup', 'إنجلترا/كأس-إنجلترا'],
+  ])('migrates cup rounds and tab aliases in one hop in %s', async (locale, canonical, legacy) => {
+    const final = `/${locale}/competition/${canonical}`;
+    const slug = canonical.split('/')[1];
+    for (const alias of [`/${locale}/competitions/${slug}`, `/${locale}/competition/${legacy}`]) {
+      expect(await resolve(alias)).toMatchObject({ pathname: final, status: 308 });
+      expect(await resolve(`${alias}/stats`)).toMatchObject({ pathname: final, status: 301 });
+      expect(await resolve(`${alias}/2024/round/quarter-finals`)).toMatchObject({
+        pathname: `${final}/2024/round/quarter-finals`,
+        status: 308,
+      });
+      expect(await resolve(`${alias}/fixtures`, 'season=2024&ref=cup')).toEqual({
+        kind: 'redirect',
+        pathname: `${final}/2024`,
+        dropSeasonQuery: true,
+        status: 308,
+      });
+    }
+    expect(await resolve(final)).toBeNull();
+    expect(await resolve(`${final}/2024/round/quarter-finals`)).toBeNull();
+    expect(await resolve(`${final}/2024`, 'ref=cup')).toBeNull();
+  });
+
   it('validates the archive and keeps the explicit current edition available across its rollover', async () => {
     expect(await resolve(`${BOTOLA}/2024/round/9`)).toBeNull();
     expect(await resolve(`${BOTOLA}/2026`)).toBeNull();
+  });
+
+  it('moves fixed Botola 2026 rounds permanently and keeps the seasonless route flexible', async () => {
+    const target = `${BOTOLA_AR}/2026/الجولة/9`;
+    expect(await resolve('/ar/competition/maroc/botola-pro/2026/round/09')).toEqual({
+      kind: 'redirect',
+      pathname: target,
+      dropSeasonQuery: false,
+      status: 301,
+    });
+    expect(await resolve('/ar/competition/maroc/botola-pro/round/9')).toEqual({
+      kind: 'redirect',
+      pathname: target,
+      dropSeasonQuery: false,
+      status: 307,
+    });
+    expect(await resolve(encodeURI(target))).toBeNull();
+    expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/9')).toMatchObject({
+      pathname: `${BOTOLA_FR}/2026/journee/9`,
+      status: 301,
+    });
+    expect(await resolve('/fr/competition/maroc/botola-pro/2026/journee/30')).toEqual({
+      kind: 'missing',
+    });
   });
 
   it('routes published leagues to the tracker and keeps the season on aliases', async () => {
@@ -70,18 +401,35 @@ describe('competition routing before streaming', () => {
     expect(await resolve(`${UCL}/tracker`)).toEqual({ kind: 'missing' });
   });
 
+  it('sends a country-code URL with an archive query straight to the final tab', async () => {
+    const target = '/en/competition/england/premier-league/2025/fixtures';
+    for (const alias of [
+      '/en/competition/gb-eng/premier-league/fixtures',
+      '/en/leagues/england/premier-league/fixtures',
+      '/en/competitions/england/premier-league/fixtures',
+    ]) {
+      expect(await resolve(alias, 'season=2025&utm=archive')).toEqual({
+        kind: 'redirect',
+        pathname: target,
+        dropSeasonQuery: true,
+        status: 308,
+      });
+    }
+    expect(await resolve(target, 'utm=archive')).toBeNull();
+  });
+
   it('resolves all parts of a compound alias directly to the locale and edition destination', async () => {
     expect(
       await resolve('/ar/competition/المغرب/البطولة-الاحترافية/2024/round/matchday-09'),
     ).toEqual({
       kind: 'redirect',
-      pathname: '/ar/competition/maroc/botola-pro/2024/round/9',
+      pathname: `${BOTOLA_AR}/2024/الجولة/9`,
       dropSeasonQuery: false,
-      status: 308,
+      status: 301,
     });
-    expect(await resolve('/fr/competition/morocco/botola-pro/fixtures')).toEqual({
+    expect(await resolve('/fr/competitions/morocco/botola-pro/fixtures')).toEqual({
       kind: 'redirect',
-      pathname: '/fr/competition/maroc/botola-pro',
+      pathname: `${BOTOLA_FR}/matchs`,
       dropSeasonQuery: false,
       status: 301,
     });
@@ -94,14 +442,87 @@ describe('competition routing before streaming', () => {
     expect(await resolve(`${UCL}/2024/bracket`)).toBeNull();
   });
 
+  it.each(['ar', 'fr', 'en'])(
+    'preserves flat, federation and transitional aliases in %s',
+    async (locale) => {
+      const target = `/${locale}/competition/europe/uefa-champions-league`;
+      for (const alias of [
+        'competitions/champions-league',
+        'competition/uefa/champions-league',
+        'competitions/europe/uefa-champions-league',
+      ]) {
+        const previous = `/${locale}/${alias}`;
+        expect(await resolve(previous)).toMatchObject({ pathname: target, status: 308 });
+        expect(await resolve(`${previous}/2024/round/round-of-32`)).toEqual({
+          kind: 'redirect',
+          pathname: `${target}/2024/round/knockout-play-offs`,
+          dropSeasonQuery: false,
+          status: 308,
+        });
+      }
+      expect(await resolve(target)).toBeNull();
+      expect(await resolve(`${target}/2024/round/knockout-play-offs`)).toBeNull();
+      expect(await resolve(`/${locale}/competition/caf/caf-champions-league`)).toMatchObject({
+        pathname: `/${locale}/competition/africa/caf-champions-league`,
+        status: 308,
+      });
+    },
+  );
+
+  it.each(['ar', 'fr', 'en'])(
+    'uses the stable World Cup hub and keeps archives in %s',
+    async (locale) => {
+      const worldCup = `/${locale}/competition/world/world-cup`;
+      const edition = `${worldCup}/2026`;
+      for (const alias of [
+        'competitions/world-cup-2026',
+        'competitions/world/world-cup-2026',
+        'competition/fifa/world-cup-2026',
+      ]) {
+        const previous = `/${locale}/${alias}`;
+        expect(await resolve(previous)).toMatchObject({ pathname: edition, status: 308 });
+        if (alias.endsWith('/2026')) continue;
+        expect(await resolve(`${previous}/2022/bracket`)).toMatchObject({
+          pathname: `${worldCup}/2022/bracket`,
+          status: 308,
+        });
+      }
+      expect(await resolve(worldCup)).toBeNull();
+      expect(await resolve(edition)).toBeNull();
+      expect(await resolve(`${worldCup}/2022/bracket`)).toBeNull();
+    },
+  );
+
+  it.each(['ar', 'fr', 'en'])('localizes named AFCON and WAFCON editions in %s', async (locale) => {
+    for (const [old, target] of [
+      ['afcon-2025', 'afcon/2025'],
+      ['wafcon-2024', 'wafcon/2024'],
+      ['wafcon-2026', 'wafcon/2026'],
+    ]) {
+      const url = `/${locale}/competition/africa/${target}`;
+      expect(await resolve(`/${locale}/competitions/${old}`)).toMatchObject({
+        pathname: url,
+        status: 308,
+      });
+      expect(await resolve(`/${locale}/competition/caf/${old}`)).toMatchObject({
+        pathname: url,
+        status: 308,
+      });
+      expect(await resolve(url)).toBeNull();
+      expect(await resolve(`${url}/bracket`)).toBeNull();
+    }
+    expect(await resolve(`/${locale}/competition/africa/afcon`)).toBeNull();
+    expect(await resolve(`/${locale}/competition/africa/wafcon`)).toBeNull();
+  });
+
   it('prefers the corresponding editorial edition slug over a redundant numeric suffix', async () => {
     expect(await resolve('/en/competition/caf/wafcon-2026/2024')).toEqual({
       kind: 'redirect',
-      pathname: '/en/competition/caf/wafcon-2024',
+      pathname: '/en/competition/africa/wafcon/2024',
       dropSeasonQuery: false,
       status: 308,
     });
-    expect(await resolve('/en/competition/caf/wafcon-2024/bracket')).toBeNull();
+    expect(await resolve('/en/competition/africa/wafcon/2024/bracket')).toBeNull();
   });
 
   it('serves only known league-phase knockout placeholders and validates years by edition', async () => {
@@ -163,11 +584,10 @@ describe('edition-aware language paths', () => {
   it('uses the Arabic canonical Botola slug for the same archive and round', () => {
     const entry = resolveCompetitionEntry('botola-pro')!;
     const { canonical, languages } = competitionAlternates(entry, 'ar', 2024, 2026, '/round/9');
-    expect(new URL(canonical).pathname).toBe('/ar/competition/maroc/botola-pro/2024/round/9');
-    expect(languages['x-default']).toBe(languages.en);
-    expect(rewriteCompetitionPath(`${BOTOLA}/2024/round/9`, 'ar')).toBe(
-      new URL(canonical).pathname,
-    );
+    const path = `${BOTOLA_AR}/2024/الجولة/9`;
+    expect(new URL(canonical).pathname).toBe(encodeURI(path));
+    expect(languages['x-default']).toBe(languages.ar);
+    expect(rewriteCompetitionPath(`${BOTOLA}/2024/round/9`, 'ar')).toBe(path);
   });
 
   it('canonicalizes the current duplicate to its hub cluster and preserves historical World Cup URLs', () => {
@@ -183,8 +603,34 @@ describe('edition-aware language paths', () => {
       2026,
       '/bracket',
     );
-    expect(new URL(languages.fr).pathname).toBe(
-      '/fr/competition/fifa/coupe-du-monde-2026/2022/bracket',
-    );
+    expect(new URL(languages.fr).pathname).toBe('/fr/competition/world/world-cup/2022/bracket');
+  });
+});
+
+describe('match round navigation', () => {
+  it('keeps the published league round address for both a matchweek and a play-off final', () => {
+    const week = { round: 'Regular Season - 9', roundNumber: 9 };
+    const final = { round: 'Final', roundNumber: 37 };
+    const snapshot = { type: 'League', rounds: [week, final], groupLabels: [] };
+    expect(competitionFixtureRoundSlug(LEAGUE_IDS.BOTOLA_PRO_1, 2025, snapshot, week)).toBe('9');
+    expect(competitionFixtureRoundSlug(LEAGUE_IDS.BOTOLA_PRO_1, 2025, snapshot, final)).toBe('37');
+    expect(
+      competitionFixtureRoundSlug(LEAGUE_IDS.BOTOLA_PRO_1, 2025, snapshot, {
+        round: 'Relegation Round',
+        roundNumber: null,
+      }),
+    ).toBeNull();
+  });
+
+  it.each([
+    [2, 2026, 'League Stage - 4', 4, 'league-stage-4'],
+    [2, 2026, 'Round of 32', 32, 'knockout-play-offs'],
+    [1, 2026, '3rd Place Final', 36, 'third-place-match'],
+    [1015, 2027, 'Final', 37, '3rd-qualifying-round'],
+    [10, 2026, 'Friendlies 1', null, null],
+  ])('uses the exact available stage for competition %i', (id, year, round, roundNumber, slug) => {
+    const fixture = { round, roundNumber };
+    const snapshot = { type: 'Cup', rounds: [fixture], groupLabels: [] };
+    expect(competitionFixtureRoundSlug(id, year, snapshot, fixture)).toBe(slug);
   });
 });

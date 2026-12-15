@@ -15,8 +15,8 @@ type TeamLike = {
  * Fallback chain: name[locale] → curated fr/ar name (team-names-i18n: national teams via the
  * country name, Moroccan clubs by ID) → name.en → shortName[locale] → shortName.en → code → 'TBD'
  *
- * Arabic: curated name first (team-names-ar by ID, then team-names-i18n), then a stored name.ar
- * only when it contains Arabic letters, then name.en.
+ * Arabic: use a stored Arabic name, a verified fallback or a stored Arabic short name
+ * before the English name.
  *
  * This matches the pattern already used by tournament components (GroupTable,
  * FeaturedMatchCard, etc.) and prefers full names over short codes.
@@ -29,8 +29,8 @@ export function getTeamDisplayName(team: TeamLike | null, locale: string): strin
     return (
       arabicOnly(team.name['ar']) ??
       localizedTeamName(team, 'ar') ??
-      team.name['en'] ??
       arabicOnly(team.shortName['ar']) ??
+      team.name['en'] ??
       team.shortName['en'] ??
       team.code ??
       'TBD'
@@ -202,7 +202,7 @@ export function getTickerCode(team: TeamLike | null, locale: string): string {
   if (!team) return '—';
 
   if (locale === 'ar') {
-    const stored = team.shortName['ar'] ?? team.name['ar'];
+    const stored = arabicOnly(team.shortName['ar']) ?? arabicOnly(team.name['ar']);
     if (stored) return truncate(stored, 12) ?? stored;
     const curated = arabicCompactName(team);
     if (curated) return curated;

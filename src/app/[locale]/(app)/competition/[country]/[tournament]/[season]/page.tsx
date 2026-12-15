@@ -1,15 +1,16 @@
+import {
+  AFCON_U23_QUALIFYING_META,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { type Locale } from '@/lib/i18n/config';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
-import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
+import { regionalLeagueContent } from '@/lib/seo/regional-league-content';
+import { buildLeagueMeta, tournamentDescription } from '@/lib/seo/hub-metadata';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
-import {
-  BOTOLA_2_COMPETITION_ID,
-  botola2CompetitionMetaDescription,
-  botola2CompetitionPageTitle,
-} from '@/lib/seo/botola-2-classement';
 import {
   BOTOLA_PRO_COMPETITION_ID,
   botolaProCompetitionMetaDescription,
@@ -18,13 +19,32 @@ import {
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
+import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { requirePublicEdition } from '@/lib/competitions/season-redirect';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent, resolveEntry } from '../competition-content';
 
 interface PageProps {
   params: Promise<{ locale: string; country: string; tournament: string; season: string }>;
 }
+
+const ARCHIVE_TITLES: Record<number, Record<number, Partial<Record<Locale, string>>>> = {
+  [LEAGUE_IDS.WORLD_CUP]: {
+    2018: { en: 'World Cup 2018 — Results and group standings' },
+    2022: { en: 'World Cup 2022 — Results and group standings' },
+  },
+  [LEAGUE_IDS.EURO]: {
+    2020: {
+      ar: 'يورو 2020 — نتائج المباريات',
+      fr: 'Euro 2020 — Résultats des matchs',
+    },
+  },
+  [LEAGUE_IDS.AFCON]: {
+    2021: { fr: 'CAN 2021 — Résultats des matchs' },
+    2023: { fr: 'CAN 2023 — Résultats et classements des groupes' },
+  },
+};
 
 // ── Metadata ──
 // Historical-season pages need their own season-specific title + a canonical, else every season of
@@ -44,10 +64,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!entry) notFound();
 
   // Verify the archive before deriving edition-specific metadata.
-  const [{ currentSeasonYear }, competition, tMenu] = await Promise.all([
+  const [{ currentSeasonYear }, competition, tMenu, indexable] = await Promise.all([
     requirePublicEdition(entry.competitionId, seasonYear),
     getCachedCompetition(entry.competitionId),
     getTranslations({ locale, namespace: 'megaMenu' }),
+    isCompetitionEditionIndexable(entry.competitionId, seasonYear),
   ]);
   const displayName = competitionHubDisplayName(
     entry.competitionId,
@@ -60,26 +81,31 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ? editionYearLabel(entry.competitionId, seasonYear)
     : formatSeasonLabel(seasonYear);
   const fullName = seasonLabel ? `${displayName} ${seasonLabel}` : displayName;
-  const botola2Title =
-    entry.competitionId === BOTOLA_2_COMPETITION_ID
-      ? botola2CompetitionPageTitle(typedLocale, seasonLabel || null)
-      : null;
+  const regional = regionalLeagueContent(entry.competitionId, typedLocale, seasonLabel);
   const botolaProTitle =
     entry.competitionId === BOTOLA_PRO_COMPETITION_ID
       ? botolaProCompetitionPageTitle(typedLocale, seasonLabel || null)
       : null;
-  // Same localized, standings-first copy as the hub, for the season shown (was English-only).
   const leagueMeta =
     seasonLabel && competition?.type === 'League'
       ? buildLeagueMeta({ competition: displayName, seasonLabel, locale })
       : null;
-  const title = botola2Title ?? botolaProTitle ?? leagueMeta?.title ?? fullName;
+  const qualifyingMeta = isAfconU23QualifyingEdition(entry.competitionId, seasonYear)
+    ? AFCON_U23_QUALIFYING_META[typedLocale]
+    : null;
+  const title =
+    qualifyingMeta?.title ??
+    regional?.title ??
+    botolaProTitle ??
+    leagueMeta?.title ??
+    ARCHIVE_TITLES[entry.competitionId]?.[seasonYear]?.[typedLocale] ??
+    fullName;
   const description =
-    entry.competitionId === BOTOLA_2_COMPETITION_ID
-      ? botola2CompetitionMetaDescription(typedLocale, fullName)
-      : entry.competitionId === BOTOLA_PRO_COMPETITION_ID
-        ? botolaProCompetitionMetaDescription(typedLocale, fullName)
-        : (leagueMeta?.description ?? fullName);
+    qualifyingMeta?.description ??
+    regional?.description ??
+    (entry.competitionId === BOTOLA_PRO_COMPETITION_ID
+      ? botolaProCompetitionMetaDescription(typedLocale, fullName)
+      : (leagueMeta?.description ?? tournamentDescription(fullName, typedLocale)));
 
   const alternates = competitionAlternates(entry, typedLocale, seasonYear, currentSeasonYear);
 
@@ -87,7 +113,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates,
-    robots: { index: true, follow: true },
+    robots: { index: indexable, follow: true },
     openGraph: {
       title,
       description,
@@ -95,6 +121,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: 'DimaScore',
       locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
       type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
     },
   };
 }

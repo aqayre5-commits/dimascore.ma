@@ -1,3 +1,4 @@
+import { playerHref } from '@/lib/seo/person-paths';
 import { teamHref } from '@/lib/team/hub-paths';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -46,7 +47,7 @@ function TopPlayersList({
             <PlayerPhotoCircle src={p.playerPhoto} name={p.playerName} />
             <div className="min-w-0 flex-1">
               <Link
-                href={`/${locale}/joueur/${p.playerSlug}`}
+                href={playerHref(locale, p.playerSlug)}
                 className="block truncate text-xs font-medium text-text-primary hover:text-accent hover:underline"
               >
                 {p.playerName}
@@ -87,7 +88,7 @@ function TopCardsList({
             <PlayerPhotoCircle src={p.playerPhoto} name={p.playerName} />
             <div className="min-w-0 flex-1">
               <Link
-                href={`/${locale}/joueur/${p.playerSlug}`}
+                href={playerHref(locale, p.playerSlug)}
                 className="block truncate text-xs font-medium text-text-primary hover:text-accent hover:underline"
               >
                 {p.playerName}

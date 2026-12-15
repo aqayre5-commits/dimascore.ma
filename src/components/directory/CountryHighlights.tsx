@@ -10,7 +10,11 @@ import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { useMounted } from '@/hooks/useMounted';
 import { useRenderNow } from '@/hooks/useRenderNow';
 import { countryDirectoryHref } from '@/lib/seo/country-directory-url';
-import { CountryCompetitionLine, CountryDirectoryMatchCard } from './CountryMatchCard';
+import {
+  CountryCompetitionLine,
+  CountryDirectoryMatchCard,
+  countryMatchLocale,
+} from './CountryMatchCard';
 
 interface HighlightsLabels {
   liveMatch: string;
@@ -19,7 +23,6 @@ interface HighlightsLabels {
   recent: string;
   allMatches: string;
   noFixtures: string;
-  noRecent: string;
   localTime: string;
 }
 
@@ -34,7 +37,7 @@ function LocalMatchDate({
 }) {
   return (
     <time dateTime={day}>
-      {new Intl.DateTimeFormat(locale, {
+      {new Intl.DateTimeFormat(countryMatchLocale[locale], {
         timeZone: 'UTC',
         weekday: 'short',
         day: 'numeric',
@@ -49,14 +52,12 @@ export function CountryHighlights({
   fixtures,
   locale,
   now,
-  section,
   labels,
   basePath,
 }: {
   fixtures: CountryDirectoryFixture[];
   locale: Locale;
   now: number;
-  section: 'feature' | 'recent';
   labels: HighlightsLabels;
   basePath: string;
 }) {
@@ -71,7 +72,14 @@ export function CountryHighlights({
     nowMs,
   );
 
-  if (section === 'recent') {
+  if (recent.length) {
+    const groups = new Map<string, CountryDirectoryFixture[]>();
+    for (const fixture of recent) {
+      const group = `${fixture.localDay}:${fixture.competitionId}`;
+      const fixtures = groups.get(group);
+      if (fixtures) fixtures.push(fixture);
+      else groups.set(group, [fixture]);
+    }
     return (
       <section className="country-block" aria-labelledby="country-recent-title">
         <div className="pl-head country-block-head">
@@ -85,19 +93,18 @@ export function CountryHighlights({
             <ChevronRight aria-hidden="true" className="country-chevron" />
           </Link>
         </div>
-        {recent.length ? (
-          recent.map((fixture) => (
-            <div className="country-match-group" key={fixture.id}>
-              <div className="country-result-date">
-                <LocalMatchDate day={fixture.localDay} locale={locale} />
-              </div>
-              <CountryCompetitionLine locale={locale} fixture={fixture} />
-              <CountryDirectoryMatchCard locale={locale} fixture={fixture} />
+        {[...groups].map(([group, [first, ...rest]]) => (
+          <div className="country-match-group" key={group}>
+            <div className="country-result-summary">
+              <LocalMatchDate day={first.localDay} locale={locale} />
+              <span aria-hidden="true">·</span>
+              <CountryCompetitionLine locale={locale} fixture={first} compact />
             </div>
-          ))
-        ) : (
-          <p className="country-empty">{labels.noRecent}</p>
-        )}
+            {[first, ...rest].map((fixture) => (
+              <CountryDirectoryMatchCard key={fixture.id} locale={locale} fixture={fixture} />
+            ))}
+          </div>
+        ))}
       </section>
     );
   }

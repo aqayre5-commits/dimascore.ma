@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCupRounds,
+  cupTieWinner,
   defaultCupRound,
   fixtureLegLabel,
   canonicalUefaRound,
@@ -106,6 +107,30 @@ describe('buildCupRounds', () => {
     const tie = rounds[0].ties[0];
     expect(tie.twoLegged).toBe(true);
     expect(fixtureLegLabel(tie, tie.fixtures[0])).toBe('first');
+  });
+});
+
+describe('2027 AFCON U23 qualifiers', () => {
+  it('names the three qualifying rounds, uses away goals and recognizes the return leg', () => {
+    const rounds = buildCupRounds(1015, 2027, [
+      fx(1, 'Quarter-finals', 1, 2, '2026-09-29T16:00:00Z', [2, 1]),
+      fx(2, 'Semi-finals', 3, 4, '2026-11-11T16:00:00Z', [2, 1]),
+      fx(3, 'Semi-finals', 4, 3, '2026-11-17T16:00:00Z', [1, 0]),
+      fx(1651060, 'Final', 5, 6, '2027-03-22T16:00:00Z'),
+      fx(1651066, 'Final', 6, 5, '2027-03-30T15:00:00Z'),
+    ]);
+    expect(rounds.map((round) => round.slug)).toEqual([
+      '1st-qualifying-round',
+      '2nd-qualifying-round',
+      '3rd-qualifying-round',
+    ]);
+    expect(rounds.every((round) => round.twoLegged)).toBe(true);
+    expect(cupTieWinner(rounds[0].ties[0])).toBeNull();
+    expect(cupTieWinner(rounds[1].ties[0])).toBe(4);
+    const marchTie = rounds[2].ties[0];
+    expect(fixtureLegLabel(marchTie, marchTie.fixtures[1])).toBe('second');
+    expect(cupTieWinner(marchTie)).toBeNull();
+    expect(buildCupRounds(1015, 2023, [rounds[2].fixtures[0]])[0].slug).toBe('final');
   });
 });
 

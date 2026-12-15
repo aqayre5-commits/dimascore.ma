@@ -2,9 +2,10 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import type { MatchLineup, MatchTeamStats } from '@/lib/db/queries/match-detail';
+import type { MatchEvent, MatchLineup, MatchTeamStats } from '@/lib/db/queries/match-detail';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { LocalTime } from '@/components/shared/LocalTime';
+import { IntentLink } from '@/components/shared/IntentLink';
 import { ScorePair } from '@/components/shared/ScorePair';
 import { isStandingsFixture } from '@/lib/standings/ranking';
 import { isPendingFinal, overlayLiveStandings } from '@/lib/standings/overlay-live';
@@ -35,6 +36,18 @@ import type { McMatch, McTable, McTeam, McUpcoming } from './types';
 import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
 import { buildMatchRecap } from '@/lib/match/match-recap';
 import { lineupState as computeLineupState } from '@/lib/match/lineup-state';
+import { formatMoroccoKickoff } from '@/lib/match/key-facts';
+import { playerHref } from '@/lib/seo/person-paths';
+import { getMatchContentState, matchStatusCopy } from '@/lib/seo/match-metadata';
+import {
+  buildH2HNarrative,
+  buildLiveNarrative,
+  buildMatchAnswer,
+  buildPreview,
+  buildRecap,
+  narrativeScorers,
+  type H2HSummary,
+} from '@/lib/seo/match-narrative';
 
 export type TabId = 'overview' | 'events' | 'stats' | 'lineups' | 'table';
 
@@ -162,9 +175,7 @@ type FeedItem =
 function incidentLabel(i: Incident, t: T, teamName: string): { label: string; extra: string } {
   switch (i.kind) {
     case 'goal':
-      return i.assist
-        ? { label: t('events.goal'), extra: `${t('events.assist')} · ${i.assist}` }
-        : { label: t('events.goal'), extra: teamName };
+      return { label: t('events.goal'), extra: teamName };
     case 'penaltyGoal':
       return { label: t('events.penaltyGoal'), extra: teamName };
     case 'ownGoal':
@@ -187,7 +198,16 @@ function incidentLabel(i: Incident, t: T, teamName: string): { label: string; ex
 function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
   const team = i.side === 0 ? m.home : m.away;
   const min = <bdi>{minuteText(i)}</bdi>;
-  const who = (name: string | null) => playerDisplayName(name, null, t('events.unknownPlayer'));
+  const who = (name: string | null, slug?: string) => {
+    const label = playerDisplayName(name, null, t('events.unknownPlayer'));
+    return slug && name?.trim() ? (
+      <IntentLink className="mc-event-player" href={playerHref(m.locale, slug)}>
+        <bdi>{label}</bdi>
+      </IntentLink>
+    ) : (
+      label
+    );
+  };
   if (i.kind === 'sub') {
     return (
       <li className="mc-incident">
@@ -197,12 +217,15 @@ function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
           <strong>
             <EventIcon kind="on" className="mc-incident-icon" />
             <span className="sr">{t('events.on')} </span>
-            {who(i.inName)}
+            {who(i.inName, i.inSlug)}
           </strong>
           <small>
             <EventIcon kind="off" className="mc-incident-icon" />
             <span className="sr">{t('events.off')} </span>
-            {`${who(i.outName)} · ${t('events.sub')}`}
+            <span>
+              {who(i.outName, i.outSlug)} · {t('events.sub')}
+            </span>
+            <span className="sr"> · {team.name}</span>
           </small>
         </span>
         <b />
@@ -235,8 +258,20 @@ function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
         {symbol}
       </span>
       <span className="mc-event-name">
-        <strong>{who(i.player)}</strong>
-        <small>{`${label} · ${extra}`}</small>
+        <strong>{who(i.player, i.playerSlug)}</strong>
+        <small>
+          {label} ·{' '}
+          {i.kind === 'goal' && i.assist ? (
+            <>
+              {t('events.assist')} · {who(i.assist, i.assistSlug)}
+            </>
+          ) : (
+            extra
+          )}
+          {(extra !== team.name || (i.kind === 'goal' && i.assist)) && (
+            <span className="sr"> · {team.name}</span>
+          )}
+        </small>
       </span>
       <b className="mc-miniscore">{i.score && <ScorePair home={i.score[0]} away={i.score[1]} />}</b>
       <Mark
@@ -331,14 +366,29 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-function MetricRow({ row, t, label }: { row: Metric; t: T; label?: string }) {
+function MetricRow({
+  row,
+  m,
+  t,
+  label,
+}: {
+  row: Metric;
+  m: Pick<McMatch, 'home' | 'away'>;
+  t: T;
+  label?: string;
+}) {
+  const metricLabel = label ?? t(`stats.${row.key}`);
   return (
     <div className="mc-metric">
-      <div>
+      <div aria-hidden="true">
         <bdi>{row.homeText}</bdi>
-        <span>{label ?? t(`stats.${row.key}`)}</span>
+        <span>{metricLabel}</span>
         <bdi>{row.awayText}</bdi>
       </div>
+      <span className="sr">
+        {metricLabel}. <bdi>{m.home.name}</bdi> <bdi>{row.homeText}</bdi>. <bdi>{m.away.name}</bdi>{' '}
+        <bdi>{row.awayText}</bdi>.
+      </span>
       {row.share != null && <Bar share={row.share} />}
     </div>
   );
@@ -381,7 +431,7 @@ function StatCard({
               <div key={g.id}>
                 <h3>{t(`stats.${g.id}`)}</h3>
                 {list.map((r) => (
-                  <MetricRow key={r.key} row={r} t={t} />
+                  <MetricRow key={r.key} row={r} m={m} t={t} />
                 ))}
               </div>
             );
@@ -392,6 +442,7 @@ function StatCard({
               <MetricRow
                 key={r.key}
                 row={r}
+                m={m}
                 t={t}
                 label={r.key === 'shots' ? t('overview.totalShots') : undefined}
               />
@@ -628,12 +679,104 @@ function Panel({ id, children }: { id: TabId; children: ReactNode }) {
   );
 }
 
+function MatchOverviewNarrative({
+  m,
+  live,
+  events,
+  h2h,
+  table,
+  t,
+}: {
+  m: McMatch;
+  live: ReturnType<typeof useMatchScore>['live'];
+  events: MatchEvent[];
+  h2h: H2HSummary | null;
+  table: McTable | null;
+  t: T;
+}) {
+  if (m.home.id <= 0 || m.away.id <= 0) return null;
+
+  const { code, h, a } = live;
+  const score: [number, number] | null = h == null || a == null ? null : [h, a];
+  const narrativeState = getMatchContentState(code, live.h, live.a);
+  const narrativeTeams = {
+    home: m.home.name,
+    away: m.away.name,
+    competition: m.competition.name,
+    locale: m.locale,
+  };
+  let narrative: string | null = null;
+  if (narrativeState === 'upcoming') {
+    narrative = buildPreview({
+      ...narrativeTeams,
+      dateLabel: formatMoroccoKickoff(new Date(m.kickoffIso), m.locale),
+      venue: m.venue,
+      h2h,
+      homeRank: table?.base.find((row) => row.teamId === m.home.id)?.rank,
+      awayRank: table?.base.find((row) => row.teamId === m.away.id)?.rank,
+    });
+  } else if (narrativeState === 'finished' || narrativeState === 'live') {
+    const scorers = score
+      ? narrativeScorers({
+          events,
+          homeId: m.home.id,
+          awayId: m.away.id,
+          score,
+          locale: m.locale,
+        })
+      : [];
+    if (narrativeState === 'finished') {
+      narrative = score
+        ? buildRecap({
+            ...narrativeTeams,
+            homeScore: score[0],
+            awayScore: score[1],
+            homePen: code.toUpperCase() === 'PEN' ? live.homePenalties : null,
+            awayPen: code.toUpperCase() === 'PEN' ? live.awayPenalties : null,
+            scorers,
+          })
+        : buildMatchAnswer({
+            ...narrativeTeams,
+            state: 'finished',
+            homeScore: live.h,
+            awayScore: live.a,
+            kickoffLabel: '',
+          });
+    } else if (!live.awaitingUpdate) {
+      narrative = buildLiveNarrative({
+        ...narrativeTeams,
+        homeScore: live.h,
+        awayScore: live.a,
+        minute: live.minute,
+        scorers,
+      });
+    }
+  } else {
+    narrative = matchStatusCopy({ locale: m.locale, state: narrativeState });
+  }
+
+  // Scheduled previews already include the head-to-head when matches are available.
+  const meetings =
+    narrativeState !== 'upcoming' && h2h ? buildH2HNarrative({ ...narrativeTeams, h2h }) : null;
+  if (!narrative && !meetings) return null;
+
+  return (
+    <Section title={t('overview.matchSummary')}>
+      <div className="mc-sumcard mc-narrative">
+        {narrative && <p>{narrative}</p>}
+        {meetings && <p>{meetings}</p>}
+      </div>
+    </Section>
+  );
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────────────────
 
 export interface MatchCentreProps {
   match: McMatch;
   upcoming: McUpcoming[];
   table: McTable | null;
+  h2h?: H2HSummary | null;
   headerAlreadyRendered?: boolean;
 }
 
@@ -641,6 +784,7 @@ export function MatchCentre({
   match: m,
   upcoming,
   table,
+  h2h = null,
   headerAlreadyRendered = false,
 }: MatchCentreProps) {
   const t = useTranslations('matchCentre');
@@ -750,6 +894,9 @@ export function MatchCentre({
     events: data.events,
     locale: m.locale,
   });
+  const matchNarrative = (
+    <MatchOverviewNarrative m={m} live={live} events={data.events} h2h={h2h} table={table} t={t} />
+  );
 
   // Replace all fixtures in this competition/edition, including other matches in the group.
   const liveById = new Map(table?.live.map((f) => [f.fixtureId, f]));
@@ -900,6 +1047,7 @@ export function MatchCentre({
                     }
                   />
                 </Section>
+                {matchNarrative}
               </>,
               <MatchDetails m={m} t={t} />,
             )
@@ -937,6 +1085,7 @@ export function MatchCentre({
                   </p>
                 )}
                 {standingsBlock(t('overview.preTable'))}
+                {matchNarrative}
               </>,
             )}
       </Panel>

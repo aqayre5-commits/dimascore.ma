@@ -288,6 +288,7 @@ export interface NormalizedFixturePlayer {
 // --- Standings ---
 
 export interface NormalizedStandingEntry {
+  providerUpdatedAt?: string | null;
   rank: number;
   team: { id: number; name: string; logo: string | null };
   points: number;

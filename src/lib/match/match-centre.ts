@@ -45,13 +45,17 @@ export interface Incident {
   kind: IncidentKind;
   playerId: number | null;
   player: string | null;
+  playerSlug?: string;
   /** Assist (goals). */
   assist: string | null;
+  assistSlug?: string;
   /** Substitutions: the player coming on / going off. */
   inId: number | null;
   inName: string | null;
+  inSlug?: string;
   outId: number | null;
   outName: string | null;
+  outSlug?: string;
   /** VAR: the feed's decision text ("Goal cancelled", "Penalty confirmed"…). */
   detail: string | null;
   /** Score after a counted goal. */
@@ -117,7 +121,7 @@ export function buildIncidents(
   const named = (who: MatchEvent['player'], teamId: number | null) => {
     if (!who) return null;
     const name = nameOf(who, locale);
-    return { id: resolveId(teamId, who.id, name), name };
+    return { id: resolveId(teamId, who.id, name), name, slug: who.slug };
   };
 
   const sorted = events
@@ -144,6 +148,7 @@ export function buildIncidents(
       kind: 'goal',
       playerId: who?.id ?? null,
       player: who?.name ?? null,
+      playerSlug: who?.slug,
       assist: null,
       inId: null,
       inName: null,
@@ -155,10 +160,12 @@ export function buildIncidents(
     if (k === 'goal' || k === 'penaltyGoal' || k === 'ownGoal') {
       if (side === 0) h++;
       else a++;
+      const assist = k === 'goal' ? named(e.assist, e.teamId) : null;
       out.push({
         ...base,
         kind: k,
-        assist: k === 'goal' ? (named(e.assist, e.teamId)?.name ?? null) : null,
+        assist: assist?.name ?? null,
+        assistSlug: assist?.slug,
         score: [h, a],
       });
     } else if (k === 'missedPenalty') {
@@ -183,10 +190,13 @@ export function buildIncidents(
         kind: 'sub',
         playerId: on?.id ?? null,
         player: on?.name ?? null,
+        playerSlug: on?.slug,
         inId: on?.id ?? null,
         inName: on?.name ?? null,
+        inSlug: on?.slug,
         outId: off?.id ?? null,
         outName: off?.name ?? null,
+        outSlug: off?.slug,
       });
     } else if (k === 'var') {
       out.push({ ...base, kind: 'var', detail: e.detail });
@@ -403,6 +413,7 @@ export function metric(
 
 export interface PitchPlayer {
   id: number;
+  slug?: string;
   name: string;
   short: string;
   num: number | null;
@@ -453,6 +464,7 @@ export function pitchSide(l: MatchLineup): PitchSide {
     if (id == null) return;
     players[id] = {
       id,
+      ...(id > 0 && p.slug && p.name?.trim() ? { slug: p.slug } : {}),
       name: p.name ?? '',
       short: shortName(p.name),
       num: Number.isFinite(p.number) ? p.number : null,

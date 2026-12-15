@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { ChevronRight, Trophy } from 'lucide-react';
+import { ChevronRight, Globe2, Trophy } from 'lucide-react';
 import { editionYearLabel } from '@/lib/competitions/group-stage';
 import {
   countryRanking,
@@ -20,6 +20,7 @@ import {
   countryDirectoryPath,
   countryDirectorySelection,
   countryDirectoryView,
+  lionsAbroadPath,
   type CountryDirectoryQuery,
   type CountryDirectorySelection,
   type CountryDirectoryView,
@@ -30,7 +31,7 @@ import { CountryTeamRow } from './CountryTeamRow';
 import { CountryMatches } from './LazyCountryMatches';
 
 type Labels = Awaited<ReturnType<typeof getTranslations<'countryDirectory'>>>;
-const tabs = ['overview', 'matches', 'teams', 'competitions'] as const;
+const tabs = ['overview', 'matches', 'teams'] as const;
 const officialRankings = {
   men: 'https://inside.fifa.com/fifa-rankings/world-ranking/men',
   women: 'https://inside.fifa.com/fifa-rankings/world-ranking/women',
@@ -44,12 +45,15 @@ function NationalTeams({
   teams,
   country,
   t,
+  directoryHref,
 }: {
   teams: CountryDirectoryTeam[];
   country: DirectoryCountry;
   t: Labels;
+  directoryHref?: string;
 }) {
   const senior = teams.filter((team) => team.category === 'senior');
+  const visible = directoryHref ? (senior.length ? senior : teams.slice(0, 2)) : senior;
   const groups = [
     { key: 'men', members: teams.filter((team) => !team.isWomen && team.category !== 'senior') },
     { key: 'women', members: teams.filter((team) => team.isWomen && team.category !== 'senior') },
@@ -61,27 +65,40 @@ function NationalTeams({
       </div>
       {teams.length ? (
         <>
-          {senior.length > 0 && (
+          {visible.length > 0 && (
             <ul className="country-primary-teams country-list">
-              {senior.map((team) => (
-                <CountryTeamRow key={team.id} team={team} country={country} t={t} />
+              {visible.map((team) => (
+                <CountryTeamRow
+                  key={team.id}
+                  team={team}
+                  country={country}
+                  t={t}
+                  compact={Boolean(directoryHref)}
+                />
               ))}
             </ul>
           )}
-          <div className="country-team-groups">
-            {groups
-              .filter(({ members }) => members.length > 0)
-              .map(({ key, members }) => (
-                <section key={key} aria-labelledby={`country-squads-${key}`}>
-                  <h3 id={`country-squads-${key}`}>{t(key)}</h3>
-                  <Rows>
-                    {members.map((team) => (
-                      <CountryTeamRow key={team.id} team={team} country={country} t={t} />
-                    ))}
-                  </Rows>
-                </section>
-              ))}
-          </div>
+          {directoryHref ? (
+            <Link className="country-inline-link" href={directoryHref} prefetch={false}>
+              {t('allTeams')}
+              <ChevronRight className="country-chevron" aria-hidden="true" />
+            </Link>
+          ) : (
+            <div className="country-team-groups">
+              {groups
+                .filter(({ members }) => members.length > 0)
+                .map(({ key, members }) => (
+                  <section key={key} aria-labelledby={`country-squads-${key}`}>
+                    <h3 id={`country-squads-${key}`}>{t(key)}</h3>
+                    <Rows>
+                      {members.map((team) => (
+                        <CountryTeamRow key={team.id} team={team} country={country} t={t} />
+                      ))}
+                    </Rows>
+                  </section>
+                ))}
+            </div>
+          )}
         </>
       ) : (
         <p className="country-empty">{t('noTeams')}</p>
@@ -148,9 +165,11 @@ function CompetitionRow({
 function DomesticCompetitions({
   competitions,
   t,
+  directoryHref,
 }: {
   competitions: CountryDirectoryCompetition[];
   t: Labels;
+  directoryHref?: string;
 }) {
   return (
     <section className="country-block country-domestic" aria-labelledby="country-domestic-title">
@@ -159,23 +178,33 @@ function DomesticCompetitions({
       </div>
       {competitions.length ? (
         <Rows>
-          {competitions.map((competition) => (
+          {(directoryHref ? competitions.slice(0, 3) : competitions).map((competition) => (
             <CompetitionRow
               key={competition.id}
               {...competition}
               unavailable={competition.href ? undefined : t('competitionUnavailable')}
-              description={t(
-                competition.id === 200
-                  ? 'firstDivision'
-                  : competition.id === 201
-                    ? 'secondDivision'
-                    : competition.kind,
-              )}
+              description={
+                directoryHref
+                  ? undefined
+                  : t(
+                      competition.id === 200
+                        ? 'firstDivision'
+                        : competition.id === 201
+                          ? 'secondDivision'
+                          : competition.kind,
+                    )
+              }
             />
           ))}
         </Rows>
       ) : (
         <p className="country-empty">{t('noCompetitions')}</p>
+      )}
+      {directoryHref && competitions.length > 3 && (
+        <Link className="country-inline-link" href={directoryHref} prefetch={false}>
+          {t('allCompetitions')}
+          <ChevronRight className="country-chevron" aria-hidden="true" />
+        </Link>
       )}
     </section>
   );
@@ -190,7 +219,11 @@ function InternationalCompetitions({
 }) {
   const editions = new Map<string, CountryDirectoryFixture>();
   for (const fixture of fixtures) {
-    if (fixture.competitionHref && !editions.has(fixture.competitionHref)) {
+    if (
+      fixture.squadIds.length &&
+      fixture.competitionHref &&
+      !editions.has(fixture.competitionHref)
+    ) {
       editions.set(fixture.competitionHref, fixture);
     }
   }
@@ -335,10 +368,19 @@ function DirectoryTabs({
           )}
           prefetch={false}
           scroll={false}
-          aria-current={tab === view ? 'page' : undefined}
+          aria-current={
+            tab === view || (tab === 'teams' && view === 'competitions') ? 'page' : undefined
+          }
           data-country-view={tab}
         >
-          {t(tab)}
+          {tab === 'teams' ? (
+            <>
+              <span className="country-tab-wide">{t('teamsAndCompetitions')}</span>
+              <span className="country-tab-short">{t('directoryTab')}</span>
+            </>
+          ) : (
+            t(tab)
+          )}
         </Link>
       ))}
     </nav>
@@ -358,13 +400,21 @@ export async function CountryDirectoryContent({
   const view = countryDirectoryView(query);
   const selection = countryDirectorySelection(query);
   const basePath = countryDirectoryPath(locale, country.code);
+  const teamsHref = countryDirectoryHref(basePath, 'teams');
+  const competitionsHref = countryDirectoryHref(basePath, 'competitions');
   const translations = getTranslations({ locale, namespace: 'countryDirectory' });
 
   if (view === 'overview') {
-    const schedule = loadCountryDirectoryFixtures(country.code, locale, { highlightsOnly: true });
+    const schedule = loadCountryDirectoryFixtures(country.code, locale, {
+      highlightsOnly: true,
+      includeDomestic: true,
+    });
     const teams = loadCountryDirectoryTeams(country.code, locale);
     const domestic = loadCountryDirectoryCompetitions(country.code, locale);
-    const t = await translations;
+    const [t, topbar] = await Promise.all([
+      translations,
+      country.code === 'MA' ? getTranslations({ locale, namespace: 'topbar' }) : null,
+    ]);
     const highlights = schedule.then(({ fixtures, now }) => ({
       fixtures,
       now,
@@ -375,7 +425,6 @@ export async function CountryDirectoryContent({
         recent: t('recent'),
         allMatches: t('allMatches'),
         noFixtures: t('noFixtures'),
-        noRecent: t('noRecent'),
         localTime: t(country.code === 'MA' ? 'localTime' : 'utcTime'),
       },
       locale,
@@ -398,37 +447,31 @@ export async function CountryDirectoryContent({
         />
         <div className="country-layout country-overview">
           <div className="country-column">
-            <Suspense>
-              {teams.then((rows) => (
-                <NationalTeams teams={rows} country={country} t={t} />
-              ))}
-            </Suspense>
             <Suspense fallback={<div className="country-feature-placeholder" aria-hidden="true" />}>
               {highlights.then((props) => (
-                <CountryHighlights {...props} section="feature" />
+                <CountryHighlights {...props} />
               ))}
             </Suspense>
-            <Suspense>
-              {highlights.then((props) => (
-                <CountryHighlights {...props} section="recent" />
-              ))}
-            </Suspense>
+            {topbar && (
+              <Link className="country-lions-link" href={lionsAbroadPath(locale)} prefetch={false}>
+                <Globe2 aria-hidden="true" />
+                <span>
+                  <strong>{topbar('lionsAbroad')}</strong>
+                  <small>{t('lionsAbroadDescription')}</small>
+                </span>
+                <ChevronRight className="country-chevron" aria-hidden="true" />
+              </Link>
+            )}
           </div>
-          <div className="country-column">
+          <div className="country-column country-overview-side">
+            <Suspense>
+              {teams.then((rows) => (
+                <NationalTeams teams={rows} country={country} t={t} directoryHref={teamsHref} />
+              ))}
+            </Suspense>
             <Suspense>
               {domestic.then((rows) => (
-                <DomesticCompetitions competitions={rows} t={t} />
-              ))}
-            </Suspense>
-            <Suspense>
-              {Promise.all([teams, schedule]).then(([rows, { now }]) => (
-                <Rankings
-                  country={country}
-                  teams={rows}
-                  locale={locale}
-                  ranking={countryRanking(country.code, now)}
-                  t={t}
-                />
+                <DomesticCompetitions competitions={rows} t={t} directoryHref={competitionsHref} />
               ))}
             </Suspense>
           </div>
@@ -438,7 +481,12 @@ export async function CountryDirectoryContent({
   }
 
   const [data, t] = await Promise.all([
-    loadCountryDirectory(country, locale, view === 'matches' ? selection.day : undefined),
+    loadCountryDirectory(
+      country,
+      locale,
+      view === 'matches' ? selection.day : undefined,
+      view === 'matches',
+    ),
     translations,
   ]);
   const { fixtures, teams, domesticCompetitions, ranking, now } = data;
@@ -473,13 +521,23 @@ export async function CountryDirectoryContent({
       {view === 'teams' && (
         <div className="country-layout">
           {national}
-          <Rankings country={country} teams={teams} ranking={ranking} locale={locale} t={t} />
+          <div className="country-column">
+            {domestic}
+            <InternationalCompetitions fixtures={fixtures} t={t} />
+            <Rankings country={country} teams={teams} ranking={ranking} locale={locale} t={t} />
+          </div>
         </div>
       )}
       {view === 'competitions' && (
         <div className="country-layout">
-          {domestic}
-          <InternationalCompetitions fixtures={fixtures} t={t} />
+          <div className="country-column">
+            {domestic}
+            <InternationalCompetitions fixtures={fixtures} t={t} />
+          </div>
+          <div className="country-column">
+            {national}
+            <Rankings country={country} teams={teams} ranking={ranking} locale={locale} t={t} />
+          </div>
         </div>
       )}
     </>

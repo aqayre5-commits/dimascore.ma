@@ -242,7 +242,7 @@ export function moroccoTeamAppeal(teamId: number): number {
 /** IDs with a known age category. Other Moroccan selections use verified stage/team metadata. */
 export function moroccoNationalCategory(teamId: number): 'senior' | 'youth' | undefined {
   if (teamId === TEAM_IDS.MOROCCO_MEN || teamId === TEAM_IDS.MOROCCO_WOMEN) return 'senior';
-  if (teamId === U17_TEAMS.MOROCCO || teamId === 10179) return 'youth'; // Morocco U17 and U23
+  if (teamId === U17_TEAMS.MOROCCO || teamId === TEAM_IDS.MOROCCO_MEN_U23) return 'youth';
   return undefined;
 }
 

@@ -50,7 +50,10 @@ export function isValidStandingsEntry(raw: unknown): raw is RawStandingsEntry {
     for (const row of group) {
       if (!isObj(row) || !isNum(row.rank) || !isNum(row.points)) return false;
       const team = row.team;
-      if (!isObj(team) || !isNum(team.id) || !isStr(team.name)) return false;
+      if (!isObj(team) || !isNum(team.id) || !Number.isSafeInteger(team.id) || team.id <= 0) {
+        return false;
+      }
+      if (!isStr(team.name)) return false;
     }
   }
   return true;

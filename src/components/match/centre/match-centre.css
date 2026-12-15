@@ -67,6 +67,10 @@
 .mc .mc-round {
   font-size: 14px;
 }
+.mc .mc-round a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .mc .mc-round:before {
   content: '·';
   padding-inline-end: 12px;
@@ -280,6 +284,10 @@
   color: var(--muted);
   font-size: 12px;
   margin-top: 2px;
+}
+.mc .mc-event-player {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 .mc .mc-miniscore {
   font-size: 14px;
@@ -1162,9 +1170,19 @@
     width: 24px;
     height: 24px;
   }
-  /* Hide the round (and its · separator) so the competition name can sit on one line. */
+  .mc .mc-kicker .mc-league,
+  .mc .mc-kicker .mc-round {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .mc .mc-round {
-    display: none;
+    font-size: 13px;
+  }
+  .mc .mc-round::before {
+    padding-inline-end: 7px;
+  }
+  .mc .mc-kicker .mc-star {
+    flex-shrink: 0;
   }
   .mc {
     --hero-stack-gap: 6px;
@@ -2065,6 +2083,10 @@ html:not([data-theme='light']) .mc dialog::backdrop {
   font-size: 22px;
   letter-spacing: -0.035em;
 }
+.mc .lu-player-profile {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
 .mc .lu-modal-top p {
   color: #506056;
   font-size: 13px;
@@ -2396,6 +2418,12 @@ html:not([data-theme='light']) .mc .mark.fallback {
 }
 .mc .mc-sumcard {
   padding: var(--card-inset, 14px);
+}
+.mc .mc-narrative {
+  line-height: 1.55;
+}
+.mc .mc-narrative p + p {
+  margin-block-start: 0.5rem;
 }
 .mc .mc-recap-headline {
   display: flex;

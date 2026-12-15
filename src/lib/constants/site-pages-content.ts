@@ -8,8 +8,8 @@
  * easy to revise. Legal wording is not legal advice — have it reviewed before relying on it.
  *
  * About, privacy and cookie copy (Revamp R7, Nov 2026) states only what the code does:
- * - no cookies on the public site (next-intl localeCookie is off; the admin session cookie is
- *   /admin only); local storage holds `atlas-theme` and `dimascore:follows` (useFollows);
+ * - NEXT_LOCALE remembers explicit language selections for one year; the admin session cookie
+ *   is /admin only. Local storage holds `atlas-theme` and `dimascore:follows` (useFollows);
  * - no analytics, pixels or ads (GTM/GA/Meta Pixel removed in #23);
  * - Cloudflare hosts the public site. Some flags use API-Football’s image server. YouTube’s
  *   privacy-enhanced player loads when a video opens. Deployments that enable the realtime
@@ -122,12 +122,12 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
     cookiePolicy: {
       title: 'Cookie policy',
       description:
-        'DimaScore sets no cookies on the public site. What it keeps on your device instead, and how to remove it.',
+        'How DimaScore remembers language, theme and follow preferences, and how to reset them.',
       sections: [
         {
           heading: 'Cookies',
           body: [
-            'The public site sets no cookies: no analytics, advertising or tracking cookies. That is why there is no cookie banner.',
+            'When you select a language, DimaScore saves it in the NEXT_LOCALE cookie for one year. DimaScore sets no analytics, advertising or tracking cookies.',
           ],
         },
         {
@@ -145,7 +145,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'Removing it',
           body: [
-            "Clear this site's data in your browser settings to remove your theme and the teams and competitions you follow.",
+            "Clear this site's data in your browser settings to remove your saved language, theme and follows.",
           ],
         },
         {
@@ -170,17 +170,23 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'What we cover',
           body: [
-            'Moroccan football: Botola Pro, Botola 2 and the Coupe du Trône, the Morocco national teams, and Lions abroad, which follows Moroccan internationals at their clubs.',
-            "Africa and the world: AFCON, WAFCON, the CAF Champions League, the World Cup, the UEFA Champions League and Europe's top five leagues.",
-            "Match pages with the live score, goals, cards, line-ups and statistics, and before kick-off a probable line-up based on each team's last six matches. Team, player and coach pages, standings, top scorers, squads and knockout brackets.",
+            'We cover Botola Pro, Botola Pro 2, the Coupe du Trône and Morocco’s national teams. Lions Abroad follows Moroccan footballers at clubs outside Morocco.',
+            'Our international coverage includes AFCON, WAFCON, the CAF Champions League, the CAF Confederation Cup, the World Cup and leading European competitions.',
+            'Match pages show scores, events, lineups and statistics where the data is available. Competition, team and player pages collect relevant fixtures, results and season data.',
           ],
         },
         {
           heading: 'Where the data comes from',
           body: [
             'Fixtures, scores, match events, line-ups, standings and squads come from API-Football, a commercial football data service.',
-            'While a match is live, the score updates every 15 seconds. Fixture lists and standings refresh every 30 minutes, top scorers once a day and squads once a week.',
-            `Data can be delayed or occasionally wrong. If you spot a mistake, tell us at ${CONTACT_EMAIL}.`,
+            'The live score feed runs during matches. Scheduled jobs refresh fixtures, standings and other records as the provider publishes updates. Data availability and timing vary by competition.',
+            'Fixture lists are grouped by the calendar day in Morocco. Individual kickoff times can adjust to your device after the page loads.',
+          ],
+        },
+        {
+          heading: 'Corrections',
+          body: [
+            `Report data errors to ${CONTACT_EMAIL}. Include the affected page URL and the fixture or player details so the report can be checked against the underlying record.`,
           ],
         },
         {
@@ -221,7 +227,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'Stored on your device',
           body: [
-            "The public site sets no cookies. Your browser's local storage keeps your light or dark theme and the teams and competitions you follow. This stays on your device and is never sent to us; clearing the site's data in your browser removes it.",
+            "When you choose a language, the site saves your preference in the NEXT_LOCALE cookie for one year. Your theme and the teams and competitions you follow stay in your browser's local storage. You can clear these preferences in your browser settings.",
           ],
         },
         {
@@ -269,12 +275,19 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
     },
     contact: {
       title: 'Contact',
-      description: 'Get in touch with the DimaScore team.',
+      description:
+        'Contact DimaScore to report a data error or ask about coverage, press or partnerships.',
       sections: [
         {
           heading: 'Email us',
           body: [
-            'For questions, corrections or partnership enquiries, email us using the address below. We aim to reply within a few business days.',
+            'Use the address below for corrections, general questions, press and partnership enquiries.',
+          ],
+        },
+        {
+          heading: 'Report an error',
+          body: [
+            'Include the page link, the relevant teams or player, and what needs correcting. For a match, include the date and competition. A public source for the correction helps us check the report.',
           ],
         },
       ],
@@ -297,7 +310,23 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         },
         {
           q: 'How often is live data updated?',
-          a: 'Live scores and match details refresh continuously during matches. Standings and statistics update shortly after each round.',
+          a: 'The live feed updates scores during matches. Schedules, standings and other statistics refresh through separate jobs as provider data becomes available. Some competitions have limited detail or slower updates.',
+        },
+        {
+          q: 'Which time zone do you use?',
+          a: 'Fixture lists are grouped by date in Morocco. Kickoff times shown in your local time adjust to your device after the page loads.',
+        },
+        {
+          q: 'Which players appear on Lions Abroad?',
+          a: 'Lions Abroad follows Moroccan players assigned to clubs outside Morocco. The season table uses stored club appearances from active competition seasons, so its coverage depends on available match statistics.',
+        },
+        {
+          q: 'How are player ratings calculated?',
+          a: 'Match ratings come from the football data provider where available. The Lions Abroad table averages recorded ratings across rated appearances. A match without a rating is excluded from the average.',
+        },
+        {
+          q: 'How do I report incorrect data?',
+          a: 'Use the Contact page and send the affected URL, the fixture or player details, and the correction you expect. Include a public source if you have one.',
         },
         {
           q: 'Which languages are available?',
@@ -371,12 +400,12 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
     cookiePolicy: {
       title: 'Politique relative aux cookies',
       description:
-        'DimaScore ne dépose aucun cookie sur le site public. Ce qu’il conserve sur votre appareil à la place, et comment le supprimer.',
+        'Comment DimaScore mémorise votre langue, votre thème et vos suivis, et comment effacer ces préférences.',
       sections: [
         {
           heading: 'Cookies',
           body: [
-            'Le site public ne dépose aucun cookie : ni cookie de mesure d’audience, ni cookie publicitaire, ni cookie de suivi. C’est pourquoi il n’y a pas de bandeau cookies.',
+            'Lorsque vous choisissez une langue, DimaScore la mémorise pendant un an dans le cookie NEXT_LOCALE. DimaScore n’utilise ni cookie de mesure d’audience, ni cookie publicitaire, ni cookie de suivi.',
           ],
         },
         {
@@ -394,7 +423,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'Les supprimer',
           body: [
-            'Effacez les données de ce site dans les réglages de votre navigateur pour supprimer votre thème et les équipes et compétitions suivies.',
+            'Effacez les données du site dans votre navigateur pour supprimer vos préférences de langue, de thème et de suivi.',
           ],
         },
         {
@@ -419,17 +448,23 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'Ce que nous couvrons',
           body: [
-            'Le football marocain : la Botola Pro, la Botola 2 et la Coupe du Trône, les sélections marocaines et la page Lions à l’étranger, qui suit les internationaux marocains dans leurs clubs.',
-            'L’Afrique et le monde : la CAN, la CAN féminine, la Ligue des champions de la CAF, la Coupe du monde, la Ligue des champions de l’UEFA et les cinq grands championnats européens.',
-            'Des pages de match avec le score en direct, les buts, les cartons, les compositions et les statistiques, et avant le coup d’envoi une composition probable établie à partir des six derniers matchs de chaque équipe. Des pages équipes, joueurs et entraîneurs, les classements, les meilleurs buteurs, les effectifs et les tableaux à élimination directe.',
+            'Nous couvrons la Botola Pro, la Botola Pro 2, la Coupe du Trône et les sélections marocaines. La page Lions à l’étranger suit les footballeurs marocains qui évoluent dans des clubs hors du Maroc.',
+            'Notre couverture internationale comprend la CAN, la CAN féminine, la Ligue des champions de la CAF, la Coupe de la Confédération, la Coupe du monde et les grandes compétitions européennes.',
+            'Les fiches de match présentent les scores, les événements, les compositions et les statistiques disponibles. Les pages des compétitions, des équipes et des joueurs rassemblent les calendriers, résultats et données de la saison.',
           ],
         },
         {
           heading: 'D’où viennent les données',
           body: [
             'Le calendrier, les scores, les événements de match, les compositions, les classements et les effectifs proviennent d’API-Football, un service commercial de données football.',
-            'Pendant un match en direct, le score est mis à jour toutes les 15 secondes. Le calendrier et les classements sont actualisés toutes les 30 minutes, les meilleurs buteurs une fois par jour et les effectifs une fois par semaine.',
-            `Les données peuvent être retardées ou parfois erronées. Si vous repérez une erreur, écrivez-nous à ${CONTACT_EMAIL}.`,
+            'Le flux en direct actualise les scores pendant les matchs. Des mises à jour programmées récupèrent les calendriers, les classements et les autres données à mesure que le fournisseur les publie. Le niveau de détail et les délais varient selon la compétition.',
+            'Les calendriers suivent la date au Maroc. Après le chargement, l’heure du coup d’envoi peut s’adapter au fuseau horaire de votre appareil.',
+          ],
+        },
+        {
+          heading: 'Corrections',
+          body: [
+            `Pour signaler une erreur, écrivez à ${CONTACT_EMAIL}. Indiquez le lien de la page concernée et les détails du match ou du joueur afin que nous puissions retrouver la donnée.`,
           ],
         },
         {
@@ -470,7 +505,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'Ce qui est stocké sur votre appareil',
           body: [
-            'Le site public ne dépose aucun cookie. Le stockage local de votre navigateur conserve votre thème clair ou sombre et les équipes et compétitions que vous suivez. Ces informations restent sur votre appareil et ne nous sont jamais envoyées ; effacer les données du site dans votre navigateur les supprime.',
+            'Lorsque vous choisissez une langue, le site conserve ce choix pendant un an dans le cookie NEXT_LOCALE. Votre thème et vos équipes et compétitions suivies restent dans le stockage local de votre navigateur. Vous pouvez effacer ces préférences dans les paramètres du navigateur.',
           ],
         },
         {
@@ -522,12 +557,19 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
     },
     contact: {
       title: 'Contact',
-      description: 'Contactez l’équipe de DimaScore.',
+      description:
+        'Contactez DimaScore pour signaler une erreur ou pour une demande de couverture, de presse ou de partenariat.',
       sections: [
         {
           heading: 'Écrivez-nous',
           body: [
-            'Pour toute question, correction ou demande de partenariat, écrivez-nous à l’adresse ci-dessous. Nous nous efforçons de répondre sous quelques jours ouvrés.',
+            'Utilisez l’adresse ci-dessous pour une correction, une question ou une demande de presse ou de partenariat.',
+          ],
+        },
+        {
+          heading: 'Signaler une erreur',
+          body: [
+            'Indiquez le lien de la page, les équipes ou le joueur concernés et la correction attendue. Pour un match, ajoutez la date et la compétition. Si vous avez une source publique, joignez-la pour nous aider à vérifier.',
           ],
         },
       ],
@@ -551,7 +593,23 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         },
         {
           q: 'À quelle fréquence les données en direct sont-elles mises à jour ?',
-          a: 'Les scores et détails des matchs sont actualisés en continu pendant les rencontres. Les classements et statistiques sont mis à jour peu après chaque journée.',
+          a: 'Le flux en direct actualise les scores pendant les matchs. Les calendriers, classements et statistiques suivent des mises à jour distinctes, selon les données disponibles auprès du fournisseur. Le niveau de détail et les délais varient selon la compétition.',
+        },
+        {
+          q: 'Quel fuseau horaire utilisez-vous ?',
+          a: 'Les calendriers suivent la date au Maroc. Les heures de coup d’envoi affichées en heure locale s’adaptent à votre appareil après le chargement.',
+        },
+        {
+          q: 'Quels joueurs figurent sur la page Lions à l’étranger ?',
+          a: 'La page suit les joueurs marocains qui évoluent dans des clubs hors du Maroc. Le tableau utilise les matchs recensés en club dans les compétitions en cours, selon les statistiques disponibles.',
+        },
+        {
+          q: 'Comment sont calculées les notes des joueurs ?',
+          a: 'Les notes de match proviennent du fournisseur de données, lorsqu’elles sont disponibles. Le tableau des Lions à l’étranger calcule la moyenne à partir des matchs notés.',
+        },
+        {
+          q: 'Comment signaler une donnée incorrecte ?',
+          a: 'Sur la page Contact, vous trouverez l’adresse où envoyer le lien de la page, les détails du match ou du joueur et la correction attendue. Ajoutez une source publique si vous en avez une.',
         },
         {
           q: 'Quelles langues sont disponibles ?',
@@ -616,13 +674,12 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
     },
     cookiePolicy: {
       title: 'سياسة ملفات تعريف الارتباط',
-      description:
-        'لا يضع ديماسكور أي ملفات تعريف ارتباط على الموقع العام. ما يحفظه على جهازك بدلًا منها، وكيف تحذفه.',
+      description: 'كيف يحفظ ديماسكور تفضيلات اللغة والمظهر والمتابعة، وكيف تمحوها من متصفحك.',
       sections: [
         {
           heading: 'ملفات تعريف الارتباط',
           body: [
-            'لا يضع الموقع العام أي ملفات تعريف ارتباط: لا لتحليل الزيارات ولا للإعلانات ولا للتتبع. ولهذا لا توجد نافذة موافقة على ملفات تعريف الارتباط.',
+            'عندما تختار لغة، يحفظ ديماسكور هذا الاختيار في ملف تعريف الارتباط NEXT_LOCALE لمدة عام. لا يستخدم ديماسكور ملفات تعريف ارتباط لتحليل الزيارات أو للإعلانات أو للتتبع.',
           ],
         },
         {
@@ -639,9 +696,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         },
         {
           heading: 'حذفها',
-          body: [
-            'امسح بيانات هذا الموقع من إعدادات متصفحك لحذف المظهر والفرق والمسابقات التي تتابعها.',
-          ],
+          body: ['امسح بيانات الموقع من إعدادات متصفحك لحذف تفضيلات اللغة والمظهر والمتابعة.'],
         },
         {
           heading: 'اتصل بنا',
@@ -665,17 +720,23 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'ما الذي نغطيه',
           body: [
-            'الكرة المغربية: البطولة الاحترافية والقسم الثاني وكأس العرش، والمنتخبات المغربية، وصفحة «أسود الأطلس بالخارج» التي تتابع الدوليين المغاربة مع أنديتهم.',
-            'إفريقيا والعالم: كأس أمم إفريقيا، وكأس أمم إفريقيا للسيدات، ودوري أبطال إفريقيا، وكأس العالم، ودوري أبطال أوروبا، والدوريات الأوروبية الخمسة الكبرى.',
-            'صفحات للمباريات تعرض النتيجة المباشرة والأهداف والبطاقات والتشكيلات والإحصاءات، وقبل صافرة البداية تشكيلة متوقعة مبنية على آخر ست مباريات لكل فريق. وصفحات للفرق واللاعبين والمدربين، والترتيب، والهدافين، وقوائم اللاعبين، وأدوار خروج المغلوب.',
+            'نغطي البطولة الاحترافية بقسميها الأول والثاني وكأس العرش والمنتخبات المغربية. تتابع صفحة «أسود الأطلس بالخارج» اللاعبين المغاربة مع أنديتهم خارج المغرب.',
+            'تشمل تغطيتنا الدولية كأس أمم إفريقيا وكأس أمم إفريقيا للسيدات ودوري أبطال إفريقيا وكأس الكونفدرالية وكأس العالم وأبرز المسابقات الأوروبية.',
+            'تعرض صفحات المباريات النتائج والأحداث والتشكيلات والإحصاءات المتاحة. وتجمع صفحات المسابقات والفرق واللاعبين المواعيد والنتائج وبيانات الموسم.',
           ],
         },
         {
           heading: 'مصدر البيانات',
           body: [
             'تأتي المواعيد والنتائج وأحداث المباريات والتشكيلات والترتيب وقوائم اللاعبين من API-Football، وهي خدمة تجارية لبيانات كرة القدم.',
-            'أثناء المباراة المباشرة تُحدَّث النتيجة كل 15 ثانية. ويُحدَّث جدول المباريات والترتيب كل 30 دقيقة، والهدافون مرة في اليوم، وقوائم اللاعبين مرة في الأسبوع.',
-            `قد تتأخر البيانات أو تقع فيها أخطاء أحيانًا. إن لاحظت خطأً فراسلنا على ${CONTACT_EMAIL}.`,
+            'تصل النتائج من مزوّد البيانات أثناء المباريات. وتُحدَّث المواعيد والترتيب وبقية البيانات دوريًا بحسب ما ينشره المزوّد. يختلف مستوى التفاصيل وسرعة التحديث من مسابقة إلى أخرى.',
+            'تُجمع المباريات حسب اليوم بتوقيت المغرب. وقد تتغير ساعة الانطلاق المعروضة إلى توقيت جهازك بعد تحميل الصفحة.',
+          ],
+        },
+        {
+          heading: 'تصحيح البيانات',
+          body: [
+            `للإبلاغ عن خطأ في البيانات، راسلنا على ${CONTACT_EMAIL}. أرسل رابط الصفحة وتفاصيل المباراة أو اللاعب حتى نتمكن من مراجعة البيانات المعنية.`,
           ],
         },
         {
@@ -716,7 +777,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'ما يُحفَظ على جهازك',
           body: [
-            'لا يضع الموقع العام أي ملفات تعريف ارتباط. يحتفظ التخزين المحلي في متصفحك بالمظهر الذي اخترته (فاتح أو داكن) وبالفرق والمسابقات التي تتابعها. تبقى هذه المعلومات على جهازك ولا تُرسَل إلينا أبدًا، ويحذفها مسح بيانات الموقع من متصفحك.',
+            'عندما تختار لغة، يحفظ الموقع اختيارك في ملف تعريف الارتباط NEXT_LOCALE لمدة عام. ويحتفظ التخزين المحلي في متصفحك بالمظهر والفرق والمسابقات التي تتابعها. يمكنك مسح هذه التفضيلات من إعدادات متصفحك.',
           ],
         },
         {
@@ -762,12 +823,19 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
     },
     contact: {
       title: 'اتصل بنا',
-      description: 'تواصل مع فريق ديماسكور.',
+      description:
+        'تواصل مع ديماسكور للإبلاغ عن خطأ أو لطرح سؤال حول التغطية أو الصحافة أو الشراكات.',
       sections: [
         {
           heading: 'راسلنا',
           body: [
-            'لأيّ سؤال أو تصحيح أو طلب شراكة، راسلنا على العنوان أدناه. نسعى للردّ خلال أيّام عمل قليلة.',
+            'راسلنا على العنوان أدناه للتصحيحات والأسئلة العامة والاستفسارات الصحفية أو طلبات الشراكة.',
+          ],
+        },
+        {
+          heading: 'الإبلاغ عن خطأ',
+          body: [
+            'أرسل رابط الصفحة وأسماء الفرق أو اللاعب والتصحيح المطلوب. إذا كان الخطأ يتعلق بمباراة، أضف التاريخ واسم المسابقة. وإذا كان لديك مصدر متاح للعموم، أرسله ليساعدنا في التحقق.',
           ],
         },
       ],
@@ -790,7 +858,23 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         },
         {
           q: 'كم مرّة تُحدَّث البيانات المباشرة؟',
-          a: 'تُحدَّث النتائج وتفاصيل المباريات باستمرار أثناء اللقاءات. ويُحدَّث الترتيب والإحصاءات بُعيد كلّ جولة.',
+          a: 'تتجدّد النتائج أثناء المباريات. أما المواعيد والترتيب والإحصاءات فتُحدَّث بصورة منفصلة عند توفر بيانات المزوّد. يختلف مستوى التفاصيل وسرعة التحديث بحسب المسابقة.',
+        },
+        {
+          q: 'ما المنطقة الزمنية المستخدمة؟',
+          a: 'تُجمع المباريات حسب اليوم بتوقيت المغرب. وتتكيّف مواعيد الانطلاق المعروضة بالتوقيت المحلي مع توقيت جهازك بعد تحميل الصفحة.',
+        },
+        {
+          q: 'من يظهر في صفحة «أسود الأطلس بالخارج»؟',
+          a: 'تتابع الصفحة اللاعبين المغاربة لدى أندية خارج المغرب. ويشمل جدول الموسم المشاركات المسجّلة مع الأندية في المسابقات الجارية وفق الإحصاءات المتاحة.',
+        },
+        {
+          q: 'كيف تُحسب تقييمات اللاعبين؟',
+          a: 'يقدّم مزوّد البيانات تقييم المباراة عندما يكون متاحًا. ويحسب جدول «أسود الأطلس بالخارج» المتوسط من المباريات التي يتوفر لها تقييم.',
+        },
+        {
+          q: 'كيف أبلغ عن بيانات غير صحيحة؟',
+          a: 'استخدم صفحة «اتصل بنا» لإرسال رابط الصفحة وتفاصيل المباراة أو اللاعب والتصحيح المطلوب. وأضف مصدرًا متاحًا للعموم إن أمكن.',
         },
         {
           q: 'ما اللغات المتاحة؟',

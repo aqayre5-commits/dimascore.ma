@@ -10,6 +10,7 @@
  *   static                 home, competition hubs, Botola landings, footer pages
  *   teams[-N]              team profiles, CHUNK_SIZE per file
  *   players[-N]            player profiles, CHUNK_SIZE per file
+ *   matches-active[-N]     fixtures within 14 days either side of the current time
  *   matches-YYYY-MM[-N]    match pages grouped by UTC kickoff month, CHUNK_SIZE per file
  */
 
@@ -26,11 +27,13 @@ export type SitemapChunk =
   | { kind: 'static'; id: 'static' }
   | { kind: 'teams'; id: string; page: number }
   | { kind: 'players'; id: string; page: number }
+  | { kind: 'active-matches'; id: string; page: number }
   | { kind: 'matches'; id: string; month: string; page: number };
 
 export interface SitemapCounts {
   teams: number;
   players: number;
+  activeMatches?: number;
   /** `YYYY-MM` → match URL count in that month. */
   matchesByMonth: { month: string; count: number }[];
 }
@@ -46,6 +49,9 @@ function pagedId(base: string, page: number): string {
 /** Expand entity counts into the ordered list of chunk ids. Empty groups produce no chunk. */
 export function planChunks(counts: SitemapCounts): SitemapChunk[] {
   const out: SitemapChunk[] = [{ kind: 'static', id: 'static' }];
+  for (let p = 0; p < pages(counts.activeMatches ?? 0); p++) {
+    out.push({ kind: 'active-matches', id: pagedId('matches-active', p), page: p });
+  }
   for (let p = 0; p < pages(counts.teams); p++) {
     out.push({ kind: 'teams', id: pagedId('teams', p), page: p });
   }
@@ -66,6 +72,8 @@ export function planChunks(counts: SitemapCounts): SitemapChunk[] {
 /** Parse a chunk id back into its descriptor. Returns null for anything malformed. */
 export function parseChunkId(id: string): SitemapChunk | null {
   if (id === 'static') return { kind: 'static', id };
+  const active = /^matches-active(?:-([1-9]\d{0,3}))?$/.exec(id);
+  if (active) return { kind: 'active-matches', id, page: active[1] ? Number(active[1]) : 0 };
   let m = /^(teams|players)(?:-(\d{1,4}))?$/.exec(id);
   if (m) {
     const page = m[2] ? Number(m[2]) : 0;

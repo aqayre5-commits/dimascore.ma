@@ -32,6 +32,6 @@ export const LEAGUE_TAB_HASHES: Record<Locale, CompetitionTabHashes> = {
   },
 };
 
-export function leagueTrackerHref(basePath: string, year: number | null) {
-  return `${basePath}/tracker${year == null ? '' : `?season=${year}`}`;
+export function leagueTrackerHref(trackerPath: string, year: number | null) {
+  return `${trackerPath}${year == null ? '' : `?season=${year}`}`;
 }

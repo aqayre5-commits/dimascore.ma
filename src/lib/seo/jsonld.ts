@@ -10,9 +10,11 @@
  * pinned to what Google documents.
  */
 
-import { buildMatchSlug } from '@/lib/seo/match-slug';
 import { matchupLabel } from '@/lib/i18n/feed-labels';
+import { defaultLocale } from '@/lib/i18n/config';
+import type { VerifiedMatchVenue } from './verified-match-venues';
 import { SOCIAL_ALLOWLIST } from '@/lib/constants/social-links';
+import { teamHubKind } from '@/lib/team/hub-paths';
 
 export interface JsonLdNode {
   '@type': string | string[];
@@ -69,11 +71,11 @@ export function buildOrganization(baseUrl: string): JsonLdNode {
  * WebSite node. No SearchAction: site search is the header modal (`/api/v1/search`), and
  * `/{locale}/recherche` is not a page, so a SearchAction target would 404.
  */
-export function buildWebSite(baseUrl: string, locale: string): JsonLdNode {
+export function buildWebSite(baseUrl: string): JsonLdNode {
   return {
     '@type': 'WebSite',
     '@id': webSiteId(baseUrl),
-    url: `${baseUrl}/${locale}`,
+    url: `${baseUrl}/${defaultLocale}`,
     name: 'DimaScore',
     alternateName: ['ديماسكور', 'DimaScore'],
     inLanguage: ['fr-MA', 'ar-MA', 'en'],
@@ -101,6 +103,59 @@ const bcp47 = (locale: string): string =>
 export const webPageId = (url: string): string => `${url}#webpage`;
 const breadcrumbId = (url: string): string => `${url}#breadcrumb`;
 
+/** Shared by all public profiles for the same stored player, independent of locale or slug. */
+export const playerEntityId = (baseUrl: string, playerId: number): string =>
+  `${baseUrl}/#player-${playerId}`;
+
+/** Use the same club identity across languages, team tabs and match pages. */
+export function clubTeamEntityId(
+  baseUrl: string,
+  team: { id: number; isNational?: boolean | null } | null | undefined,
+): string | undefined {
+  if (!team || !Number.isSafeInteger(team.id) || team.id <= 0 || teamHubKind(team) !== 'club')
+    return undefined;
+  return `${baseUrl}/#team-${team.id}`;
+}
+
+export function buildScorerItemList(
+  pageUrl: string,
+  name: string,
+  players: readonly { name: string; url: string; entityId: string }[],
+): JsonLdNode | null {
+  if (!players.length) return null;
+  return {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#top-scorers`,
+    name,
+    mainEntityOfPage: { '@id': webPageId(pageUrl) },
+    numberOfItems: players.length,
+    itemListElement: players.map(({ name: playerName, url, entityId }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: { '@type': 'Person', '@id': entityId, name: playerName, url },
+    })),
+  };
+}
+
+export function buildFixtureItemList(
+  pageUrl: string,
+  name: string,
+  matchUrls: readonly string[],
+): (JsonLdNode & { '@id': string }) | null {
+  if (matchUrls.length === 0) return null;
+  return {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#fixtures`,
+    name,
+    numberOfItems: matchUrls.length,
+    itemListElement: matchUrls.map((url, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url,
+    })),
+  };
+}
+
 /**
  * schema.org EventStatusType only lists EventCancelled, EventMovedOnline, EventPostponed,
  * EventRescheduled and EventScheduled. A match that was played (FT/AET/PEN), awarded or
@@ -112,6 +167,30 @@ export function sportsEventStatus(statusCode: string): string {
   if (statusCode === 'PST') return 'https://schema.org/EventPostponed';
   if (statusCode === 'CANC' || statusCode === 'ABD') return 'https://schema.org/EventCancelled';
   return 'https://schema.org/EventScheduled';
+}
+
+export function buildStandingsItemList(
+  pageUrl: string,
+  name: string,
+  teams: readonly { name: string; url: string; entityId?: string }[],
+) {
+  if (teams.length === 0) return null;
+  return {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#standings`,
+    name,
+    numberOfItems: teams.length,
+    itemListElement: teams.map(({ name: teamName, url, entityId }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: {
+        '@type': 'SportsTeam',
+        ...(entityId ? { '@id': entityId } : {}),
+        name: teamName,
+        url,
+      },
+    })),
+  };
 }
 
 export interface BreadcrumbNodeSegment {
@@ -154,8 +233,9 @@ export function buildWebPage(args: {
   type?: string;
   hasBreadcrumb?: boolean;
   primaryImage?: string | null;
-  /** @id of the node this page is primarily about — e.g. a hub's fixtures ItemList. */
+  about?: JsonLdNode;
   mainEntityId?: string;
+  relatedLink?: string;
 }): JsonLdNode {
   return {
     '@type': args.type ?? 'WebPage',
@@ -164,8 +244,10 @@ export function buildWebPage(args: {
     name: args.name,
     inLanguage: bcp47(args.locale),
     isPartOf: { '@id': webSiteId(args.baseUrl) },
-    ...(args.mainEntityId ? { mainEntity: { '@id': args.mainEntityId } } : {}),
     ...(args.hasBreadcrumb ? { breadcrumb: { '@id': breadcrumbId(args.url) } } : {}),
+    ...(args.about ? { about: args.about } : {}),
+    ...(args.mainEntityId ? { mainEntity: { '@id': args.mainEntityId } } : {}),
+    ...(args.relatedLink ? { relatedLink: args.relatedLink } : {}),
     ...(args.primaryImage
       ? { primaryImageOfPage: { '@type': 'ImageObject', url: args.primaryImage } }
       : {}),
@@ -180,6 +262,8 @@ export function buildSportsEventMatch(args: {
   url: string;
   homeName: string;
   awayName: string;
+  homeTeamEntityId?: string;
+  awayTeamEntityId?: string;
   /** Visible heading. Defaults to "Home vs Away" (in `locale`) when the caller has no on-page H1. */
   name?: string;
   /** Page language, for the default name's connector ("vs" / "ضد"). */
@@ -193,31 +277,46 @@ export function buildSportsEventMatch(args: {
   /** Team pages the visible team names link to. */
   homeUrl?: string | null;
   awayUrl?: string | null;
-  competitionName: string;
   kickoffAt: Date;
   statusCode: string;
-  venueName?: string | null;
-  venueCity?: string | null;
+  venue?: VerifiedMatchVenue;
   homeSameAs?: string[];
   awaySameAs?: string[];
-  competitionSameAs?: string[];
-}): JsonLdNode {
+}): JsonLdNode | null {
+  const { venue } = args;
+  if (!venue || args.statusCode === 'TBD' || !Number.isFinite(args.kickoffAt.getTime()))
+    return null;
   const team = (
     side: 'home' | 'away',
     name: string,
+    entityId?: string,
     logo?: string | null,
     teamUrl?: string | null,
     sameAs?: string[],
   ): JsonLdNode => ({
     '@type': 'SportsTeam',
-    '@id': `${args.url}#${side}-team`,
+    '@id': entityId ?? `${args.url}#${side}-team`,
     name,
     ...(logo ? { logo } : {}),
     ...(teamUrl ? { url: teamUrl } : {}),
     ...(sameAs && sameAs.length > 0 ? { sameAs } : {}),
   });
-  const home = team('home', args.homeName, args.homeLogo, args.homeUrl, args.homeSameAs);
-  const away = team('away', args.awayName, args.awayLogo, args.awayUrl, args.awaySameAs);
+  const home = team(
+    'home',
+    args.homeName,
+    args.homeTeamEntityId,
+    args.homeLogo,
+    args.homeUrl,
+    args.homeSameAs,
+  );
+  const away = team(
+    'away',
+    args.awayName,
+    args.awayTeamEntityId,
+    args.awayLogo,
+    args.awayUrl,
+    args.awaySameAs,
+  );
   const ref = (n: JsonLdNode) => ({ '@id': n['@id'] as string });
   // performer carries its name too, so a reader doesn't have to follow the @id.
   const named = (n: JsonLdNode) => ({
@@ -228,7 +327,7 @@ export function buildSportsEventMatch(args: {
   const images = args.image
     ? [args.image]
     : [args.homeLogo, args.awayLogo].filter((x): x is string => !!x);
-  // Only what the page shows: the venue strip (name, city), the share image, the answer sentence. No
+  // Only what the page shows: the venue strip (name and address), the share image, the answer sentence. No
   // score property (the visible H1 carries it), no organizer/offers/endDate (we don't have them).
   // No athlete or lineup fields: those must stay omitted when the fixture has no stored lineups
   // (lineupState === 'none'), and this builder does not emit them for any state.
@@ -237,7 +336,7 @@ export function buildSportsEventMatch(args: {
     '@id': `${args.url}#event`,
     name: args.name ?? matchupLabel(args.homeName, args.awayName, args.locale ?? 'en'),
     ...(args.description ? { description: args.description } : {}),
-    sport: 'https://schema.org/Soccer',
+    sport: 'Football',
     startDate: args.kickoffAt.toISOString(),
     eventStatus: sportsEventStatus(args.statusCode),
     mainEntityOfPage: { '@id': webPageId(args.url) },
@@ -246,24 +345,12 @@ export function buildSportsEventMatch(args: {
     awayTeam: ref(away),
     competitor: [home, away],
     performer: [named(home), named(away)],
-    ...(args.venueName
-      ? {
-          eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-          location: {
-            '@type': 'Place',
-            name: args.venueName,
-            ...(args.venueCity
-              ? { address: { '@type': 'PostalAddress', addressLocality: args.venueCity } }
-              : {}),
-          },
-        }
-      : {}),
-    superEvent: {
-      '@type': 'SportsOrganization',
-      name: args.competitionName,
-      ...(args.competitionSameAs && args.competitionSameAs.length > 0
-        ? { sameAs: args.competitionSameAs }
-        : {}),
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: {
+      '@type': 'Place',
+      '@id': new URL(`/#venue-${venue.key}`, args.url).href,
+      name: venue.name,
+      address: { '@type': 'PostalAddress', ...venue.address },
     },
     url: args.url,
   };
@@ -272,22 +359,34 @@ export function buildSportsEventMatch(args: {
 /** SportsTeam node for team pages — club / national-team entity. */
 export function buildSportsTeam(args: {
   url: string;
+  entityId?: string;
   name: string;
   logo?: string | null;
   competitionName?: string | null;
   sameAs?: string[];
+  athletes?: readonly { entityId: string; name: string; url: string }[];
 }): JsonLdNode {
   return {
     '@type': 'SportsTeam',
-    '@id': `${args.url}#team`,
+    '@id': args.entityId ?? `${args.url}#team`,
     name: args.name,
-    sport: 'https://schema.org/Soccer',
+    sport: 'Football',
     mainEntityOfPage: { '@id': webPageId(args.url) },
     ...(args.logo ? { logo: args.logo } : {}),
     ...(args.competitionName
       ? { memberOf: { '@type': 'SportsOrganization', name: args.competitionName } }
       : {}),
     ...(args.sameAs && args.sameAs.length > 0 ? { sameAs: args.sameAs } : {}),
+    ...(args.athletes?.length
+      ? {
+          athlete: args.athletes.map(({ entityId, name, url }) => ({
+            '@type': 'Person',
+            '@id': entityId,
+            name,
+            url,
+          })),
+        }
+      : {}),
     url: args.url,
   };
 }
@@ -296,108 +395,31 @@ export function buildSportsTeam(args: {
 export function buildPerson(args: {
   url: string;
   name: string;
+  entityId?: string;
   nationality?: string | null;
   image?: string | null;
-  affiliation?: string | null;
+  affiliation?: string | { '@id': string; url: string; name: string } | null;
   jobTitle?: string | null;
 }): JsonLdNode {
   return {
     '@type': 'Person',
-    '@id': `${args.url}#person`,
+    '@id': args.entityId ?? `${args.url}#person`,
     name: args.name,
     mainEntityOfPage: { '@id': webPageId(args.url) },
     ...(args.jobTitle ? { jobTitle: args.jobTitle } : {}),
     ...(args.nationality ? { nationality: { '@type': 'Country', name: args.nationality } } : {}),
-    ...(args.affiliation ? { affiliation: { '@type': 'SportsTeam', name: args.affiliation } } : {}),
+    ...(args.affiliation
+      ? {
+          affiliation: {
+            '@type': 'SportsTeam',
+            ...(typeof args.affiliation === 'string'
+              ? { name: args.affiliation }
+              : args.affiliation),
+          },
+        }
+      : {}),
     ...(args.image ? { image: args.image } : {}),
     url: args.url,
-  };
-}
-
-const HOST_COUNTRY_NAMES: Record<string, string> = {
-  US: 'United States',
-  CA: 'Canada',
-  MX: 'Mexico',
-  MA: 'Morocco',
-};
-
-/** Tournament-level SportsEvent for cup pages. */
-export function buildSportsEventTournament(args: {
-  url: string;
-  tournamentName: string;
-  alternateNames: string[];
-  kickoffDate: string;
-  finalDate: string;
-  hostCountryCodes: string[];
-  sameAs?: string[];
-}): JsonLdNode {
-  return {
-    '@type': 'SportsEvent',
-    '@id': `${args.url}#event`,
-    name: args.tournamentName,
-    alternateName: args.alternateNames,
-    sport: 'https://schema.org/Soccer',
-    startDate: args.kickoffDate,
-    endDate: args.finalDate,
-    mainEntityOfPage: { '@id': webPageId(args.url) },
-    location: args.hostCountryCodes.map((code) => ({
-      '@type': 'Country',
-      name: HOST_COUNTRY_NAMES[code] ?? code,
-    })),
-    organizer: { '@type': 'Organization', name: 'FIFA' },
-    ...(args.sameAs && args.sameAs.length > 0 ? { sameAs: args.sameAs } : {}),
-    url: args.url,
-  };
-}
-
-/** Minimal fixture shape for the hub ItemList — resolved names + kickoff + status + team slugs. */
-export interface FixtureListItem {
-  id: number;
-  kickoffAt: Date;
-  statusCode: string;
-  homeName: string;
-  awayName: string;
-  /** Stored team slugs (`name-id`) → the compact node's URL matches the per-match page's slug URL. */
-  homeSlug: string | null;
-  awaySlug: string | null;
-}
-
-/**
- * ItemList of a hub's season fixtures, each a compact SportsEvent that reconciles by @id with the
- * per-match page's own SportsEvent node. Returns null for an empty list. Kept compact (no logos /
- * competitors) since a full season can be hundreds of entries.
- *
- * The @id/url use the canonical slug URL (`/match/{home}-{away}-{id}`, via buildMatchSlug) so each
- * compact SportsEvent reconciles by @id with the per-match page's own SportsEvent node — which moved
- * to the slug URL in Task D.
- */
-export function buildFixtureItemList(args: {
-  fixtures: readonly FixtureListItem[];
-  locale: string;
-  baseUrl: string;
-  pageUrl: string;
-}): JsonLdNode | null {
-  if (args.fixtures.length === 0) return null;
-  return {
-    '@type': 'ItemList',
-    '@id': `${args.pageUrl}#fixtures`,
-    numberOfItems: args.fixtures.length,
-    itemListElement: args.fixtures.map((f, i) => {
-      const matchUrl = `${args.baseUrl}/${args.locale}/match/${buildMatchSlug(f.homeSlug, f.awaySlug, f.id)}`;
-      return {
-        '@type': 'ListItem',
-        position: i + 1,
-        item: {
-          '@type': 'SportsEvent',
-          '@id': `${matchUrl}#event`,
-          name: matchupLabel(f.homeName, f.awayName, args.locale),
-          sport: 'https://schema.org/Soccer',
-          startDate: f.kickoffAt.toISOString(),
-          eventStatus: sportsEventStatus(f.statusCode),
-          url: matchUrl,
-        },
-      };
-    }),
   };
 }
 

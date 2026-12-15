@@ -13,6 +13,7 @@ function stats(record: Partial<PlayerSeasonStat> = {}): PlayerSeasonStat {
   return {
     teamId: 85,
     competitionId: 61,
+    competitionType: 'League',
     seasonYear: 2026,
     stats: {},
     teamName: { en: 'Paris Saint-Germain' },

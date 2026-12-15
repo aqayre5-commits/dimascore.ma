@@ -13,6 +13,7 @@ interface CompetitionUnavailableProps {
   logoSrc?: string | null;
   invertLogo?: boolean;
   countryName?: string | null;
+  countryHref?: string;
   countryFlag?: string | null;
 }
 
@@ -25,6 +26,7 @@ export function CompetitionUnavailable({
   logoSrc = null,
   invertLogo = false,
   countryName = null,
+  countryHref,
   countryFlag = null,
 }: CompetitionUnavailableProps) {
   return (
@@ -38,6 +40,7 @@ export function CompetitionUnavailable({
               logoSrc={logoSrc}
               invertLogo={invertLogo}
               countryName={countryName}
+              countryHref={countryHref}
               countryFlag={countryFlag}
               seasonYear={0}
               availableSeasons={[]}

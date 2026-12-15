@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { FollowStar } from '@/components/shared/FollowStar';
+import { Star } from 'lucide-react';
 import { useFollows } from '@/hooks/useFollows';
 
 export function PlayerFollowButton({
@@ -14,16 +14,20 @@ export function PlayerFollowButton({
   slug: string;
 }) {
   const t = useTranslations('homepage');
+  const tPlayer = useTranslations('playerPage');
   const { followedPlayers, togglePlayer } = useFollows();
   const active = followedPlayers.has(playerId);
 
   return (
-    <FollowStar
-      active={active}
-      className="pl-pin player-follow"
-      iconClassName="size-5"
-      label={t(active ? 'unfollowAria' : 'followAria', { name })}
-      onToggle={() => togglePlayer(playerId, { n: name, slug })}
-    />
+    <button
+      type="button"
+      className="player-follow"
+      aria-pressed={active}
+      aria-label={t(active ? 'unfollowAria' : 'followAria', { name })}
+      onClick={() => togglePlayer(playerId, { n: name, slug })}
+    >
+      <Star className="player-follow-icon" aria-hidden="true" />
+      <span>{tPlayer(active ? 'following' : 'follow')}</span>
+    </button>
   );
 }

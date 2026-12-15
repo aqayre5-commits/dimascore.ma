@@ -9,10 +9,12 @@ type HighlightCandidate = Pick<
 >;
 
 export function countryResult(fixture: HighlightCandidate): boolean {
-  return isScoredResult(presentMatchStatus(fixture.statusCode, {
-    home: fixture.homeScore,
-    away: fixture.awayScore,
-  }));
+  return isScoredResult(
+    presentMatchStatus(fixture.statusCode, {
+      home: fixture.homeScore,
+      away: fixture.awayScore,
+    }),
+  );
 }
 
 export function countryHighlights(fixtures: CountryDirectoryFixture[], now: number) {
@@ -22,7 +24,9 @@ export function countryHighlights(fixtures: CountryDirectoryFixture[], now: numb
     (left, right) => Number(left.kickoffAt) - Number(right.kickoffAt) || left.id - right.id,
   );
   const results = byKickoff.filter(countryResult).reverse();
-  const live = byKickoff.find((fixture) => liveCodes.has(fixture.statusCode) && !fixture.awaitingUpdate);
+  const live = byKickoff.find(
+    (fixture) => liveCodes.has(fixture.statusCode) && !fixture.awaitingUpdate,
+  );
   const upcoming = byKickoff.find(
     (fixture) => fixture.statusCode === 'NS' && Number(fixture.kickoffAt) >= now,
   );
@@ -31,17 +35,20 @@ export function countryHighlights(fixtures: CountryDirectoryFixture[], now: numb
   return {
     featured,
     kind: live ? 'liveMatch' : upcoming ? 'nextMatch' : 'latestMatch',
-    recent: results.filter((fixture) => fixture.id !== featured?.id).slice(0, 2),
+    recent: results.slice(0, 3),
   } as const;
 }
 
-export function countryHighlightCandidates<T extends HighlightCandidate>(fixtures: T[], now: number) {
+export function countryHighlightCandidates<T extends HighlightCandidate>(
+  fixtures: T[],
+  now: number,
+) {
   const byKickoff = [...fixtures].sort((a, b) => Number(a.kickoffAt) - Number(b.kickoffAt));
   return [
     ...byKickoff.filter((fixture) => liveCodes.has(fixture.statusCode)),
-    ...byKickoff.filter(
-      (fixture) => fixture.statusCode === 'NS' && Number(fixture.kickoffAt) >= now,
-    ).slice(0, 2),
+    ...byKickoff
+      .filter((fixture) => fixture.statusCode === 'NS' && Number(fixture.kickoffAt) >= now)
+      .slice(0, 2),
     ...byKickoff.filter(countryResult).slice(-3),
   ];
 }

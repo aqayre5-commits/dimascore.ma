@@ -29,13 +29,13 @@ const TEXT = {
     upcoming: 'Upcoming',
     results: 'Results',
     live: 'Live',
-    squads: 'All squads',
+    squads: 'All teams',
     dates: 'All dates',
-    squadLabel: 'National squad',
+    squadLabel: 'Filter by national team',
     dateLabel: 'Match date',
     noUpcoming: 'No upcoming fixtures for this selection.',
     noResults: 'No results are available for this selection.',
-    noLive: 'No national-team matches are reported live for this selection.',
+    noLive: 'No matches are live for this selection.',
     more: 'Show more matches',
     apply: 'Apply filters',
   },
@@ -44,13 +44,13 @@ const TEXT = {
     upcoming: 'À venir',
     results: 'Résultats',
     live: 'En direct',
-    squads: 'Toutes les sélections',
+    squads: 'Toutes les équipes',
     dates: 'Toutes les dates',
-    squadLabel: 'Sélection nationale',
+    squadLabel: 'Filtrer par sélection nationale',
     dateLabel: 'Date du match',
     noUpcoming: 'Aucun match à venir pour cette sélection.',
     noResults: 'Aucun résultat disponible pour cette sélection.',
-    noLive: 'Aucun match en direct signalé pour cette sélection.',
+    noLive: 'Aucun match en direct pour cette sélection.',
     more: 'Afficher plus de matchs',
     apply: 'Appliquer les filtres',
   },
@@ -59,13 +59,13 @@ const TEXT = {
     upcoming: 'القادمة',
     results: 'النتائج',
     live: 'مباشر',
-    squads: 'كل المنتخبات',
+    squads: 'كل الفرق',
     dates: 'كل التواريخ',
-    squadLabel: 'المنتخب',
+    squadLabel: 'تصفية حسب المنتخب',
     dateLabel: 'تاريخ المباراة',
     noUpcoming: 'لا توجد مباريات قادمة لهذا الاختيار.',
     noResults: 'لا توجد نتائج متاحة لهذا الاختيار.',
-    noLive: 'لا توجد مباريات منتخبات مباشرة مُبلّغ عنها لهذا الاختيار.',
+    noLive: 'لا توجد مباريات مباشرة لهذا الاختيار.',
     more: 'عرض المزيد من المباريات',
     apply: 'تطبيق الفلاتر',
   },
@@ -113,7 +113,11 @@ function selectionFromSearch(query: Pick<URLSearchParams, 'getAll'>): CountryDir
     const values = query.getAll(key);
     return values.length === 1 ? values[0] : undefined;
   }
-  return countryDirectorySelection({ tab: single('tab'), squad: single('squad'), day: single('day') });
+  return countryDirectorySelection({
+    tab: single('tab'),
+    squad: single('squad'),
+    day: single('day'),
+  });
 }
 
 export function CountryMatches({
@@ -136,7 +140,11 @@ export function CountryMatches({
   const text = TEXT[locale];
   const query = useSearchParams();
   const router = useRouter();
-  const { status, squad: requestedSquad, day } = query ? selectionFromSearch(query) : initialSelection;
+  const {
+    status,
+    squad: requestedSquad,
+    day,
+  } = query ? selectionFromSearch(query) : initialSelection;
   const squad = squads.some((team) => team.id === requestedSquad) ? requestedSquad : undefined;
   const selection = { status, squad, day };
   const nowMs = useRenderNow(serverNow);
@@ -205,7 +213,9 @@ export function CountryMatches({
               onNavigate={(event) => {
                 event.preventDefault();
                 navigate((current) =>
-                  current.status === phase ? current : { ...current, status: phase, day: undefined },
+                  current.status === phase
+                    ? current
+                    : { ...current, status: phase, day: undefined },
                 );
               }}
             >

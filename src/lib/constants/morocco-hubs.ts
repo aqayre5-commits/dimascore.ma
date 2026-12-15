@@ -3,10 +3,11 @@
  * Botola Pro (+ its standings landing), AFCON and the World Cup (+ African qualifiers).
  * All URLs already exist; this only decides which of them cross-link (R5).
  */
+import { countryDirectoryPath, lionsAbroadPath } from '@/lib/seo/country-directory-url';
 import { teamHref } from '@/lib/team/hub-paths';
 import type { Locale } from '@/lib/i18n/config';
 import { buildCompetitionHrefById } from '@/lib/constants/competitions-mega-menu';
-import { BOTOLA_CLASSEMENT_SLUGS } from '@/lib/seo/botola-classement';
+import { botolaClassementPath } from '@/lib/seo/botola-classement';
 
 export type MoroccoHubKey =
   | 'morocco'
@@ -87,11 +88,11 @@ export function moroccoHubHref(key: MoroccoHubKey, locale: Locale): string | nul
     case 'morocco':
       return teamHref(locale, { slug: `morocco-${MOROCCO_TEAM_ID}`, isNational: true });
     case 'lionsAbroad':
-      return `/${locale}/lions-abroad`;
+      return lionsAbroadPath(locale);
     case 'edition':
-      return `/${locale}/edition/maroc`;
+      return countryDirectoryPath(locale, 'MA');
     case 'botolaStandings':
-      return `/${locale}/${BOTOLA_CLASSEMENT_SLUGS[locale]}`;
+      return botolaClassementPath(locale);
     default:
       return buildCompetitionHrefById(MOROCCO_HUB_COMPETITIONS[key], locale);
   }

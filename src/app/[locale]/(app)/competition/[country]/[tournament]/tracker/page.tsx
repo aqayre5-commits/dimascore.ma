@@ -1,157 +1,67 @@
-import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { hasLocale } from 'next-intl';
 import { locales } from '@/lib/i18n/config';
-import { getCachedCompetition } from '@/lib/competitions/cached-competition';
-import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { BASE_URL } from '@/lib/constants/site';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
-import { competitionHubDisplayName } from '@/lib/competitions/display-name';
-import { DARK_LOGOS } from '@/lib/competitions/artwork';
-import { countryFlagSrc } from '@/lib/logos/flag-src';
-import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
-import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
-import { getLeagueCountryName } from '@/lib/constants/league-content';
-import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
+import { leagueTrackerHref } from '@/lib/competitions/league-navigation';
+import { competitionAlternates } from '@/lib/seo/competition-canonical';
+import { regionalLeagueContent } from '@/lib/seo/regional-league-content';
+import { usesLocalizedFootballRoute } from '@/lib/seo/regional-league-routes';
+import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
+import { botolaTrackerSelection } from '@/components/league/tracker/BotolaTrackerRoute';
 import {
-  getStandingsTrackerEdition,
-  getStandingsTrackerSeasons,
-} from '@/lib/competitions/standings-tracker-data';
-import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
-import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
-import { CompetitionIdentity } from '@/components/league/template/CompetitionBits';
-import { LeagueNavigation } from '@/components/league/template/LeagueNavigation';
-import { StandingsTracker } from '@/components/league/tracker/StandingsTracker';
-import { mcFont } from '@/components/match/centre/font';
-import '@/components/match/centre/match-centre.css';
-import '@/components/league/competition-page.css';
+  CompetitionTrackerPage,
+  resolveTrackerSelection,
+  trackerRequestedSeason,
+  type TrackerSearchParams,
+} from '@/components/league/tracker/CompetitionTrackerPage';
 
 type Params = Promise<{ locale: string; country: string; tournament: string }>;
-type Search = Promise<{ season?: string | string[] }>;
 
-export async function generateMetadata({ params }: { params: Params }) {
-  const { locale } = await params;
-  if (!hasLocale(locales, locale)) return {};
-  const t = await getTranslations({ locale, namespace: 'standingsTracker' });
-  return { title: t('title') };
-}
-
-async function TrackerContent({ params, searchParams }: { params: Params; searchParams: Search }) {
-  const { locale, tournament } = await params;
-  if (!hasLocale(locales, locale)) notFound();
-  setRequestLocale(locale);
-  const entry = resolveCompetitionEntry(tournament);
-  if (!entry || !supportsLeagueStandingsTracker(entry.competitionId)) notFound();
-  const id = entry.competitionId;
-  const [search, competition, trackerYears, season, menu] = await Promise.all([
-    searchParams,
-    getCachedCompetition(id),
-    getStandingsTrackerSeasons(id),
-    resolveCompetitionSeason(id),
-    getTranslations({ locale, namespace: 'megaMenu' }),
-  ]);
-
-  const name = competition
-    ? competitionHubDisplayName(
-        id,
-        competition.name,
-        locale,
-        menu.has(entry.labelKey) ? menu(entry.labelKey) : null,
-        competition.slug,
-      )
-    : menu(entry.labelKey);
-  const basePath = canonicalCompetitionPath(entry, locale);
-  const logo = competition
-    ? resolveCompetitionHeaderLogo(id, competition.logoUrl, competition.logoStatus)
-    : resolveCompetitionHeaderLogo(id, null, null);
-  const requestedYear =
-    typeof search.season === 'string' && /^\d{4}$/.test(search.season)
-      ? Number(search.season)
-      : null;
-  const hasLeaguePage = (year: number) => season.seasons.some((item) => item.year === year);
-  const defaultYear =
-    id === PREMIER_LEAGUE_ID
-      ? (trackerYears[0] ?? season.seasonYear)
-      : (season.seasonYear ?? trackerYears[0] ?? null);
-  const year =
-    requestedYear != null && (trackerYears.includes(requestedYear) || hasLeaguePage(requestedYear))
-      ? requestedYear
-      : defaultYear;
-  const edition =
-    year != null && trackerYears.includes(year)
-      ? await getStandingsTrackerEdition(id, year, locale)
-      : null;
-  const availableSeasons = [...new Set(year == null ? trackerYears : [...trackerYears, year])].map(
-    (editionYear) => ({
-      year: editionYear,
-      isCurrent: editionYear === season.currentSeasonYear,
-    }),
-  );
-  const seasonLinks = Object.fromEntries(
-    availableSeasons.map(({ year }) => [year, leagueTrackerHref(basePath, year)]),
-  );
-  const leagueHref =
-    year != null && year !== season.currentSeasonYear && hasLeaguePage(year)
-      ? `${basePath}/${year}`
-      : basePath;
-  const hashes = LEAGUE_TAB_HASHES[locale];
-
-  return (
-    <div className={`mc ${mcFont.variable}`}>
-      <div className="mc-mainarea">
-        <div
-          className="pl pl-page"
-          data-pl-root
-          data-premier-league={id === PREMIER_LEAGUE_ID || undefined}
-        >
-          <CompetitionIdentity
-            competitionId={id}
-            name={name}
-            logoSrc={logo}
-            invertLogo={DARK_LOGOS.has(id)}
-            countryName={competition ? getLeagueCountryName(competition.countryCode, locale) : null}
-            countryFlag={countryFlagSrc(competition?.countryCode)}
-            seasonYear={year ?? 0}
-            availableSeasons={availableSeasons}
-            currentSeasonYear={season.currentSeasonYear}
-            locale={locale}
-            basePath={basePath}
-            seasonLinks={seasonLinks}
-          />
-          <div className="pl-panels" data-tab="tracker">
-            <LeagueNavigation
-              locale={locale}
-              name={name}
-              active="tracker"
-              includeTeams
-              hashes={hashes}
-              leagueHref={leagueHref}
-              trackerHref={leagueTrackerHref(basePath, year)}
-            />
-            <StandingsTracker
-              key={`${id}:${year}`}
-              locale={locale}
-              edition={edition}
-              regularPhaseOnly={id === 233 && (year === 2024 || year === 2025)}
-              tableHref={`${leagueHref}#${hashes.standings}`}
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export default function TrackerPage({
+export async function generateMetadata({
   params,
   searchParams,
 }: {
   params: Params;
-  searchParams: Search;
+  searchParams: TrackerSearchParams;
 }) {
-  return (
-    <Suspense fallback={<div className="mc" aria-busy="true" />}>
-      <TrackerContent params={params} searchParams={searchParams} />
-    </Suspense>
-  );
+  const { locale, tournament } = await params;
+  if (!hasLocale(locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: 'standingsTracker' });
+  if (tournament === 'botola-pro' && process.env.NODE_ENV === 'production') {
+    const { year, trackerYears } = await botolaTrackerSelection(searchParams);
+    if (year != null && trackerYears.includes(year)) {
+      return {
+        title: t('title'),
+        alternates: { canonical: new URL(botolaTrackerPath(locale, year), BASE_URL).href },
+      };
+    }
+  }
+  const entry = resolveCompetitionEntry(tournament);
+  if (entry && usesLocalizedFootballRoute(entry.competitionId)) {
+    const { year, trackerYears } = await resolveTrackerSelection(
+      entry.competitionId,
+      trackerRequestedSeason((await searchParams).season),
+    );
+    const season = year != null && trackerYears.includes(year) ? year : null;
+    const base = competitionAlternates(entry, locale, null, null, '/tracker');
+    const languages = Object.fromEntries(
+      Object.entries(base.languages).map(([key, url]) => [key, leagueTrackerHref(url, season)]),
+    );
+    const competition = regionalLeagueContent(
+      entry.competitionId,
+      locale,
+      season != null ? formatSeasonLabel(season) : '',
+    );
+    return {
+      title: competition ? `${t('title')} · ${competition.heading}` : t('title'),
+      alternates: { canonical: languages[locale], languages },
+    };
+  }
+  return { title: t('title') };
+}
+
+export default function TrackerPage(props: { params: Params; searchParams: TrackerSearchParams }) {
+  return <CompetitionTrackerPage {...props} />;
 }

@@ -4,6 +4,7 @@ import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '../schema';
 import type { FixtureWithTeams } from '../queries';
 import { getTeamsMap, hydrateFixtures, type TeamSnapshot } from '../queries-hydrate';
+import { resolvePlayerClubIds } from './player-club';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { usableLogoUrl } from '@/lib/logos/status';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
@@ -34,6 +35,7 @@ export interface PlayerDetail {
 export interface PlayerSeasonStat {
   teamId: number;
   competitionId: number;
+  competitionType: string;
   seasonYear: number;
   stats: Record<string, unknown>;
   teamName: Record<string, string>;
@@ -140,8 +142,18 @@ async function getPlayerBySlugImpl(
   const teams = await getTeamsMap(db, player.currentTeamId != null ? [player.currentTeamId] : []);
   const currentTeam =
     player.currentTeamId != null ? (teams.get(player.currentTeamId) ?? null) : null;
+  const clubIds = await resolvePlayerClubIds(db, [
+    {
+      id: player.id,
+      teamId: currentTeam?.id ?? null,
+      isNational: currentTeam?.isNational ?? null,
+    },
+  ]);
+  const clubId = clubIds.get(player.id);
   const currentClub =
-    currentTeam?.isNational === false ? currentTeam : await getPlayerClubFromSquad(db, player.id);
+    clubId == null
+      ? null
+      : (teams.get(clubId) ?? (await getTeamsMap(db, [clubId])).get(clubId) ?? null);
 
   return {
     id: player.id,
@@ -163,46 +175,6 @@ async function getPlayerBySlugImpl(
     currentTeam,
     currentClub,
   };
-}
-
-async function getPlayerClubFromSquad(
-  db: NeonHttpDatabase<typeof schema>,
-  playerId: number,
-): Promise<TeamSnapshot | null> {
-  const { squadMembers, teams, fixtures, fixturePlayerStats } = schema;
-  const clubs = await db
-    .select({ id: squadMembers.teamId })
-    .from(squadMembers)
-    .innerJoin(teams, eq(squadMembers.teamId, teams.id))
-    .where(and(eq(squadMembers.playerId, playerId), eq(teams.isNational, false)));
-  if (clubs.length === 0) return null;
-
-  let clubId = clubs[0].id;
-  // A national-team sync may write the raw profile association. With more than
-  // one saved club squad, use the most recent recorded club appearance.
-  if (clubs.length > 1) {
-    const [lastAppearance] = await db
-      .select({ teamId: fixturePlayerStats.teamId })
-      .from(fixturePlayerStats)
-      .innerJoin(fixtures, eq(fixturePlayerStats.fixtureId, fixtures.id))
-      .where(
-        and(
-          eq(fixturePlayerStats.playerId, playerId),
-          inArray(
-            fixturePlayerStats.teamId,
-            clubs.map((club) => club.id),
-          ),
-          inArray(fixtures.statusCode, ['FT', 'AET', 'PEN']),
-          gt(fixturePlayerStats.minutesPlayed, 0),
-        ),
-      )
-      .orderBy(desc(fixtures.kickoffAt), desc(fixtures.id))
-      .limit(1);
-    if (!lastAppearance) return null;
-    clubId = lastAppearance.teamId;
-  }
-
-  return (await getTeamsMap(db, [clubId])).get(clubId) ?? null;
 }
 
 // ── Q2: Player's team fixtures ──
@@ -305,6 +277,7 @@ export async function getPlayerSeasonStats(
       seasonYear: playerSeasonStats.seasonYear,
       stats: playerSeasonStats.stats,
       competitionName: competitions.name,
+      competitionType: competitions.type,
       competitionLogoUrl: competitions.logoUrl,
       competitionLogoStatus: competitions.logoStatus,
       seasonStartDate: seasons.startDate,
@@ -333,6 +306,7 @@ export async function getPlayerSeasonStats(
     return {
       teamId: row.teamId,
       competitionId: row.competitionId,
+      competitionType: row.competitionType,
       seasonYear: row.seasonYear,
       stats,
       teamName: team?.name ?? {},

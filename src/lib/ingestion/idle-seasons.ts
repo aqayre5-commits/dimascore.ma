@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import type * as schema from '@/lib/db/schema';
+import { LIVE_CODES_ARRAY, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 
 /**
  * Idle-season skipping for the 30-minute sync jobs (fixtures-schedule, standings).
@@ -69,7 +70,18 @@ export async function getIdleSeasonKeys(
              s.year,
              COUNT(f.id) AS total,
              COUNT(f.id) FILTER (
-               WHERE f.kickoff_at >= ${from}::timestamptz AND f.kickoff_at < ${to}::timestamptz
+               WHERE (f.kickoff_at >= ${from}::timestamptz AND f.kickoff_at < ${to}::timestamptz)
+                  OR (
+                    f.kickoff_at > ${now.toISOString()}::timestamptz
+                    AND f.live_revision > 0
+                    AND COALESCE(f.events_observed_at, f.updated_at) >= ${from}::timestamptz
+                    AND f.status_code IN (${sql.join(
+                      [...LIVE_CODES_ARRAY, ...SCORED_STATUSES_ARRAY].map(
+                        (status) => sql`${status}`,
+                      ),
+                      sql`, `,
+                    )})
+                  )
              ) AS in_window
       FROM seasons s
       LEFT JOIN fixtures f

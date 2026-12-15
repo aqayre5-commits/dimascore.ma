@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { SITE_PAGES_CONTENT } from '@/lib/constants/site-pages-content';
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function FaqPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const content = SITE_PAGES_CONTENT[locale as Locale].faq;
+  const { faq: content, contact } = SITE_PAGES_CONTENT[locale as Locale];
 
   return (
     <div data-fit-content className="mx-auto max-w-3xl px-4 py-6">
@@ -42,6 +43,12 @@ export default async function FaqPage({ params }: PageProps) {
             </div>
           ))}
         </dl>
+        <Link
+          href={`/${locale}/contact`}
+          className="mt-4 inline-block text-sm text-accent-azure hover:underline"
+        >
+          {contact.title}
+        </Link>
       </div>
 
       <JsonLd

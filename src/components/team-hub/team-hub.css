@@ -211,6 +211,11 @@ html:not([data-theme='light']) [data-team-hub='club'] .nt-crest {
   overflow-wrap: anywhere;
 }
 
+.nt-page .nt-standings-title-link {
+  color: inherit;
+}
+
+.nt-page .nt-standings-title-link,
 .nt-page :is(.nt-person-link, .nt-teamcell a):hover {
   text-decoration: underline;
   text-underline-offset: 3px;

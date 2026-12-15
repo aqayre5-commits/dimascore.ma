@@ -1,0 +1,680 @@
+[
+  {
+    "path": "/ar/football/morocco/botola-pro",
+    "status": 200,
+    "h1": [
+      "البطولة الاحترافية"
+    ],
+    "title": [
+      "البطولة الاحترافية 2026/27 — المباريات والترتيب والإحصائيات"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 8,
+    "passes": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/fixtures?matchweek=9",
+    "status": 200,
+    "h1": [
+      "مباريات ونتائج البطولة الاحترافية 2026/27"
+    ],
+    "title": [
+      "مباريات ونتائج البطولة الاحترافية مباشرة 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/fixtures"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/fixtures",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/fixtures",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/fixtures",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/fixtures"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 4,
+    "passes": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/standings",
+    "status": 200,
+    "h1": [
+      "ترتيب البطولة الاحترافية 2026/27"
+    ],
+    "title": [
+      "ترتيب البطولة الاحترافية مباشرة 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/standings"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/standings",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/standings",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/standings",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/standings"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/stats",
+    "status": 200,
+    "h1": [
+      "هدافو البطولة الاحترافية وإحصائيات اللاعبين 2026/27"
+    ],
+    "title": [
+      "هدافو البطولة الاحترافية 2026/27 وإحصائيات اللاعبين"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/stats"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/stats",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/stats",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/stats",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/stats"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/tracker?season=2026",
+    "status": 200,
+    "h1": [
+      "تطور ترتيب البطولة الاحترافية 2026/27"
+    ],
+    "title": [
+      "تطور ترتيب البطولة الاحترافية 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2026"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/tracker?season=2026",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/tracker?season=2026",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2026",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2026"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/2026/calendar",
+    "status": 200,
+    "h1": [
+      "برنامج البطولة الاحترافية إنوي 2026/2027 – القسم الأول"
+    ],
+    "title": [
+      "برنامج البطولة الاحترافية 2026/2027 | المباريات والنتائج"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2026/calendar",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2026/calendar",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 0,
+    "passes": true,
+    "dated_fixture_link": true,
+    "round_link": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/2026/round/9",
+    "status": 200,
+    "h1": [
+      "البطولة الاحترافية 2026/27 · الجولة 9"
+    ],
+    "title": [
+      "البطولة الاحترافية 2026/27 · الجولة 9"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/2026/round/9"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2026/round/9",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2026/round/9",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/round/9",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/round/9"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 4,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro",
+    "status": 200,
+    "h1": [
+      "Botola Pro"
+    ],
+    "title": [
+      "Botola Pro 2026/27 — matchs, classement et stats"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 8,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/fixtures?matchweek=9",
+    "status": 200,
+    "h1": [
+      "Matchs et résultats de la Botola Pro 2026/27"
+    ],
+    "title": [
+      "Matchs & scores Botola Pro en direct 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/fixtures"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/fixtures",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/fixtures",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/fixtures",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/fixtures"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 4,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/standings",
+    "status": 200,
+    "h1": [
+      "Classement de la Botola Pro 2026/27"
+    ],
+    "title": [
+      "Classement Botola Pro 2026/27 en direct"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/standings"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/standings",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/standings",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/standings",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/standings"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/stats",
+    "status": 200,
+    "h1": [
+      "Buteurs et statistiques de la Botola Pro 2026/27"
+    ],
+    "title": [
+      "Botola Pro 2026/27 : buteurs et statistiques"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/stats"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/stats",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/stats",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/stats",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/stats"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/tracker?season=2026",
+    "status": 200,
+    "h1": [
+      "Évolution du classement de la Botola Pro 2026/27"
+    ],
+    "title": [
+      "Évolution du classement de la Botola Pro 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/tracker?season=2026"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/tracker?season=2026",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/tracker?season=2026",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2026",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2026"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/2026/calendar",
+    "status": 200,
+    "h1": [
+      "Calendrier de la Botola Pro 2026/2027"
+    ],
+    "title": [
+      "Calendrier Botola Pro 2026/27 | Matchs et résultats"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/2026/calendar"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2026/calendar",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2026/calendar",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true,
+    "dated_fixture_link": true,
+    "round_link": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/2026/round/9",
+    "status": 200,
+    "h1": [
+      "Botola Pro 2026/27 · Journée 9"
+    ],
+    "title": [
+      "Botola Pro 2026/27 · Journée 9"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/2026/round/9"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2026/round/9",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2026/round/9",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/round/9",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/round/9"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 4,
+    "passes": true
+  },
+  {
+    "path": "/en/football/morocco/botola-pro",
+    "status": 200,
+    "h1": [
+      "Botola Pro"
+    ],
+    "title": [
+      "Botola Pro 2026/27 — matches, standings and stats"
+    ],
+    "canonical": [
+      "https://dimascore.ma/en/football/morocco/botola-pro"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "en",
+    "direction": "ltr",
+    "match_rows": 8,
+    "passes": true
+  },
+  {
+    "path": "/en/football/morocco/botola-pro/fixtures?matchweek=9",
+    "status": 200,
+    "h1": [
+      "Botola Pro"
+    ],
+    "title": [
+      "Botola Pro matches & live scores 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/en/football/morocco/botola-pro/fixtures"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/fixtures",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/fixtures",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/fixtures",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/fixtures"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "en",
+    "direction": "ltr",
+    "match_rows": 4,
+    "passes": true
+  },
+  {
+    "path": "/en/football/morocco/botola-pro/standings",
+    "status": 200,
+    "h1": [
+      "Botola Pro"
+    ],
+    "title": [
+      "Botola Pro standings live 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/en/football/morocco/botola-pro/standings"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/standings",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/standings",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/standings",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/standings"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "en",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/en/football/morocco/botola-pro/stats",
+    "status": 200,
+    "h1": [
+      "Botola Pro"
+    ],
+    "title": [
+      "Botola Pro 2026/27 · Stats"
+    ],
+    "canonical": [
+      "https://dimascore.ma/en/football/morocco/botola-pro/stats"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/stats",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/stats",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/stats",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/stats"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "en",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/en/football/morocco/botola-pro/tracker?season=2026",
+    "status": 200,
+    "h1": [
+      "Botola Pro standings tracker 2026/27"
+    ],
+    "title": [
+      "Botola Pro standings tracker 2026/27"
+    ],
+    "canonical": [
+      "https://dimascore.ma/en/football/morocco/botola-pro/tracker?season=2026"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/tracker?season=2026",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/tracker?season=2026",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2026",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2026"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "en",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/en/football/morocco/botola-pro/2026/calendar",
+    "status": 200,
+    "h1": [
+      "Botola Pro 2026/27 season start"
+    ],
+    "title": [
+      "Botola Pro 2026/27 Calendar | Fixtures and Results"
+    ],
+    "canonical": [
+      "https://dimascore.ma/en/football/morocco/botola-pro/2026/calendar"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2026/calendar",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2026/calendar",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/calendar"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "en",
+    "direction": "ltr",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/en/football/morocco/botola-pro/2026/round/9",
+    "status": 200,
+    "h1": [
+      "Botola Pro"
+    ],
+    "title": [
+      "Botola Pro 2026/27 · Matchday 9"
+    ],
+    "canonical": [
+      "https://dimascore.ma/en/football/morocco/botola-pro/2026/round/9"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2026/round/9",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2026/round/9",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/round/9",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2026/round/9"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "en",
+    "direction": "ltr",
+    "match_rows": 6,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/2025/fixtures",
+    "status": 200,
+    "h1": [
+      "Matchs et résultats de la Botola Pro 2025/26"
+    ],
+    "title": [
+      "Botola Pro 2025/26 · Matchs"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/2025/fixtures"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2025/fixtures",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2025/fixtures",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2025/fixtures",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2025/fixtures"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 4,
+    "passes": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/2025/standings",
+    "status": 200,
+    "h1": [
+      "ترتيب البطولة الاحترافية 2025/26"
+    ],
+    "title": [
+      "البطولة الاحترافية 2025/26 · الترتيب"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/2025/standings"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2025/standings",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2025/standings",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2025/standings",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2025/standings"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/ar/football/morocco/botola-pro/tracker?season=2025",
+    "status": 200,
+    "h1": [
+      "تطور ترتيب البطولة الاحترافية 2025/26"
+    ],
+    "title": [
+      "تطور ترتيب البطولة الاحترافية 2025/26"
+    ],
+    "canonical": [
+      "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2025"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/tracker?season=2025",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/tracker?season=2025",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2025",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/tracker?season=2025"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "ar",
+    "direction": "rtl",
+    "match_rows": 0,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/morocco/botola-pro/2025/round/1",
+    "status": 200,
+    "h1": [
+      "Botola Pro 2025/26 · Journée 1"
+    ],
+    "title": [
+      "Botola Pro 2025/26 · Journée 1"
+    ],
+    "canonical": [
+      "https://dimascore.ma/fr/football/morocco/botola-pro/2025/round/1"
+    ],
+    "hreflang": {
+      "fr": "https://dimascore.ma/fr/football/morocco/botola-pro/2025/round/1",
+      "en": "https://dimascore.ma/en/football/morocco/botola-pro/2025/round/1",
+      "ar": "https://dimascore.ma/ar/football/morocco/botola-pro/2025/round/1",
+      "x-default": "https://dimascore.ma/ar/football/morocco/botola-pro/2025/round/1"
+    },
+    "description_in_head": true,
+    "robots": "index, follow",
+    "language": "fr",
+    "direction": "ltr",
+    "match_rows": 8,
+    "passes": true
+  },
+  {
+    "path": "/ar/competition/morocco/botola-pro/fixtures?matchweek=9",
+    "status": 301,
+    "location": "/ar/football/morocco/botola-pro/fixtures?matchweek=9",
+    "final_status": 200,
+    "passes": true
+  },
+  {
+    "path": "/fr/competition/morocco/botola-pro/2026/calendar",
+    "status": 301,
+    "location": "/fr/football/morocco/botola-pro/2026/calendar",
+    "final_status": 200,
+    "passes": true
+  },
+  {
+    "path": "/fr/football/maroc/botola-pro/suivi-du-classement?season=2026",
+    "status": 301,
+    "location": "/fr/football/morocco/botola-pro/tracker?season=2026",
+    "final_status": 200,
+    "passes": true
+  },
+  {
+    "path": "/ar/كرة-القدم/المغرب/البطولة-الاحترافية/تطور-الترتيب?season=2026",
+    "status": 301,
+    "location": "/ar/football/morocco/botola-pro/tracker?season=2026",
+    "final_status": 200,
+    "passes": true
+  },
+  {
+    "path": "/ar/calendrier-botola-pro-2026-2027",
+    "status": 301,
+    "location": "/ar/football/morocco/botola-pro/2026/calendar",
+    "final_status": 200,
+    "passes": true
+  },
+  {
+    "path": "/en/competition/morocco/botola-pro/2026/round/9",
+    "status": 301,
+    "location": "/en/football/morocco/botola-pro/2026/round/9",
+    "final_status": 200,
+    "passes": true
+  },
+  {
+    "path": "/fr/competition/morocco/botola-pro/2025/stats",
+    "status": 301,
+    "location": "/fr/football/morocco/botola-pro/2025/stats",
+    "final_status": 200,
+    "passes": true
+  }
+]

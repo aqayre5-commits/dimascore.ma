@@ -1,8 +1,12 @@
+import {
+  botola2CompetitionPath,
+  botolaSectionPath,
+  parseBotolaSectionPath,
+} from './botola-section-urls';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { getLeagueAbout } from '@/lib/constants/league-about-content';
-import { BOTOLA_COMPETITION_TAB_HASH } from '@/lib/seo/botola-season-opener';
 import {
   botolaClassementTableHash,
   botolaClassementTableHashAliases,
@@ -24,14 +28,10 @@ export const BOTOLA_2_CLASSEMENT_SLUGS = {
 
 const SLUG_SET = new Set<string>(Object.values(BOTOLA_2_CLASSEMENT_SLUGS));
 
-/**
- * Competition SoT paths from the brief (AR Latin slugs, same pattern as IMP-008).
- * `buildCompetitionHref` would emit the mega-menu AR Unicode slug — landings keep Latin.
- */
 export const BOTOLA_2_COMPETITION_HUB: Record<Locale, string> = {
-  fr: '/fr/competition/maroc/botola-2',
-  en: '/en/competition/morocco/botola-2',
-  ar: '/ar/competition/maroc/botola-2',
+  fr: botola2CompetitionPath('fr'),
+  en: botola2CompetitionPath('en'),
+  ar: botola2CompetitionPath('ar'),
 };
 
 export function botola2ClassementSlug(locale: Locale): string {
@@ -39,7 +39,7 @@ export function botola2ClassementSlug(locale: Locale): string {
 }
 
 export function botola2ClassementPath(locale: Locale): string {
-  return `/${locale}/${BOTOLA_2_CLASSEMENT_SLUGS[locale]}`;
+  return botolaSectionPath(locale, 'second-division-standings');
 }
 
 export function isBotola2ClassementSlug(slug: string | undefined): boolean {
@@ -51,10 +51,10 @@ export function isBotola2ClassementSlug(slug: string | undefined): boolean {
  * locale's canonical path.
  */
 export function rewriteBotola2ClassementPath(pathname: string, newLocale: Locale): string | null {
-  const segments = pathname.split('/');
-  const slug = segments[2];
-  if (!isBotola2ClassementSlug(slug)) return null;
-  return botola2ClassementPath(newLocale);
+  return parseBotolaSectionPath(pathname.replace(/^\/(?:ar|fr|en)(?=\/)/, '')) ===
+    'second-division-standings'
+    ? botola2ClassementPath(newLocale)
+    : null;
 }
 
 export function botola2ClassementHreflang(baseUrl: string): Record<string, string> {
@@ -71,43 +71,11 @@ export const botola2ClassementTableHash = botolaClassementTableHash;
 export const botola2ClassementTableHashAliases = botolaClassementTableHashAliases;
 
 export function botola2CompetitionFixturesHref(locale: Locale): string {
-  return `${BOTOLA_2_COMPETITION_HUB[locale]}#${BOTOLA_COMPETITION_TAB_HASH[locale].fixtures}`;
+  return botola2CompetitionPath(locale, '/fixtures');
 }
 
 export function botola2CompetitionStandingsHref(locale: Locale): string {
-  return `${BOTOLA_2_COMPETITION_HUB[locale]}#${BOTOLA_COMPETITION_TAB_HASH[locale].standings}`;
-}
-
-const HUB_TITLE_FR = 'Botola 2 — classement, matchs et stats';
-const HUB_TITLE_AR = 'القسم الثاني — الترتيب والمباريات والإحصائيات';
-
-/**
- * FR/AR Botola 2 competition hub title (LANG-023). Season label is appended
- * from product SoT — never hard-coded.
- */
-export function botola2CompetitionPageTitle(
-  locale: Locale,
-  seasonLabel: string | null | undefined,
-): string | null {
-  const season = seasonLabel?.trim() || '';
-  if (locale === 'fr') {
-    return season ? `Botola 2 ${season} — classement, matchs et stats` : HUB_TITLE_FR;
-  }
-  if (locale === 'ar') {
-    return season ? `القسم الثاني ${season} — الترتيب والمباريات والإحصائيات` : HUB_TITLE_AR;
-  }
-  return null;
-}
-
-/** FR/AR competition meta description: classement / matchs, not EN “standings” (LANG-019). */
-export function botola2CompetitionMetaDescription(locale: Locale, displayName: string): string {
-  if (locale === 'fr') {
-    return `${displayName} — classement, matchs et statistiques`;
-  }
-  if (locale === 'ar') {
-    return `${displayName} — الترتيب والمباريات والإحصائيات`;
-  }
-  return `${displayName} — standings, matches, and statistics`;
+  return botola2ClassementPath(locale);
 }
 
 /** Product SoT season label — never invent 2026/27. */

@@ -17,13 +17,7 @@ export function DirectoryFlag({
     return <img alt="" className={className} src="/flags/ma.svg" width={width} height={height} />;
   }
 
-  return (
-    <TeamMark
-      alt=""
-      className={className}
-      src={country.flagUrl || flagImageSrc({ countryCode: country.code, isNational: true })}
-      size={width}
-      name={country.name}
-    />
-  );
+  const flag = flagImageSrc({ countryCode: country.code, isNational: true });
+  const src = flag?.startsWith('/') ? flag : country.flagUrl || flag;
+  return <TeamMark alt="" className={className} src={src} size={width} name={country.name} />;
 }

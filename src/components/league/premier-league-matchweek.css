@@ -1,4 +1,4 @@
-.pl-matchweek-panel {
+:is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period]))) {
   container: premier-overview / inline-size;
 }
 
@@ -155,31 +155,43 @@
   color: var(--green);
 }
 
-.pl-matchweek-panel .pl-overview > :is(.pl-main, .pl-side) {
+:is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+  .pl-overview
+  > :is(.pl-main, .pl-side) {
   display: flex;
   flex-direction: column;
 }
 
 @media (min-width: 768px) {
-  .pl-matchweek-panel .pl-overview > :is(.pl-main, .pl-side) {
+  :is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+    .pl-overview
+    > :is(.pl-main, .pl-side) {
     grid-column: 1 / -1;
   }
 
-  .pl-matchweek-panel .pl-overview > .pl-main {
+  :is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+    .pl-overview
+    > .pl-main {
     grid-row: 2;
   }
 
-  .pl-matchweek-panel .pl-overview > .pl-side {
+  :is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+    .pl-overview
+    > .pl-side {
     grid-row: 3;
   }
 
   /* Keep a row of five player targets wide enough when the pitch moves into the rail. */
   @container premier-overview (min-width: 640px) {
-    .pl-matchweek-panel .pl-overview > .pl-main {
+    :is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+      .pl-overview
+      > .pl-main {
       grid-column: 1;
     }
 
-    .pl-matchweek-panel .pl-overview > .pl-side {
+    :is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+      .pl-overview
+      > .pl-side {
       grid-column: 2;
       grid-row: 2;
     }
@@ -191,12 +203,15 @@
 }
 
 @media (max-width: 767px) {
-  .pl-matchweek-panel .pl-overview > :is(.pl-main, .pl-side) {
+  :is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+    .pl-overview
+    > :is(.pl-main, .pl-side) {
     gap: var(--table-stack);
     order: 3;
   }
 
-  .pl-matchweek-panel :is(.pl-schedule, .pl-summary) {
+  :is(.pl-matchweek-panel, .pl-league-overview:where(:has(.pl-matchweek-xi[data-xi-period])))
+    :is(.pl-schedule, .pl-summary) {
     order: 0;
   }
 }

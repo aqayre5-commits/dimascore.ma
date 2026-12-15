@@ -24,7 +24,7 @@ describe('sitemap locales', () => {
         fr: `${BASE_URL}/fr${slug}`,
         en: `${BASE_URL}/en${slug}`,
         ar: `${BASE_URL}/ar${slug}`,
-        'x-default': `${BASE_URL}/en${slug}`,
+        'x-default': `${BASE_URL}/ar${slug}`,
       });
     }
   });
@@ -34,17 +34,17 @@ describe('sitemap locales', () => {
       (locale) =>
         locale === 'en'
           ? '/en/competition/morocco/botola-pro'
-          : `/${locale}/competition/maroc/botola-pro`,
+          : `/${locale}/competition/morocco/botola-pro`,
       { priority: 0.9, changeFrequency: 'daily' },
     );
     expect(rows.map((row) => row.url)).toEqual([
-      `${BASE_URL}/fr/competition/maroc/botola-pro`,
+      `${BASE_URL}/fr/competition/morocco/botola-pro`,
       `${BASE_URL}/en/competition/morocco/botola-pro`,
-      `${BASE_URL}/ar/competition/maroc/botola-pro`,
+      `${BASE_URL}/ar/competition/morocco/botola-pro`,
     ]);
     expect(rows.every((row) => row.lastModified == null)).toBe(true);
     expect(rows[2].alternates?.languages?.['x-default']).toBe(
-      `${BASE_URL}/en/competition/morocco/botola-pro`,
+      `${BASE_URL}/ar/competition/morocco/botola-pro`,
     );
   });
 

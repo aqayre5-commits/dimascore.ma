@@ -1,3 +1,4 @@
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
@@ -37,7 +38,7 @@ export async function BotolaClassementPage({ locale }: { locale: Locale }) {
   const fixturesHref = botolaCompetitionFixturesHref(locale);
   const standingsHref = botolaCompetitionStandingsHref(locale);
   const calendarHref = botolaSeasonOpenerPath(locale);
-  const marocHref = `/${locale}/edition/maroc`;
+  const marocHref = countryDirectoryPath(locale, 'MA');
   const homeHref = `/${locale}`;
   const tableHash = botolaClassementTableHash(locale);
   const tableAliases = botolaClassementTableHashAliases(locale);

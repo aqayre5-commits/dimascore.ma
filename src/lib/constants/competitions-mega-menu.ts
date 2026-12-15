@@ -1,15 +1,27 @@
 import type { Locale } from '@/lib/i18n/config';
-import {
-  BOTOLA_COMPETITION_HUB,
-  BOTOLA_SEASON_OPENER_COMPETITION_ID,
-} from '@/lib/seo/botola-season-opener';
+import { getCompetitionFormat } from '@/lib/competitions/formats';
+import { LEAGUE_IDS } from './canonical-ids';
 import { getCountrySlug } from './country-slugs';
+import { botolaPublicPath } from '@/lib/seo/botola-public-routes';
+import { regionalLeaguePath, usesLocalizedFootballRoute } from '@/lib/seo/regional-league-routes';
+
+type CompetitionRegion =
+  | 'africa'
+  | 'asia'
+  | 'europe'
+  | 'north-america'
+  | 'oceania'
+  | 'south-america'
+  | 'world';
 
 export interface MegaMenuEntry {
   competitionId: number;
   labelKey: string;
   countryKey: string;
   slugs: Record<Locale, string>;
+  region?: CompetitionRegion;
+  publicSlug?: string;
+  editionYear?: number;
   isPermanentAnchor?: boolean;
   isCurrentlyVisible: boolean;
 }
@@ -53,6 +65,8 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 1,
     labelKey: 'worldCup2026',
     countryKey: 'fifa',
+    publicSlug: 'world-cup',
+    editionYear: 2026,
     slugs: { fr: 'coupe-du-monde-2026', en: 'world-cup-2026', ar: 'كأس-العالم-2026' },
     isCurrentlyVisible: true,
   },
@@ -60,6 +74,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 29,
     labelKey: 'wcQualAfrica',
     countryKey: 'fifa',
+    region: 'africa',
     slugs: {
       fr: 'qualifications-cm-afrique',
       en: 'wc-qualifiers-africa',
@@ -71,6 +86,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 32,
     labelKey: 'wcQualEurope',
     countryKey: 'fifa',
+    region: 'europe',
     slugs: {
       fr: 'qualifications-cm-europe',
       en: 'wc-qualifiers-europe',
@@ -82,6 +98,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 31,
     labelKey: 'wcQualConcacaf',
     countryKey: 'fifa',
+    region: 'north-america',
     slugs: {
       fr: 'qualifications-cm-concacaf',
       en: 'wc-qualifiers-concacaf',
@@ -93,6 +110,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 34,
     labelKey: 'wcQualSouthAmerica',
     countryKey: 'fifa',
+    region: 'south-america',
     slugs: {
       fr: 'qualifications-cm-amerique-du-sud',
       en: 'wc-qualifiers-south-america',
@@ -104,6 +122,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 30,
     labelKey: 'wcQualAsia',
     countryKey: 'fifa',
+    region: 'asia',
     slugs: { fr: 'qualifications-cm-asie', en: 'wc-qualifiers-asia', ar: 'تصفيات-كأس-العالم-آسيا' },
     isCurrentlyVisible: false,
   },
@@ -111,6 +130,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 33,
     labelKey: 'wcQualOceania',
     countryKey: 'fifa',
+    region: 'oceania',
     slugs: {
       fr: 'qualifications-cm-oceanie',
       en: 'wc-qualifiers-oceania',
@@ -135,6 +155,8 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 6,
     labelKey: 'afcon',
     countryKey: 'caf',
+    publicSlug: 'afcon',
+    editionYear: 2025,
     slugs: { fr: 'can-2025', en: 'afcon-2025', ar: 'كأس-أمم-إفريقيا-2025' },
     isCurrentlyVisible: true,
   },
@@ -149,6 +171,8 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 922,
     labelKey: 'wafcon2024',
     countryKey: 'caf',
+    publicSlug: 'wafcon',
+    editionYear: 2024,
     slugs: { fr: 'can-feminine-2024', en: 'wafcon-2024', ar: 'كأس-أمم-إفريقيا-للسيدات-2024' },
     isCurrentlyVisible: true,
   },
@@ -156,6 +180,8 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 922,
     labelKey: 'wafcon2026',
     countryKey: 'caf',
+    publicSlug: 'wafcon',
+    editionYear: 2026,
     slugs: { fr: 'can-feminine-2026', en: 'wafcon-2026', ar: 'كأس-أمم-إفريقيا-للسيدات-2026' },
     isCurrentlyVisible: true,
   },
@@ -220,6 +246,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 2,
     labelKey: 'championsLeague',
     countryKey: 'uefa',
+    publicSlug: 'uefa-champions-league',
     slugs: { fr: 'ligue-des-champions', en: 'champions-league', ar: 'دوري-أبطال-أوروبا' },
     isCurrentlyVisible: true,
   },
@@ -309,14 +336,14 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     isCurrentlyVisible: true,
   },
   {
-    competitionId: 186,
+    competitionId: LEAGUE_IDS.ALGERIA_LIGUE_1,
     labelKey: 'algeriaLigue1',
     countryKey: 'algerie',
     slugs: { fr: 'ligue-1-algerie', en: 'algeria-ligue-1', ar: 'الدوري-الجزائري' },
     isCurrentlyVisible: true,
   },
   {
-    competitionId: 202,
+    competitionId: LEAGUE_IDS.TUNISIA_LIGUE_1,
     labelKey: 'tunisiaLigue1',
     countryKey: 'tunisie',
     slugs: { fr: 'ligue-1-tunisie', en: 'tunisia-ligue-1', ar: 'الدوري-التونسي' },
@@ -431,6 +458,7 @@ const ALL_ENTRIES: MegaMenuEntry[] = [
     competitionId: 9,
     labelKey: 'copaAmerica',
     countryKey: 'fifa',
+    region: 'south-america',
     slugs: { fr: 'copa-america', en: 'copa-america', ar: 'كوبا-أمريكا' },
     isCurrentlyVisible: true,
   },
@@ -622,17 +650,45 @@ export function findEntryByCompetitionId(competitionId: number): MegaMenuEntry |
   return ALL_ENTRIES.find((e) => e.competitionId === competitionId) ?? null;
 }
 
-/**
- * Build a full competition URL for a given locale.
- * Pattern: /[locale]/competition/[country-slug]/[tournament-slug]
- */
+export function isDomesticLeague(entry: MegaMenuEntry) {
+  return getCompetitionFormat(entry.competitionId)?.kind === 'league';
+}
+
+export function isDomesticCup(entry: MegaMenuEntry) {
+  return getCompetitionFormat(entry.competitionId)?.kind === 'domestic-cup';
+}
+
+const organizerRegions: Partial<Record<string, CompetitionRegion>> = {
+  caf: 'africa',
+  uefa: 'europe',
+  fifa: 'world',
+  ioc: 'world',
+};
+
+export function competitionGeography(entry: MegaMenuEntry): string {
+  return (
+    entry.region ?? organizerRegions[entry.countryKey] ?? getCountrySlug(entry.countryKey, 'en')
+  );
+}
+
+function competitionPath(geography: string, slug: string): string {
+  return `/competition/${geography}/${slug}`;
+}
+
+export const COUNTRY_COMPETITION_PATHS = {
+  [LEAGUE_IDS.BOTOLA_PRO_1]: '/football/morocco/botola-pro',
+  [LEAGUE_IDS.BOTOLA_2]: competitionPath('morocco', 'botola-2'),
+} as const;
+
+export function buildCompetitionSeriesHref(entry: MegaMenuEntry, locale: Locale): string {
+  if (entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1) return botolaPublicPath(locale);
+  if (usesLocalizedFootballRoute(entry.competitionId)) return regionalLeaguePath(entry, locale);
+  return `/${locale}${competitionPath(competitionGeography(entry), entry.publicSlug ?? entry.slugs.en)}`;
+}
+
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {
-  if (entry.competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID) {
-    return BOTOLA_COMPETITION_HUB[locale];
-  }
-  const { countryKey, slugs } = entry;
-  const countrySlug = getCountrySlug(countryKey, locale);
-  return `/${locale}/competition/${countrySlug}/${slugs[locale]}`;
+  const series = buildCompetitionSeriesHref(entry, locale);
+  return entry.editionYear ? `${series}/${entry.editionYear}` : series;
 }
 
 /**

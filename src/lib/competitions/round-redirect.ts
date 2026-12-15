@@ -1,4 +1,8 @@
 import { permanentRedirect } from 'next/navigation';
+import {
+  afconU23QualifyingRoundLabel,
+  isAfconU23QualifyingEdition,
+} from '@/lib/competitions/afcon-u23-2027';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { PLAYOFFS_ALIAS_SLUGS } from '@/lib/competitions/bracket';
 import { KNOCKOUT_PLAYOFFS_SLUG } from '@/lib/competitions/domestic-ties';
@@ -28,6 +32,10 @@ export function resolveRedirectRoundSlug(
   seasonYear?: number,
 ): string | null {
   const canonical = canonicalRoundSlug(roundSlug) || roundSlug;
+  if (isAfconU23QualifyingEdition(competitionId, seasonYear)) {
+    const target = canonicalRoundSlug(afconU23QualifyingRoundLabel(canonical));
+    return target && target !== roundSlug ? target : null;
+  }
   const target =
     isPlayoffsAlias(competitionId, canonical, seasonYear) ||
     isPlayoffsAlias(competitionId, roundSlug, seasonYear)
