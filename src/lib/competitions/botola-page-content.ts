@@ -14,7 +14,7 @@ const content = {
     stats: (season: string) => `هدافو البطولة الاحترافية وإحصائيات اللاعبين ${season}`,
     statsTitle: (season: string) => `هدافو البطولة الاحترافية ${season} وإحصائيات اللاعبين`,
     statsDescription: (season: string) =>
-      `تابع ترتيب هدافي البطولة الاحترافية ${season} والتمريرات الحاسمة، مع إحصائيات اللاعبين وآخر تاريخ تغطيه البيانات.`,
+      `تابع ترتيب هدافي البطولة الاحترافية ${season} واللاعبين الأكثر صناعةً للأهداف، مع إحصائياتهم وروابط ملفاتهم.`,
     standingsDescription: (season: string) =>
       `تابع ترتيب البطولة الاحترافية ${season} مع نقاط الفرق والمباريات الملعوبة والانتصارات والتعادلات والهزائم وفارق الأهداف.`,
     teams: 'فرق البطولة الاحترافية',
@@ -30,7 +30,7 @@ const content = {
     stats: (season: string) => `Botola Pro ${season} top scorers and player statistics`,
     statsTitle: (season: string) => `Botola Pro ${season} top scorers and player stats`,
     statsDescription: (season: string) =>
-      `See the Botola Pro ${season} top scorers and assist leaders, with player statistics and the latest date covered by the data.`,
+      `See the Botola Pro ${season} top scorers and assist leaders, with player statistics and links to their profiles.`,
     standingsDescription: (season: string) =>
       `See the Botola Pro ${season} standings, including points, matches played, wins, draws, losses and goal difference.`,
     teams: 'Botola Pro teams',
@@ -46,7 +46,7 @@ const content = {
     stats: (season: string) => `Buteurs et statistiques de la Botola Pro ${season}`,
     statsTitle: (season: string) => `Botola Pro ${season} : buteurs et statistiques`,
     statsDescription: (season: string) =>
-      `Retrouvez les meilleurs buteurs et les passes décisives de la Botola Pro ${season}, avec les statistiques des joueurs et la date couverte par les données.`,
+      `Retrouvez les meilleurs buteurs et passeurs de la Botola Pro ${season}, ainsi que les statistiques et les profils des joueurs.`,
     standingsDescription: null,
     teams: 'Équipes de la Botola Pro',
   },

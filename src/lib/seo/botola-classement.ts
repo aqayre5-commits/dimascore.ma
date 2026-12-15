@@ -85,13 +85,13 @@ export function botolaProCompetitionPageTitle(
   return season ? `Botola Pro ${season} — matches, standings and stats` : HUB_TITLE_EN;
 }
 
-/** Locale-correct hub meta: matchs/classement/stats, not a bare season name. */
+/** Describe the Botola Pro overview for the selected edition. */
 export function botolaProCompetitionMetaDescription(locale: Locale, displayName: string): string {
   if (locale === 'fr') {
-    return `${displayName} — matchs, classement et statistiques`;
+    return `Suivez ${displayName}, la première division marocaine de football. Retrouvez les matchs, les résultats, le classement et les statistiques des joueurs.`;
   }
   if (locale === 'ar') {
-    return `${displayName} — المباريات والترتيب والإحصائيات`;
+    return `تابع ${displayName}، القسم الأول من الدوري المغربي لكرة القدم. اطّلع على مواعيد المباريات ونتائجها وترتيب الأندية وإحصائيات اللاعبين.`;
   }
   return `Follow ${displayName}, Morocco’s top football league. See fixtures and results, league standings and player stats.`;
 }
