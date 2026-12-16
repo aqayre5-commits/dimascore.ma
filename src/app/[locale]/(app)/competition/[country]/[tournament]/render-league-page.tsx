@@ -203,6 +203,7 @@ export async function LeagueStats({
         throughLabel={throughLabel}
         leaderSources={isBotolaStatsPage ? leaderSources : undefined}
         renderCollapsedScorerRows={renderCollapsedScorerRows && topScorers.length > 0}
+        linkClubs={edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1}
         showMetricHeading={
           edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 ||
           Boolean(statsPageUrl && topScorers.length)

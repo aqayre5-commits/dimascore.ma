@@ -5,7 +5,7 @@ import { teamLabel } from '@/lib/i18n/localized-names';
 import type { Locale } from '@/lib/i18n/config';
 import type { LogoStatus } from '@/lib/logos/status';
 import type * as schema from '../schema';
-import { officialPlayerDisplayName } from './league';
+import { officialPlayerDisplayName, type LeagueStatsClub } from './league';
 
 export interface PremierLeagueCleanSheets {
   leaders: {
@@ -14,6 +14,7 @@ export interface PremierLeagueCleanSheets {
     name: string;
     team: string;
     teamLogo: string | null;
+    club?: LeagueStatsClub;
     value: number;
   }[];
   complete: boolean;
@@ -33,6 +34,9 @@ type FixtureSideRow = {
   last_name: string | null;
   player_name: Record<string, string> | null;
   team_name: Record<string, string> | null;
+  team_slug: string | null;
+  team_country_code: string | null;
+  team_is_national: boolean | null;
   team_logo: string | null;
   team_logo_status: LogoStatus | null;
 };
@@ -54,7 +58,8 @@ export async function getCompetitionCleanSheets(
         ELSE 90
       END AS match_duration,
       p.firstname AS first_name, p.lastname AS last_name, p.name AS player_name,
-      t.name AS team_name, t.logo_url AS team_logo, t.logo_status AS team_logo_status,
+      t.name AS team_name, t.slug AS team_slug, t.country_code AS team_country_code,
+      t.is_national AS team_is_national, t.logo_url AS team_logo, t.logo_status AS team_logo_status,
       EXISTS (
         SELECT 1 FROM fixture_events e
         WHERE e.fixture_id = f.id
@@ -128,6 +133,10 @@ export async function getCompetitionCleanSheets(
       }),
       team: teamLabel({ id: teamId, name: keeper.team_name }, locale),
       teamLogo: resolveTeamLogo(teamId, keeper.team_logo, keeper.team_logo_status),
+      club:
+        keeper.team_slug && !keeper.team_is_national
+          ? { slug: keeper.team_slug, countryCode: keeper.team_country_code }
+          : undefined,
       value: 1,
     });
   }

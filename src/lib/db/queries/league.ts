@@ -355,6 +355,11 @@ export async function getLeagueFixtures(
 
 // ── Top scorers / assists ──
 
+export interface LeagueStatsClub {
+  slug: string;
+  countryCode: string | null;
+}
+
 export interface TopPlayerRow {
   playerId: number;
   playerSlug: string;
@@ -362,6 +367,7 @@ export interface TopPlayerRow {
   playerPhoto: string | null;
   teamName: string;
   teamLogo: string | null;
+  club?: LeagueStatsClub;
   goals: number;
   assists: number;
 }
@@ -421,6 +427,7 @@ export async function getTopScorersForLeague(
       nameI18n: schema.players.name,
       stats: schema.playerSeasonStats.stats,
       teamId: schema.teams.id,
+      teamSlug: schema.teams.slug,
       teamNameI18n: schema.teams.name,
       teamLogoUrl: schema.teams.logoUrl,
       teamLogoStatus: schema.teams.logoStatus,
@@ -473,6 +480,10 @@ export async function getTopScorersForLeague(
         logoUrl: r.teamLogoUrl,
         logoStatus: r.teamLogoStatus,
       }),
+      club:
+        r.teamSlug && !r.teamIsNational
+          ? { slug: r.teamSlug, countryCode: r.teamCountryCode }
+          : undefined,
       goals: Number(s.goals) || 0,
       assists: Number(s.assists) || 0,
     };
@@ -495,6 +506,7 @@ export async function getTopAssistsForLeague(
       nameI18n: schema.players.name,
       stats: schema.playerSeasonStats.stats,
       teamId: schema.teams.id,
+      teamSlug: schema.teams.slug,
       teamNameI18n: schema.teams.name,
       teamLogoUrl: schema.teams.logoUrl,
       teamLogoStatus: schema.teams.logoStatus,
@@ -547,6 +559,10 @@ export async function getTopAssistsForLeague(
         logoUrl: r.teamLogoUrl,
         logoStatus: r.teamLogoStatus,
       }),
+      club:
+        r.teamSlug && !r.teamIsNational
+          ? { slug: r.teamSlug, countryCode: r.teamCountryCode }
+          : undefined,
       goals: Number(s.goals) || 0,
       assists: Number(s.assists) || 0,
     };
@@ -597,6 +613,7 @@ async function getEditionPlayerLeaders(
            p.photo_url AS player_photo,
            p.photo_status AS player_photo_status,
            t.id AS team_id,
+           t.slug AS team_slug,
            t.is_national AS team_is_national,
            COALESCE(t.country_code, tp.country_code) AS team_country_code,
            COALESCE(t.name->>${locale}, t.name->>'en') AS team_name,
@@ -630,6 +647,10 @@ async function getEditionPlayerLeaders(
       logoUrl: r.team_logo as string | null,
       logoStatus: r.team_logo_status as LogoStatus | null,
     }),
+    club:
+      typeof r.team_slug === 'string' && r.team_slug && !r.team_is_national
+        ? { slug: r.team_slug, countryCode: (r.team_country_code as string | null) ?? null }
+        : undefined,
     goals: Number(r.goals),
     assists: Number(r.assists),
   }));

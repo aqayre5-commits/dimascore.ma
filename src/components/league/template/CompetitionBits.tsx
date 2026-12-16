@@ -30,7 +30,7 @@ import {
 import { RECENT_COMPETITION_EDITION_LIMIT } from '@/lib/competitions/league-season';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { LeaguePlayerStatsSource, TopPlayerRow } from '@/lib/db/queries/league';
+import type { LeaguePlayerStatsSource, LeagueStatsClub, TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import { translateStandingZoneLabel } from '@/lib/standings/zone-labels';
@@ -1278,6 +1278,16 @@ function zoneColor(description: string | null): string | null {
   return null;
 }
 
+interface RankingPlayer {
+  id: number;
+  slug: string;
+  name: string;
+  team: string;
+  teamLogo: string | null;
+  club?: LeagueStatsClub;
+  value: number;
+}
+
 export function PlayerRanking({
   title,
   valueLabel,
@@ -1288,23 +1298,18 @@ export function PlayerRanking({
   hideTitle,
   emptyMessage,
   renderCollapsedRows = false,
+  linkClubs = false,
 }: {
   title: string;
   valueLabel?: string;
   tableLabel?: string;
-  players: {
-    id: number;
-    slug: string;
-    name: string;
-    team: string;
-    teamLogo: string | null;
-    value: number;
-  }[];
+  players: RankingPlayer[];
   locale: Locale;
   cutoff?: string | null;
   hideTitle?: boolean;
   emptyMessage?: string;
   renderCollapsedRows?: boolean;
+  linkClubs?: boolean;
 }) {
   const t = useTranslations('leaguePage');
   const [open, setOpen] = useState(false);
@@ -1353,19 +1358,40 @@ export function PlayerRanking({
           </tr>
         </thead>
         <tbody>
-          {tablePlayers.map((p, i) => (
-            <tr key={`${p.id}-${p.team}-${i}`} hidden={!open && i >= PLAYER_RANKING_INITIAL_LIMIT}>
-              <td className="stand-pos">{i + 1}</td>
-              <td>
-                <IntentLink className="player-cell" href={playerHref(locale, p.slug)}>
-                  <Crest compact src={p.teamLogo} name={p.team} />
-                  <bdi>{p.name}</bdi>
-                  {p.team && <span className="sr-only">{` · ${p.team}`}</span>}
-                </IntentLink>
-              </td>
-              <td className="stand-num">{p.value}</td>
-            </tr>
-          ))}
+          {tablePlayers.map((p, i) => {
+            const playerPath = playerHref(locale, p.slug);
+            const clubPath = linkClubs && p.club && p.team ? teamHref(locale, p.club) : null;
+            const crest = <Crest compact src={p.teamLogo} name={p.team} />;
+            return (
+              <tr key={`${p.id}-${p.team}-${i}`} hidden={!open && i >= PLAYER_RANKING_INITIAL_LIMIT}>
+                <td className="stand-pos">{i + 1}</td>
+                <td>
+                  {clubPath ? (
+                    <span className="player-cell">
+                      <IntentLink
+                        className="player-club-link"
+                        href={clubPath}
+                        aria-label={p.team}
+                        title={p.team}
+                      >
+                        {crest}
+                      </IntentLink>
+                      <IntentLink className="player-name-link" href={playerPath}>
+                        <bdi>{p.name}</bdi>
+                      </IntentLink>
+                    </span>
+                  ) : (
+                    <IntentLink className="player-cell" href={playerPath}>
+                      {crest}
+                      <bdi>{p.name}</bdi>
+                      {p.team && <span className="sr-only">{` · ${p.team}`}</span>}
+                    </IntentLink>
+                  )}
+                </td>
+                <td className="stand-num">{p.value}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {canToggle && (
@@ -1390,23 +1416,10 @@ export function StatsBoard({
   showMetricHeading = false,
   leaderSources,
   renderCollapsedScorerRows = false,
+  linkClubs,
 }: {
-  scorers: {
-    id: number;
-    slug: string;
-    name: string;
-    team: string;
-    teamLogo: string | null;
-    value: number;
-  }[];
-  assists: {
-    id: number;
-    slug: string;
-    name: string;
-    team: string;
-    teamLogo: string | null;
-    value: number;
-  }[];
+  scorers: RankingPlayer[];
+  assists: RankingPlayer[];
   cleanSheets?: PremierLeagueCleanSheets;
   locale: Locale;
   playerCount: number;
@@ -1414,6 +1427,7 @@ export function StatsBoard({
   showMetricHeading?: boolean;
   leaderSources?: Record<'goals' | 'assists', LeaguePlayerStatsSource | null>;
   renderCollapsedScorerRows?: boolean;
+  linkClubs?: boolean;
 }) {
   const t = useTranslations('leaguePage');
   const [tab, setTab] = useState<StatsSub>('scorers');
@@ -1486,6 +1500,7 @@ export function StatsBoard({
         hideTitle={!showMetricHeading}
         emptyMessage={emptyMessage}
         renderCollapsedRows={renderCollapsedScorerRows && tab === 'scorers'}
+        linkClubs={linkClubs}
       />
     </div>
   );
@@ -1544,31 +1559,26 @@ export function ClubDirectory({
   );
 }
 
-export function mapScorers(rows: TopPlayerRow[]): {
-  id: number;
-  slug: string;
-  name: string;
-  team: string;
-  teamLogo: string | null;
-  value: number;
-}[] {
+export function mapScorers(rows: TopPlayerRow[]): RankingPlayer[] {
   return rows.map((p) => ({
     id: p.playerId,
     slug: p.playerSlug,
     name: p.playerName,
     team: p.teamName,
     teamLogo: p.teamLogo,
+    club: p.club,
     value: p.goals,
   }));
 }
 
-export function mapAssists(rows: TopPlayerRow[]) {
+export function mapAssists(rows: TopPlayerRow[]): RankingPlayer[] {
   return rows.map((p) => ({
     id: p.playerId,
     slug: p.playerSlug,
     name: p.playerName,
     team: p.teamName,
     teamLogo: p.teamLogo,
+    club: p.club,
     value: p.assists,
   }));
 }

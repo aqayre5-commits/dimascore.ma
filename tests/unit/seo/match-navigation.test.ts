@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { getCompetitionRouteRounds } from '@/lib/seo/competition-round-metadata';
 import { getMatchNavigation } from '@/lib/seo/match-navigation';
 
@@ -49,20 +50,70 @@ describe('match round navigation', () => {
   });
 
   it.each([
-    ['ar', '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2025/الجولة/37', 'مباريات السد'],
-    ['fr', '/fr/football/maroc/botola-pro/2025/journee/37', 'Barrages d’accession et de maintien'],
-    ['en', '/en/football/morocco/botola-pro/2025/round/37', 'Promotion and relegation play-offs'],
-  ] as const)('uses the published %s play-off URL and label', async (locale, roundHref, label) => {
-    await expect(getMatchNavigation(playOff, locale)).resolves.toMatchObject({
-      roundHref,
-      roundLabel: label,
+    ['ar', '/ar/كرة-القدم/المغرب/البطولة-الاحترافية', 'الجولة', 'مباريات السد'],
+    ['fr', '/fr/football/maroc/botola-pro', 'journee', 'Barrages d’accession et de maintien'],
+    ['en', '/en/football/morocco/botola-pro', 'round', 'Promotion and relegation play-offs'],
+  ] as const)(
+    'links a %s play-off to its published season and round',
+    async (locale, hub, round, label) => {
+      await expect(getMatchNavigation(playOff, locale)).resolves.toMatchObject({
+        competitionHref: `${hub}/2025`,
+        roundHref: `${hub}/2025/${round}/37`,
+        roundLabel: label,
+      });
+    },
+  );
+
+  it('retains the current Botola hub and the year on its round URL', async () => {
+    const match = { ...playOff, seasonYear: 2026, round: 'Regular Season - 9', roundNumber: 9 };
+    await expect(getMatchNavigation(match, 'fr')).resolves.toMatchObject({
+      competitionHref: '/fr/football/maroc/botola-pro',
+      roundHref: '/fr/football/maroc/botola-pro/2026/journee/9',
     });
   });
 
-  it('retains the year for the current season’s Botola round', async () => {
-    const match = { ...playOff, seasonYear: 2026, round: 'Regular Season - 9', roundNumber: 9 };
-    const navigation = await getMatchNavigation(match, 'fr');
-    expect(navigation.roundHref).toBe('/fr/football/maroc/botola-pro/2026/journee/9');
+  it('does not link an unpublished Botola edition to the current season', async () => {
+    vi.mocked(resolveCompetitionSeason).mockResolvedValueOnce({
+      seasonYear: 2026,
+      seasons: [],
+      currentSeasonYear: 2026,
+      requestedOutOfWindow: true,
+    });
+    await expect(getMatchNavigation(playOff, 'fr')).resolves.toMatchObject({
+      competitionHref: null,
+      roundHref: undefined,
+      roundLabel: 'Barrages d’accession et de maintien',
+    });
+  });
+
+  it('does not guess the Botola edition after a failed lookup', async () => {
+    vi.mocked(resolveCompetitionSeason).mockRejectedValueOnce(new Error('Season data unavailable'));
+    await expect(getMatchNavigation(playOff, 'ar')).resolves.toMatchObject({
+      competitionHref: null,
+      roundHref: undefined,
+      roundLabel: 'مباريات السد',
+    });
+  });
+
+  it('retains the league hub fallback outside Botola Pro', async () => {
+    vi.mocked(resolveCompetitionSeason).mockResolvedValueOnce({
+      seasonYear: 2026,
+      seasons: [],
+      currentSeasonYear: 2026,
+      requestedOutOfWindow: true,
+    });
+    const match = {
+      ...playOff,
+      competition: {
+        ...playOff.competition,
+        id: PREMIER_LEAGUE_ID,
+        countryCode: 'GB',
+      },
+    };
+    await expect(getMatchNavigation(match, 'en')).resolves.toMatchObject({
+      competitionHref: '/en/competition/england/premier-league',
+      roundHref: undefined,
+    });
   });
 
   it('keeps the play-off label as text when the round is absent from the published snapshot', async () => {

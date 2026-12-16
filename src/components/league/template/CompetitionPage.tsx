@@ -69,6 +69,7 @@ export function LeagueStatsPanel({
   showMetricHeading?: boolean;
   leaderSources?: Record<'goals' | 'assists', LeaguePlayerStatsSource | null>;
   renderCollapsedScorerRows?: boolean;
+  linkClubs?: boolean;
 }) {
   return (
     <StatsBoard {...stats} scorers={mapScorers(topScorers)} assists={mapAssists(topAssists)} />
@@ -197,8 +198,8 @@ export function CompetitionPage({
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
   const tTopbar = useTranslations('topbar');
-  const isBotolaLeague =
-    competitionId === LEAGUE_IDS.BOTOLA_PRO_1 || competitionId === LEAGUE_IDS.BOTOLA_2;
+  const isBotolaPro = competitionId === LEAGUE_IDS.BOTOLA_PRO_1;
+  const isBotolaLeague = isBotolaPro || competitionId === LEAGUE_IDS.BOTOLA_2;
   const tTracker = useTranslations('standingsTracker');
   const teamsLabel = useTranslations('chrome')('teams');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -287,7 +288,8 @@ export function CompetitionPage({
   useEffect(() => {
     if (section) return;
     function apply() {
-      const key = hashToKey(hashes, window.location.hash.slice(1));
+      const hash = window.location.hash.slice(1);
+      const key = hashToKey(hashes, hash) ?? (isBotolaPro && hash === '' ? 'overview' : null);
       if (key) {
         setTab(key);
         rootRef.current?.setAttribute('data-tab', key);
@@ -296,7 +298,7 @@ export function CompetitionPage({
     apply();
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, [hashes, section]);
+  }, [hashes, isBotolaPro, section]);
 
   useEffect(() => {
     if (!usesMatchweekNavigation) return;
@@ -321,15 +323,27 @@ export function CompetitionPage({
     (key: TabKey) => {
       setTab(key);
       rootRef.current?.setAttribute('data-tab', key);
-      const hash = hashes[key];
-      if (window.location.hash.slice(1) !== encodeURIComponent(hash)) {
-        window.history.replaceState(null, '', `#${hash}`);
+      const url = new URL(window.location.href);
+      const previousHash = url.hash;
+      url.hash = isBotolaPro && key === 'overview' ? '' : hashes[key];
+      if (url.hash !== previousHash) {
+        window.history.replaceState(null, '', url);
       }
     },
-    [hashes],
+    [hashes, isBotolaPro],
   );
 
   const showProvisionalNote = !isPremierLeague;
+  const programmeLink = botolaContent?.programme && (
+    <Link href={botolaContent.programme.href} className="pl-context-link" prefetch={false}>
+      {botolaContent.programme.label}
+    </Link>
+  );
+  const viewFixtures = botolaContent && sectionHrefs?.fixtures && dayFixtures.length > 0 && (
+    <Link href={sectionHrefs.fixtures} className="pl-context-link" prefetch={false}>
+      {t('viewFixtures')}
+    </Link>
+  );
   const rail = (
     <UpcomingRail
       fixtures={rightRail}
@@ -382,6 +396,7 @@ export function CompetitionPage({
           includeTeams={clubs.length > 0 || isPremierLeague}
           trackerHref={trackerHref}
           sectionHrefs={sectionHrefs}
+          selectOverviewInPlace={isBotolaPro && !section}
           leagueHref={section ? sectionHrefs?.overview : undefined}
           onSelect={section ? undefined : select}
         />
@@ -435,10 +450,11 @@ export function CompetitionPage({
                       />
                     ))
                   )}
-                  {botolaContent && sectionHrefs?.fixtures && dayFixtures.length > 0 && (
-                    <Link href={sectionHrefs.fixtures} className="pl-context-link" prefetch={false}>
-                      {t('viewFixtures')}
-                    </Link>
+                  {(viewFixtures || programmeLink) && (
+                    <div className="pl-context-links">
+                      {viewFixtures}
+                      {programmeLink}
+                    </div>
                   )}
                 </section>
               </div>
@@ -584,15 +600,7 @@ export function CompetitionPage({
                     </div>
                   ))
                 )}
-                {section === 'fixtures' && botolaContent?.programme && (
-                  <Link
-                    href={botolaContent.programme.href}
-                    className="pl-context-link"
-                    prefetch={false}
-                  >
-                    {botolaContent.programme.label}
-                  </Link>
-                )}
+                {section === 'fixtures' && programmeLink}
               </div>
               <aside className="pl-side pl-aux-desktop">{rail}</aside>
             </div>
@@ -666,7 +674,10 @@ export function CompetitionPage({
         )}
 
         {!section && (
-          <div data-pl-panel="teams">
+          <div
+            id={isBotolaPro ? hashes.teams : undefined}
+            data-pl-panel="teams"
+          >
             {botolaContent && (
               <div className="pl-head">
                 <h2>{botolaContent.teams}</h2>

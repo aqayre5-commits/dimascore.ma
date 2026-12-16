@@ -18,6 +18,7 @@ export function LeagueNavigation({
   trackerHref,
   leagueHref = '',
   sectionHrefs,
+  selectOverviewInPlace = false,
   onSelect,
 }: {
   locale: Locale;
@@ -28,6 +29,7 @@ export function LeagueNavigation({
   trackerHref?: string;
   leagueHref?: string;
   sectionHrefs?: Partial<Record<ContentTab, string>>;
+  selectOverviewInPlace?: boolean;
   onSelect?: (tab: ContentTab) => void;
 }) {
   const t = useTranslations('leaguePage');
@@ -59,13 +61,17 @@ export function LeagueNavigation({
   if (includeTeams)
     tabs.push({ key: 'teams', href: `${leagueHref}#${hashes.teams}`, label: teams });
 
+  function canSelectInPlace(key: ContentTab) {
+    return !sectionHrefs?.[key] || (key === 'overview' && selectOverviewInPlace);
+  }
+
   function onTabKey(e: KeyboardEvent<HTMLAnchorElement>, index: number) {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const direction = locale === 'ar' ? -1 : 1;
     const step = e.key === 'ArrowRight' ? direction : -direction;
     const next = tabs[(index + step + tabs.length) % tabs.length];
     e.preventDefault();
-    if (next.key !== 'tracker' && !sectionHrefs?.[next.key]) onSelect?.(next.key);
+    if (next.key !== 'tracker' && canSelectInPlace(next.key)) onSelect?.(next.key);
     e.currentTarget.parentElement
       ?.querySelector<HTMLAnchorElement>(`[data-pl-tab="${next.key}"]`)
       ?.focus();
@@ -86,7 +92,7 @@ export function LeagueNavigation({
             if (
               !onSelect ||
               tab.key === 'tracker' ||
-              sectionHrefs?.[tab.key] ||
+              !canSelectInPlace(tab.key) ||
               e.ctrlKey ||
               e.metaKey ||
               e.shiftKey ||

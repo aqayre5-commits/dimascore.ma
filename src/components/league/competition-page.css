@@ -329,6 +329,10 @@
   display: block;
 }
 
+.pl-panels > [data-pl-panel='teams'][id] {
+  scroll-margin-block-start: calc(var(--app-sticky-offset, 88px) + 12px);
+}
+
 .pl-panels[data-tab='overview'] [data-pl-tab='overview'],
 .pl-panels[data-tab='fixtures'] [data-pl-tab='fixtures'],
 .pl-panels[data-tab='standings'] [data-pl-tab='standings'],
@@ -1230,12 +1234,36 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
 }
 
 .pl .standing-team > bdi,
-.pl .player-cell > bdi {
+.pl .player-cell > bdi,
+.pl .player-name-link > bdi {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
   flex: 1 1 auto;
+}
+
+.pl .player-club-link,
+.pl .player-name-link {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.pl .player-club-link {
+  flex: none;
+  justify-content: center;
+  min-width: 24px;
+}
+
+.pl .player-name-link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pl .player-club-link:focus-visible,
+.pl .player-name-link:focus-visible {
+  outline-offset: -2px;
 }
 
 .pl .mark.fallback {
@@ -1801,6 +1829,12 @@ html:not([data-theme='light']) .pl .standing-live {
   margin-block-start: 1rem;
   color: var(--mc-muted);
   font-size: 0.875rem;
+}
+
+.pl .pl-context-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
 }
 
 .pl .pl-context-link {

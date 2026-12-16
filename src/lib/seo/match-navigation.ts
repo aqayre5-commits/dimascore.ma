@@ -5,6 +5,7 @@ import {
 } from '@/lib/competitions/afcon-u23-2027';
 import { botolaRoundStageLabel } from '@/lib/competitions/botola-page-content';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
   buildCompetitionHref,
   findEntryByCompetitionId,
@@ -40,7 +41,10 @@ export async function getMatchNavigation(match: MatchRoundContext, locale: Local
       : null,
   ]);
 
-  let competitionHref = entry ? buildCompetitionHref(entry, locale) : null;
+  // Botola’s undated hub serves the current edition. Link only after resolving the fixture’s
+  // edition, so a failed lookup or an unpublished archive cannot lead to a different season.
+  const isBotola = competition.id === LEAGUE_IDS.BOTOLA_PRO_1;
+  let competitionHref = entry && !isBotola ? buildCompetitionHref(entry, locale) : null;
   let roundHref: string | undefined;
   if (entry && season?.seasonYear === seasonYear && !season.requestedOutOfWindow) {
     competitionHref = competitionEditionPath(entry, locale, seasonYear, season.currentSeasonYear);
