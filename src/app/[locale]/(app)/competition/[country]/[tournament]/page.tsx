@@ -3,6 +3,7 @@ import {
   isAfconU23QualifyingEdition,
 } from '@/lib/competitions/afcon-u23-2027';
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-indexability';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -29,9 +30,14 @@ interface PageProps {
   params: Promise<{ locale: string; country: string; tournament: string }>;
 }
 
+function needsBotolaRuntimeData(competitionId?: number) {
+  // The DB-less build otherwise stores empty league reads in the hub's prerender resume cache.
+  return process.env.CF_BUILD_NO_DB === '1' && competitionId === BOTOLA_PRO_COMPETITION_ID;
+}
+
 // ── Static params ──
-// Prebuild the top competitions (default season) so navigation to them serves a
-// fully static, prefetch-with-data response — instant, skeleton-free in-app nav.
+// Prebuild the default season for top competitions to speed up in-app navigation.
+// The DB-less build prerenders the Botola shell and loads its league data on request.
 // Non-top competitions still render on demand (dynamicParams defaults to true).
 
 export function generateStaticParams() {
@@ -55,6 +61,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const typedLocale = locale as Locale;
   const entry = resolveEntry(tournament);
   if (!entry) notFound();
+  if (needsBotolaRuntimeData(entry.competitionId)) await connection();
   const alternates = competitionAlternates(entry, typedLocale);
 
   const cupContent = findCupContentBySlug(tournament);
@@ -162,11 +169,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-// ── Page (default season — static for the top competitions) ──
+// ── Default season page ──
 
 export default async function CompetitionPage({ params }: PageProps) {
   const { locale, country: rawCountry, tournament: rawTournament } = await params;
   setRequestLocale(locale);
+  if (needsBotolaRuntimeData(resolveEntry(decodeURIComponent(rawTournament))?.competitionId)) {
+    await connection();
+  }
   return (
     <CompetitionContent rawLocale={locale} rawCountry={rawCountry} rawTournament={rawTournament} />
   );

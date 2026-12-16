@@ -58,6 +58,15 @@
   margin: 0 auto 10px;
 }
 
+.tracker-v3-share-data {
+  margin-block-end: 10px;
+}
+
+.tracker-v3-share-data-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
 .pl .tracker-v3-share-trigger,
 .pl .tracker-v3-share-header button,
 .pl .tracker-v3-share-actions :is(a, button) {

@@ -33,6 +33,7 @@ import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
+  buildBotolaLeague,
   clubTeamEntityId,
   buildGraph,
   buildWebPage,
@@ -395,6 +396,28 @@ export default async function MatchDetailPage({ params }: PageProps) {
   };
 
   const competitionSameAs = sameAsForCompetition(match.competition.id);
+  const leagueEntity =
+    match.competition.id === LEAGUE_IDS.BOTOLA_PRO_1
+      ? buildBotolaLeague(BASE_URL, typedLocale, compName)
+      : null;
+  const clubMentions = leagueEntity
+    ? [
+        { team: match.homeTeam, display: view.home },
+        { team: match.awayTeam, display: view.away },
+      ].flatMap(({ team, display }) => {
+        const id = clubTeamEntityId(BASE_URL, team);
+        return id && display.href
+          ? [
+              {
+                '@type': 'SportsTeam',
+                '@id': id,
+                name: display.name,
+                url: new URL(display.href, BASE_URL).href,
+              },
+            ]
+          : [];
+      })
+    : undefined;
   const pageContent = (
     <>
       <JsonLd
@@ -405,12 +428,15 @@ export default async function MatchDetailPage({ params }: PageProps) {
             locale: typedLocale,
             baseUrl: BASE_URL,
             hasBreadcrumb: true,
-            about: {
-              '@type': 'SportsOrganization',
-              name: compName,
-              ...(competitionHref ? { url: `${BASE_URL}${competitionHref}` } : {}),
-              ...(competitionSameAs?.length ? { sameAs: competitionSameAs } : {}),
-            },
+            mentions: clubMentions,
+            about: leagueEntity
+              ? { '@id': leagueEntity['@id'] }
+              : {
+                  '@type': 'SportsOrganization',
+                  name: compName,
+                  ...(competitionHref ? { url: `${BASE_URL}${competitionHref}` } : {}),
+                  ...(competitionSameAs?.length ? { sameAs: competitionSameAs } : {}),
+                },
           }),
           buildSportsEventMatch({
             url: `${BASE_URL}${matchPath}`,
@@ -430,9 +456,11 @@ export default async function MatchDetailPage({ params }: PageProps) {
             kickoffAt: match.kickoffAt,
             statusCode: match.statusCode,
             venue,
+            competitionEntityId: leagueEntity?.['@id'],
             homeSameAs: sameAsForSportsTeam(match.homeTeam, typedLocale),
             awaySameAs: sameAsForSportsTeam(match.awayTeam, typedLocale),
           }),
+          leagueEntity,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />

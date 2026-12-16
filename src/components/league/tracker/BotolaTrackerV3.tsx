@@ -10,6 +10,7 @@ import {
   TRACKER_CLUB_LIMIT,
   resolveTrackerComparison,
   setTrackerComparisonParams,
+  trackerComparisonClubs,
   trackerComparisonHref,
   trackerComparisonPreset,
   trackerComparisonQuery,
@@ -17,7 +18,7 @@ import {
   trackerSnapshotDelta,
   type TrackerComparison,
 } from './botola-tracker-comparison';
-import { POSITION_HISTORY_STYLES, type BotolaComparisonPreset } from './position-history-model';
+import type { BotolaComparisonPreset } from './position-history-model';
 import { PositionHistory } from './PositionHistory';
 import { TrackerShare } from './TrackerShare';
 import { trackerShareDescription, type TrackerShareSnapshot } from './tracker-share-export';
@@ -61,23 +62,7 @@ export function BotolaTrackerV3({
     ),
   }));
   const teams = new Map(edition.teams.map((team) => [team.id, team]));
-  const clubs = clubIds.map((teamId, index) => {
-    const team = teams.get(teamId)!;
-    return {
-      team,
-      id: teamId,
-      style: POSITION_HISTORY_STYLES[index],
-      snapshots: edition.weeks.map((snapshot) => {
-        const row = snapshot.rows.find((item) => item.teamId === teamId);
-        return {
-          round: snapshot.number,
-          rank: row?.rank ?? null,
-          points: row?.points ?? null,
-          played: row?.played ?? null,
-        };
-      }),
-    };
-  });
+  const clubs = trackerComparisonClubs(edition, clubIds);
   const [focus, ...otherClubs] = clubs;
   const rtl = config.locale === 'ar';
   const PrevIcon = rtl ? ChevronRight : ChevronLeft;

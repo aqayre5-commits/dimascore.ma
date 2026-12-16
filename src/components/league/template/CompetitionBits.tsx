@@ -764,6 +764,11 @@ export function HomeFeaturedMatch({
         <TeamMark
           className="mark"
           teamId={homeLayout ? t?.id : undefined}
+          imageSizes={
+            homeLayout
+              ? '(max-width: 767px) clamp(56px, 15vw, 60px), clamp(64px, 7.5vw, 108px)'
+              : undefined
+          }
           src={t?.logoUrl}
           status={t?.logoStatus}
           isNational={t?.isNational}

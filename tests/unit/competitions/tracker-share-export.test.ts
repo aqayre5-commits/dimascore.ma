@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   captureTrackerShareSnapshot,
   renderTrackerShareSvg,
+  trackerShareChartData,
   trackerShareFormats,
+  trackerShareImageAlt,
   type TrackerShareSnapshot,
 } from '@/components/league/tracker/tracker-share-export';
 
@@ -100,6 +102,55 @@ describe('Tracker social sharing', () => {
     expect(labels.some((label) => label.includes('Classement de la Botola Pro'))).toBe(true);
     expect(labels.some((label) => label.includes('Raja &amp; Précision'))).toBe(false);
     expect(labels).not.toContain('Botola Pro');
+  });
+
+  it.each([
+    ['ar', 'الجولة', 'تطور الترتيب', 'لا تتوفر بيانات', 'البيانات حتى'],
+    ['fr', 'Journée', 'Évolution du classement', 'Données indisponibles', 'Données au'],
+    ['en', 'Matchweek', 'Standings progression', 'Data unavailable', 'Data through'],
+  ] as const)(
+    'localizes the %s data table and exports its observed rounds and gaps',
+    (locale, round, metric, missing, cutoff) => {
+      const snapshot = { ...exampleSnapshot(), locale };
+      const data = trackerShareChartData(snapshot);
+      expect(data).toMatchObject({ rounds: [1, 2, 3], roundLabel: round, missing, metric });
+      expect(data.series[0].values).toEqual([2, null, 1]);
+      expect(trackerShareImageAlt(snapshot)).toContain(cutoff);
+
+      const svg = renderTrackerShareSvg(snapshot, 'portrait', assets);
+      expect(svg).toContain(`xml:lang="${locale}"`);
+      expect(svg).toContain('aria-labelledby="tracker-export-title"');
+      expect(svg).toContain('aria-describedby="tracker-export-description"');
+      const description = svg
+        .match(/<desc id="tracker-export-description">([^<]*)<\/desc>/)?.[1]
+        .replace(/[\u2066\u2069]/gu, '');
+      expect(description).toContain(cutoff);
+      expect(description).toContain('Raja &amp; Précision');
+      expect(description).toContain(`${round} 1 · 2. ${round} 2 · ${missing}. ${round} 3 · 1.`);
+      expect(description).not.toContain(`${round} 4`);
+    },
+  );
+
+  it('matches the selected points window and distinguishes zero from an absent observation', () => {
+    const snapshot = {
+      ...exampleSnapshot(),
+      metric: 'points' as const,
+      firstRound: 2,
+      selectedRound: 4,
+    };
+    snapshot.clubs[0].snapshots = [
+      { round: 1, rank: 2, points: 6, played: 1 },
+      { round: 2, rank: 1, points: 0, played: 2 },
+      { round: 4, rank: 3, points: 4, played: 4 },
+    ];
+    const data = trackerShareChartData(snapshot);
+    expect(data.rounds).toEqual([2, 3, 4]);
+    expect(data.series[0].values).toEqual([0, null, 4]);
+    expect(data.metric).toBe('Points cumulés');
+    const svg = renderTrackerShareSvg(snapshot, 'square', assets);
+    expect(svg.replace(/[\u2066\u2069]/gu, '')).toContain(
+      'Journée 2 · 0. Journée 3 · Données indisponibles. Journée 4 · 4.',
+    );
   });
 
   it('keeps gaps, the full rank scale and the selected endpoint', () => {

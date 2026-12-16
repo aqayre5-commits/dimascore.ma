@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
 import { type LogoStatus } from '@/lib/logos/status';
 import { compactCompetitionLogoSrc } from '@/lib/constants/competition-logos';
 import { compactTeamLogoSrc } from '@/lib/constants/team-logos';
+import { botolaCrestVariants, BOTOLA_RAIL_BADGE } from '@/lib/logos/botola-image-variants';
 import { FallbackMark, type FallbackMarkProps } from './FallbackMark';
+import { useImageFallback } from './useImageFallback';
 import { flagImageSrc } from '@/lib/logos/flag-src';
 
 export type TeamMarkProps = FallbackMarkProps & {
@@ -19,6 +20,8 @@ export type TeamMarkProps = FallbackMarkProps & {
   priority?: boolean;
   /** CSS gives this mark a slot of at most 32px when no numeric size is set. */
   compact?: boolean;
+  /** Responsive CSS slot for crests with multiple image sizes. */
+  imageSizes?: string;
 };
 
 /**
@@ -37,15 +40,19 @@ export function TeamMark({
   size,
   sizeVar,
   compact,
+  imageSizes,
   priority,
   ...rest
 }: TeamMarkProps) {
-  const [failed, setFailed] = useState(false);
-  const image = failed
-    ? null
-    : flagImageSrc({ teamId, countryCode, logoUrl: src, isNational, logoStatus: status });
+  const image = flagImageSrc({ teamId, countryCode, logoUrl: src, isNational, logoStatus: status });
   const compactSize = size ?? (compact ? 32 : undefined);
-  const display = compactCompetitionLogoSrc(compactTeamLogoSrc(image, compactSize), compactSize);
+  const variants = botolaCrestVariants(image, compactSize);
+  const primary =
+    variants?.src ?? compactCompetitionLogoSrc(compactTeamLogoSrc(image, compactSize), compactSize);
+  const original =
+    primary === BOTOLA_RAIL_BADGE.path ? BOTOLA_RAIL_BADGE.source : variants && image;
+  const { src: display, onError, ref } = useImageFallback(primary, original);
+  const responsive = display === variants?.src ? variants : null;
 
   if (display) {
     const cls = [className, invert ? 'logo-invert' : null].filter(Boolean).join(' ') || undefined;
@@ -53,7 +60,11 @@ export function TeamMark({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        key={display}
+        ref={ref}
         className={cls}
+        sizes={responsive ? (imageSizes ?? `${compactSize ?? 150}px`) : undefined}
+        srcSet={responsive?.srcSet}
         src={display}
         alt={alt}
         width={size}
@@ -62,7 +73,7 @@ export function TeamMark({
         loading={priority || (size && size >= 64) ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : undefined}
         decoding="async"
-        onError={() => setFailed(true)}
+        onError={onError}
       />
     );
   }

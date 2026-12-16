@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  compactCompetitionLogoSrc,
   COMPETITION_LOGO_FULL,
   COMPETITION_LOGO_OVERRIDES,
   resolveCompetitionHeaderLogo,
@@ -8,14 +9,22 @@ import {
 } from '@/lib/constants/competition-logos';
 
 describe('competition logo resolvers', () => {
-  it.each([
-    [200, '/competitions/rail/200.svg'],
-    [233, '/competitions/egyptian-premier-league.svg'],
-  ])('uses the approved shared crest for competition %i', (id, path) => {
+  it('uses the approved shared crest for the Egyptian Premier League', () => {
     const providerLogo = 'https://example.com/provider-logo.png';
-    expect(resolveCompetitionLogo(id, providerLogo)).toBe(path);
-    expect(resolveCompetitionHeaderLogo(id, providerLogo)).toBe(path);
-    expect(resolveCompetitionRailLogos(id, providerLogo)).toEqual({ logo: path });
+    const path = '/competitions/egyptian-premier-league.svg';
+    expect(resolveCompetitionLogo(233, providerLogo)).toBe(path);
+    expect(resolveCompetitionHeaderLogo(233, providerLogo)).toBe(path);
+    expect(resolveCompetitionRailLogos(233, providerLogo)).toEqual({ logo: path });
+  });
+
+  it('serves smaller Botola Pro art in the rail and preserves the vector in larger slots', () => {
+    const vector = '/competitions/rail/200.svg';
+    const compact = '/competitions/rail/200-64.webp';
+    expect(resolveCompetitionLogo(200, null)).toBe(vector);
+    expect(resolveCompetitionHeaderLogo(200, null)).toBe(vector);
+    expect(resolveCompetitionRailLogos(200, null)).toEqual({ logo: compact });
+    expect(compactCompetitionLogoSrc(vector, 24)).toBe(compact);
+    expect(compactCompetitionLogoSrc(vector, 64)).toBe(vector);
   });
 
   it('keeps the separate Botola Pro 2 rail crest', () => {

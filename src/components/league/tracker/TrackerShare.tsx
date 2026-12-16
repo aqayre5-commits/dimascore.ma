@@ -1,13 +1,15 @@
 'use client';
 
-import { Share2, X } from 'lucide-react';
+import { Plus, Share2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   captureTrackerShareSnapshot,
   createTrackerSharePng,
   createTrackerShareSvg,
+  trackerShareChartData,
   trackerShareDataUrl,
   trackerShareDescription,
+  trackerShareImageAlt,
   trackerShareFormats,
   type TrackerShareFormat,
   type TrackerShareSnapshot,
@@ -18,6 +20,7 @@ const copy = {
   ar: {
     share: 'مشاركة الرسم',
     close: 'إغلاق نافذة المشاركة',
+    data: 'عرض بيانات الرسم',
     format: 'تنسيق الصورة',
     formats: { portrait: 'عمودي', square: 'مربع', story: 'قصة', landscape: 'أفقي' },
     preparing: 'جارٍ إعداد الصورة…',
@@ -34,6 +37,7 @@ const copy = {
   fr: {
     share: 'Partager le graphique',
     close: 'Fermer la fenêtre de partage',
+    data: 'Voir les données du graphique',
     format: 'Format de l’image',
     formats: { portrait: 'Portrait', square: 'Carré', story: 'Story', landscape: 'Paysage' },
     preparing: 'Préparation de l’image…',
@@ -50,6 +54,7 @@ const copy = {
   en: {
     share: 'Share chart',
     close: 'Close sharing dialog',
+    data: 'View chart data',
     format: 'Image format',
     formats: { portrait: 'Portrait', square: 'Square', story: 'Story', landscape: 'Landscape' },
     preparing: 'Preparing the image…',
@@ -85,6 +90,7 @@ function shareSupported(file: File) {
 export function TrackerShare({ snapshot }: { snapshot: Omit<TrackerShareSnapshot, 'theme'> }) {
   const strings = copy[snapshot.locale];
   const titleId = useId();
+  const dataId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [frozen, setFrozen] = useState<TrackerShareSnapshot>();
@@ -174,7 +180,8 @@ export function TrackerShare({ snapshot }: { snapshot: Omit<TrackerShareSnapshot
   const svg = result && 'svg' in result ? result.svg : undefined;
   const png = result?.status === 'ready' ? result.png : undefined;
   const preparing = !result || result.status === 'preparingPng';
-  const alt = frozen ? trackerShareDescription(frozen) : '';
+  const alt = frozen ? trackerShareImageAlt(frozen) : '';
+  const data = frozen ? trackerShareChartData(frozen) : undefined;
 
   return (
     <>
@@ -203,9 +210,66 @@ export function TrackerShare({ snapshot }: { snapshot: Omit<TrackerShareSnapshot
           </select>
         </label>
         {svg && (
-          // The preview is a self-contained export composed from the frozen chart data.
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="tracker-v3-share-preview" src={png?.url ?? svg.url} alt={alt} />
+          <img
+            className="tracker-v3-share-preview"
+            src={png?.url ?? svg.url}
+            alt={alt}
+            aria-details={data ? dataId : undefined}
+          />
+        )}
+        {data && (
+          <details id={dataId} className="tracker-v3-data tracker-v3-share-data">
+            <summary>
+              {strings.data}
+              <Plus size={16} aria-hidden="true" />
+            </summary>
+            {data.series.length > 0 ? (
+              <div
+                className="tracker-v3-share-data-scroll"
+                role="region"
+                aria-label={strings.data}
+                tabIndex={0}
+              >
+                <table className="tracker-v3-table">
+                  <caption className="sr-only">{data.metric}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{data.roundLabel}</th>
+                      {data.series.map(({ club }) => (
+                        <th scope="col" key={club.id}>
+                          <bdi>{club.name}</bdi>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.rounds.map((round, index) => (
+                      <tr key={round}>
+                        <th scope="row">
+                          <bdi>{round}</bdi>
+                        </th>
+                        {data.series.map(({ club, values }) => (
+                          <td key={club.id}>
+                            {values[index] === null ? (
+                              <>
+                                <span aria-hidden="true">—</span>
+                                <span className="sr-only">{data.missing}</span>
+                              </>
+                            ) : (
+                              <bdi>{values[index]}</bdi>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="tracker-v3-data-note">{data.missing}</p>
+            )}
+          </details>
         )}
         <div className="tracker-v3-share-actions">
           {png && (

@@ -19,6 +19,7 @@ import {
   buildWebPage,
   buildSportsTeam,
   buildBreadcrumbList,
+  competitionEntityId,
   playerEntityId,
 } from '@/lib/seo/jsonld';
 import { sameAsForSportsTeam } from '@/lib/seo/club-same-as';
@@ -243,6 +244,10 @@ export async function TeamHubPage({
             name: team.name,
             logo: team.logoUrl,
             competitionName: crumbComp?.name ?? null,
+            competitionEntityId:
+              kind === 'club' && crumbComp?.id === LEAGUE_IDS.BOTOLA_PRO_1
+                ? competitionEntityId(baseUrl, crumbComp.id)
+                : undefined,
             sameAs: sameAsForSportsTeam(team, typedLocale),
             athletes,
           }),

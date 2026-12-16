@@ -25,6 +25,7 @@ import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
+  buildBotolaLeague,
   buildGraph,
   buildWebPage,
   buildBreadcrumbList,
@@ -433,8 +434,8 @@ export async function renderLeaguePage(
   // Only canonical round pages represent a specific round before user interaction.
   const fixtureList =
     requestedRound !== null &&
-    ((isBotolaPilot && requestedRound === 9) ||
-      (supportsLeagueLists && isRegionalLeague && storedRound !== undefined))
+    storedRound !== undefined &&
+    (exactRound || (supportsLeagueLists && isRegionalLeague))
       ? buildFixtureItemList(
           pageUrl,
           pageHeading,
@@ -485,6 +486,7 @@ export async function renderLeaguePage(
     }
   }
   const mainList = fixtureList ?? standingsList;
+  const leagueEntity = isBotola ? buildBotolaLeague(BASE_URL, locale, competitionName) : null;
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -625,8 +627,10 @@ export async function renderLeaguePage(
                 ? 'WebPage'
                 : 'CollectionPage',
             hasBreadcrumb: true,
-            mainEntityId: mainList?.['@id'],
+            about: leagueEntity ? { '@id': leagueEntity['@id'] } : undefined,
+            mainEntityId: mainList?.['@id'] ?? (!activeSection ? leagueEntity?.['@id'] : undefined),
           }),
+          leagueEntity,
           mainList,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}

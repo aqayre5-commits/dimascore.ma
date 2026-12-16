@@ -1,4 +1,5 @@
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
+import { BOTOLA_RAIL_BADGE } from '@/lib/logos/botola-image-variants';
 
 export const AFCON_2027_LOGO = '/competitions/afcon-2027.svg';
 
@@ -15,7 +16,7 @@ export const COMPETITION_LOGO_FULL: Record<number, string> = {
 export const COMPETITION_LOGO_OVERRIDES: Record<number, string> = {
   1: '/competitions/wc-2026-128.webp', // Senior WC light copy (sidebar, ticker, rails, etc.)
   6: '/competitions/afcon-trophy.svg', // AFCON
-  200: '/competitions/rail/200.svg', // Botola Pro Inwi
+  200: BOTOLA_RAIL_BADGE.source, // Botola Pro Inwi
   233: '/competitions/egyptian-premier-league.svg', // ORA League
   922: '/competitions/wafcon-trophy.png', // WAFCON
 };
@@ -70,6 +71,7 @@ const COMPACT_PROVIDER_COMPETITION_LOGOS = new Map([
 
 export function compactCompetitionLogoSrc(src: string | null, size?: number): string | null {
   if (!src || size == null || size > 32) return src;
+  if (src === BOTOLA_RAIL_BADGE.source) return BOTOLA_RAIL_BADGE.path;
   if (src === COMPETITION_LOGO_OVERRIDES[922]) return '/competitions/rail/wafcon-trophy-96.webp';
   const headerCopy = PROVIDER_HEADER_COPIES.get(src);
   if (headerCopy) return headerCopy;
@@ -104,6 +106,7 @@ export function resolveCompetitionRailLogos(
   dbLogoUrl: string | null,
   logoStatus?: LogoStatus | null,
 ): { logo: string | null; darkLogo?: string } {
+  if (competitionId === 200) return { logo: BOTOLA_RAIL_BADGE.path };
   const themed = RAIL_THEMED_LOGOS[competitionId];
   if (themed) return themed;
   if (RAIL_VECTOR_LOGOS.has(competitionId))

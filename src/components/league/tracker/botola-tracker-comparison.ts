@@ -114,6 +114,30 @@ export function trackerSnapshot(edition: TrackerEdition, teamId: number, round: 
     ?.rows.find((row) => row.teamId === teamId);
 }
 
+export function trackerComparisonClubs(edition: TrackerEdition, clubIds: readonly number[]) {
+  const teams = new Map(edition.teams.map((team) => [team.id, team]));
+  return clubIds.flatMap((teamId, index) => {
+    const team = teams.get(teamId);
+    if (!team) return [];
+    return [
+      {
+        team,
+        id: teamId,
+        style: POSITION_HISTORY_STYLES[index],
+        snapshots: edition.weeks.map(({ number, rows }) => {
+          const row = rows.find((item) => item.teamId === teamId);
+          return {
+            round: number,
+            rank: row?.rank ?? null,
+            points: row?.points ?? null,
+            played: row?.played ?? null,
+          };
+        }),
+      },
+    ];
+  });
+}
+
 export function trackerSnapshotDelta(edition: TrackerEdition, teamId: number, round: number) {
   const selected = trackerSnapshot(edition, teamId, round);
   const previous = trackerSnapshot(edition, teamId, round - 1);

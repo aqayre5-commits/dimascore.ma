@@ -4,9 +4,11 @@ import { generateMetadata as competitionHubMetadata } from '@/app/[locale]/(app)
 import { generateMetadata as competitionSeasonMetadata } from '@/app/[locale]/(app)/competition/[country]/[tournament]/[season]/page';
 import { competitionBracketMetadata } from '@/app/[locale]/(app)/competition/[country]/[tournament]/competition-bracket';
 import { generateMetadata as leagueSectionMetadata } from '@/app/[locale]/(app)/league-view/[tournament]/[tab]/[[...edition]]/page';
+import { botolaTrackerRoute } from '@/components/league/tracker/BotolaTrackerRoute';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { BASE_URL } from '@/lib/constants/site';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { locales } from '@/lib/i18n/config';
 import { competitionRoundMetadata } from '@/lib/seo/competition-round-metadata';
 import { directoryIndexMetadata } from '@/lib/seo/country-directory-metadata';
@@ -26,9 +28,21 @@ vi.mock('next-intl/server', () => ({
     }),
 }));
 vi.mock('next/cache', () => ({ cacheLife: () => undefined }));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  connection: async () => undefined,
+}));
 vi.mock('@/lib/competitions/cached-competition', () => ({
   getCachedCompetition: async (id: number) =>
     id === 44 ? { id, type: 'League', name: { en: "Women's Super League" } } : null,
+}));
+vi.mock('@/components/league/tracker/CompetitionTrackerPage', () => ({
+  CompetitionTrackerPage: () => null,
+  resolveTrackerSelection: async (_id: number, year: number) => ({
+    year,
+    trackerYears: [2025, 2026],
+  }),
+  trackerRequestedSeason: (year: string) => Number(year),
 }));
 vi.mock('@/components/league/template/CompetitionBits', () => ({
   CompetitionMatchRow: () => null,
@@ -77,6 +91,30 @@ vi.mock('@/lib/seo/competition-season-lookup', () => ({
 }));
 
 describe.each(locales)('Open Graph metadata in %s', (locale) => {
+  it.each([2025, 2026])('shares the Botola Tracker’s selected %i season', async (year) => {
+    const images = [{ url: new URL(`/${locale}/opengraph-image`, BASE_URL).href }];
+    const parent = Promise.resolve({ openGraph: { images } }) as ResolvingMetadata;
+    const metadata = await botolaTrackerRoute(locale).generateMetadata(
+      {
+        params: Promise.resolve({ locale }),
+        searchParams: Promise.resolve({ season: String(year) }),
+      },
+      parent,
+    );
+    const url = new URL(botolaTrackerPath(locale, year), BASE_URL).href;
+    expect(metadata.alternates?.canonical).toBe(url);
+    expect(metadata.openGraph).toMatchObject({
+      url,
+      title: metadata.title,
+      description: metadata.description,
+      images,
+    });
+    expect(metadata.twitter).toMatchObject({
+      title: metadata.title,
+      description: metadata.description,
+    });
+  });
+
   it('shares the country directory index using its canonical URL', async () => {
     const metadata = await directoryIndexMetadata(locale);
     const url = new URL(`/${locale}/countries`, BASE_URL).href;

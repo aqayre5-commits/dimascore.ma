@@ -32,12 +32,16 @@ export function positionHistoryWindow(
 ): PositionHistoryWeek[] {
   const lastWeek = weeks[Math.min(selectedWeek, weeks.length - 1)]?.number;
   if (lastWeek == null) return [];
-  const firstWeek = range === 'whole' ? 1 : Math.max(1, lastWeek - 7);
+  const firstWeek = positionHistoryFirstRound(lastWeek, range);
   const observed = new Map(weeks.map((week) => [week.number, week]));
   return Array.from({ length: lastWeek - firstWeek + 1 }, (_, index) => {
     const number = firstWeek + index;
     return observed.get(number) ?? { number, ranks: {} };
   });
+}
+
+export function positionHistoryFirstRound(round: number, range: 'recent' | 'whole'): number {
+  return range === 'whole' ? 1 : Math.max(1, round - 7);
 }
 
 type Coordinate = readonly [x: number, y: number];

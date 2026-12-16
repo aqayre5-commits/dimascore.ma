@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from 'vitest';
 import {
   clubTeamEntityId,
+  buildBotolaLeague,
   buildFixtureItemList,
   buildScorerItemList,
   buildStandingsItemList,
@@ -349,6 +350,91 @@ describe('club identities across DimaScore', () => {
 });
 
 describe('Botola semantic triples pilot', () => {
+  it('links localized league overviews and member clubs to the same league and its country', () => {
+    const leagueId = `${base}/#competition-200`;
+    const cases = [
+      { locale: 'en', url: '/en/football/morocco/botola-pro', country: 'Morocco' },
+      { locale: 'fr', url: '/fr/football/maroc/botola-pro', country: 'Maroc' },
+      { locale: 'ar', url: '/ar/كرة-القدم/المغرب/البطولة-الاحترافية', country: 'المغرب' },
+    ] as const;
+    for (const { locale, url: path, country } of cases) {
+      const url = new URL(path, base).href;
+      const league = buildBotolaLeague(base, locale, 'Botola Pro');
+      expect(league).toMatchObject({
+        '@type': 'SportsOrganization',
+        '@id': leagueId,
+        url,
+        sport: 'Football',
+        areaServed: { '@type': 'Country', name: country },
+      });
+      const page = buildWebPage({
+        url,
+        name: 'Botola Pro',
+        baseUrl: base,
+        locale,
+        type: 'CollectionPage',
+        about: { '@id': league['@id'] },
+        mainEntityId: league['@id'],
+      });
+      expect(page.about).toEqual({ '@id': leagueId });
+      expect(page.mainEntity).toEqual({ '@id': leagueId });
+      const club = buildSportsTeam({
+        url: `${base}/${locale}/team/morocco/wydad-ac`,
+        name: 'Wydad AC',
+        competitionName: 'Botola Pro',
+        competitionEntityId: league['@id'],
+      });
+      expect(club.memberOf).toMatchObject({ '@id': leagueId, name: 'Botola Pro' });
+    }
+  });
+
+  it('links a verified match event and its page to the league without requiring an event', () => {
+    const url = `${base}/ar/match/wydad-ac-vs-maghreb-fes-1651759`;
+    const league = buildBotolaLeague(base, 'ar', 'البطولة الاحترافية');
+    const about = { '@id': league['@id'] };
+    const mentions = [
+      {
+        '@type': 'SportsTeam',
+        '@id': `${base}/#team-968`,
+        name: 'Wydad AC',
+        url: `${base}/ar/team/morocco/wydad-ac`,
+      },
+      {
+        '@type': 'SportsTeam',
+        '@id': `${base}/#team-3453`,
+        name: 'Maghreb Fès',
+        url: `${base}/ar/team/morocco/maghreb-fes`,
+      },
+    ];
+    const page = buildWebPage({
+      url,
+      name: 'Wydad AC – Maghreb Fès',
+      locale: 'ar',
+      baseUrl: base,
+      about,
+      mentions,
+    });
+    const match = {
+      url,
+      homeName: 'Wydad AC',
+      awayName: 'Maghreb Fès',
+      kickoffAt: new Date('2026-12-13T16:00:00Z'),
+      statusCode: 'FT',
+      competitionEntityId: league['@id'],
+    };
+    const event = buildSportsEventMatch({ ...match, venue });
+    expect(event).toMatchObject({ '@type': 'SportsEvent', about });
+    expect(page.about).toEqual(about);
+    expect(page.mentions).toEqual(mentions);
+    expect(
+      buildGraph(page, event, league)['@graph'].filter((node) => node['@id'] === league['@id']),
+    ).toEqual([league]);
+
+    const unverifiedEvent = buildSportsEventMatch(match);
+    expect(unverifiedEvent).toBeNull();
+    expect(buildGraph(page, unverifiedEvent, league)['@graph']).toEqual([page, league]);
+  });
+
   it('uses one entity ID across languages and in eligible match markup', () => {
     const entityId = clubTeamEntityId(base, { id: 968, isNational: false });
     expect(entityId).toBe(`${base}/#team-968`);

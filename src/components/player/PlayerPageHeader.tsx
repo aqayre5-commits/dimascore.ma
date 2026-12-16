@@ -65,6 +65,7 @@ export function PlayerPageHeader({ player, locale, profile, countryHref }: Playe
             lastname={player.lastname}
             alt={tPlayer('portraitAlt', { name })}
             size={96}
+            imageSizes="clamp(58px, 8vw, 104px)"
             className="player-photo"
             rounded={false}
           />

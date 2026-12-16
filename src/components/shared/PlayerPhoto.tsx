@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
 import { fallbackPalette } from '@/lib/logos/colors';
 import { logoInitials } from '@/lib/logos/initials';
+import { botolaPortraitVariants } from '@/lib/logos/botola-image-variants';
+import { useImageFallback } from './useImageFallback';
 
 export type PlayerPhotoProps = {
   src?: string | null;
@@ -14,6 +16,8 @@ export type PlayerPhotoProps = {
   size?: number;
   className?: string;
   alt?: string;
+  /** Responsive CSS slot for portraits with multiple image sizes. */
+  imageSizes?: string;
   /** Circle (default) or a rectangular hero slot. */
   rounded?: boolean;
 };
@@ -21,7 +25,7 @@ export type PlayerPhotoProps = {
 /**
  * Real headshot when available; otherwise an inline SVG initials avatar
  * (no network request). Sized like a real photo so layout does not shift.
- * Switches to the fallback when status ≠ ok or the image errors.
+ * Retries the original if a local portrait fails, then shows initials.
  */
 export function PlayerPhoto({
   src,
@@ -32,10 +36,13 @@ export function PlayerPhoto({
   size,
   className,
   alt = '',
+  imageSizes,
   rounded = true,
 }: PlayerPhotoProps) {
-  const [failed, setFailed] = useState(false);
-  const photo = failed ? null : usableLogoUrl(src, status);
+  const photo = usableLogoUrl(src, status);
+  const variants = photo ? botolaPortraitVariants(photo) : null;
+  const { src: display, onError, ref } = useImageFallback(variants?.src ?? photo, photo);
+  const responsive = display === variants?.src ? variants : null;
   const label =
     [firstname, lastname].filter(Boolean).join(' ').trim() ||
     (typeof name === 'string' ? name : null);
@@ -45,19 +52,23 @@ export function PlayerPhoto({
   });
   const dim = size ?? undefined;
 
-  if (photo) {
+  if (display) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        key={display}
+        ref={ref}
         className={className}
-        src={photo}
+        sizes={responsive ? (imageSizes ?? `${size ?? 150}px`) : undefined}
+        srcSet={responsive?.srcSet}
+        src={display}
         alt={alt}
         width={dim}
         height={dim}
         style={dim ? undefined : { width: 'var(--ph, 100%)', height: 'var(--ph, 100%)' }}
         loading="lazy"
         decoding="async"
-        onError={() => setFailed(true)}
+        onError={onError}
       />
     );
   }

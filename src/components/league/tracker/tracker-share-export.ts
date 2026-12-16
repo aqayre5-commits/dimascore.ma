@@ -171,6 +171,10 @@ export function trackerShareDescription(
   return `${copy.league} · ${copy[snapshot.metric]} · ${seasonLine(snapshot)} · ${snapshot.clubs.map(({ name }) => name).join(', ')}`;
 }
 
+export function trackerShareImageAlt(snapshot: TrackerShareSnapshot) {
+  return `${trackerShareDescription(snapshot)} · ${cutoffLine(snapshot)}`;
+}
+
 function cutoffLine(snapshot: TrackerShareSnapshot) {
   const copy = labels[snapshot.locale];
   const date = new Date(snapshot.cutoff);
@@ -273,6 +277,29 @@ function trackerValue(snapshot: TrackerShareSnapshot, entry: SharePoint | undefi
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+export function trackerShareChartData(snapshot: TrackerShareSnapshot) {
+  const copy = labels[snapshot.locale];
+  const firstRound = trackerShareFirstRound(snapshot);
+  const rounds = Array.from(
+    { length: snapshot.selectedRound - firstRound + 1 },
+    (_, index) => firstRound + index,
+  );
+  const series = snapshot.clubs.map((club) => {
+    const entries = new Map(club.snapshots.map((entry) => [entry.round, entry]));
+    return {
+      club,
+      values: rounds.map((round) => trackerValue(snapshot, entries.get(round))),
+    };
+  });
+  return {
+    rounds,
+    series,
+    metric: copy[snapshot.metric],
+    roundLabel: copy.roundAxis,
+    missing: copy.noValues,
+  };
+}
+
 function seriesMarker(
   x: number,
   y: number,
@@ -310,19 +337,14 @@ export function renderTrackerShareSvg(
   const axisX = rtlTimeline ? right + 17 : left - 17;
   const firstRound = trackerShareFirstRound(snapshot);
   const lastRound = snapshot.selectedRound;
-  const roundCount = lastRound - firstRound + 1;
-  const series = snapshot.clubs.map((club, index) => {
-    const snapshots = new Map(club.snapshots.map((entry) => [entry.round, entry]));
-    const values = Array.from({ length: roundCount }, (_, offset) =>
-      trackerValue(snapshot, snapshots.get(firstRound + offset)),
-    );
-    return {
-      club,
-      values,
-      color: seriesColor(club, index, snapshot.theme),
-      dash: seriesDash(club, index),
-    };
-  });
+  const chartData = trackerShareChartData(snapshot);
+  const roundCount = chartData.rounds.length;
+  const series = chartData.series.map(({ club, values }, index) => ({
+    club,
+    values,
+    color: seriesColor(club, index, snapshot.theme),
+    dash: seriesDash(club, index),
+  }));
   const values = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
   );
@@ -416,9 +438,25 @@ export function renderTrackerShareSvg(
       return `<g data-club="${club.id}"><path d="${path}" fill="none" stroke="${color}" stroke-width="${index === 0 ? 6 : 5.5}" stroke-linecap="round" stroke-linejoin="round"${dashAttribute(dash)}/>${markers}</g>`;
     })
     .join('');
-  const description = `${cutoffLine(snapshot)} · ${copy.gap} · ${snapshot.sourceHref}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="${snapshot.locale}" role="img" width="${output.width}" height="${output.height}" viewBox="0 0 ${output.width} ${output.height}">
-<title>${xml(trackerShareDescription(snapshot))}</title><desc>${xml(description)}</desc>
+  const progression = series.map(({ club, values }) => {
+    const entries = chartData.rounds.map((round, index) => {
+      const value = values[index];
+      return `${copy.roundAxis} ${ltr(round)} · ${value === null ? copy.noValues : ltr(value)}`;
+    });
+    return `${club.name}. ${entries.join('. ')}.`;
+  });
+  const description = [
+    cutoffLine(snapshot),
+    snapshot.isDemo ? copy.demo : '',
+    copy.gap,
+    ...progression,
+    progression.length ? '' : copy.noValues,
+    snapshot.sourceHref,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="${snapshot.locale}" role="img" aria-labelledby="tracker-export-title" aria-describedby="tracker-export-description" width="${output.width}" height="${output.height}" viewBox="0 0 ${output.width} ${output.height}">
+<title id="tracker-export-title">${xml(trackerShareDescription(snapshot))}</title><desc id="tracker-export-description">${xml(description)}</desc>
 <rect width="100%" height="100%" fill="${brand.background}"/>
 <svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">
 <style>${exportFontStyle(assets)}</style>

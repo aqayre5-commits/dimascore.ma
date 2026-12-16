@@ -11,10 +11,15 @@
  */
 
 import { matchupLabel } from '@/lib/i18n/feed-labels';
-import { defaultLocale } from '@/lib/i18n/config';
+import { defaultLocale, type Locale } from '@/lib/i18n/config';
 import type { VerifiedMatchVenue } from './verified-match-venues';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
+import { sameAsForCompetition } from '@/lib/constants/entity-links';
 import { SOCIAL_ALLOWLIST } from '@/lib/constants/social-links';
 import { teamHubKind } from '@/lib/team/hub-paths';
+import { botolaPublicPath } from './botola-public-routes';
+import { countryDirectoryPath } from './country-directory-url';
 
 export interface JsonLdNode {
   '@type': string | string[];
@@ -106,6 +111,48 @@ const breadcrumbId = (url: string): string => `${url}#breadcrumb`;
 /** Shared by all public profiles for the same stored player, independent of locale or slug. */
 export const playerEntityId = (baseUrl: string, playerId: number): string =>
   `${baseUrl}/#player-${playerId}`;
+
+/** A league keeps the same identity across its editions and language versions. */
+export const competitionEntityId = (baseUrl: string, competitionId: number): string =>
+  `${baseUrl}/#competition-${competitionId}`;
+
+export function buildSportsLeague(args: {
+  baseUrl: string;
+  competitionId: number;
+  name: string;
+  url: string;
+  country: { name: string; url?: string };
+  sameAs?: readonly string[];
+}): JsonLdNode & { '@id': string } {
+  return {
+    '@type': 'SportsOrganization',
+    '@id': competitionEntityId(args.baseUrl, args.competitionId),
+    name: args.name,
+    url: args.url,
+    sport: 'Football',
+    ...(args.sameAs?.length ? { sameAs: args.sameAs } : {}),
+    areaServed: {
+      '@type': 'Country',
+      name: args.country.name,
+      ...(args.country.url ? { url: args.country.url } : {}),
+    },
+  };
+}
+
+/** The same published league entity on the overview and pages about a particular edition. */
+export function buildBotolaLeague(baseUrl: string, locale: Locale, name: string) {
+  return buildSportsLeague({
+    baseUrl,
+    competitionId: LEAGUE_IDS.BOTOLA_PRO_1,
+    name,
+    url: new URL(botolaPublicPath(locale), baseUrl).href,
+    country: {
+      name: getLocalizedCountryName('MA', locale) ?? 'Morocco',
+      url: new URL(countryDirectoryPath(locale, 'MA'), baseUrl).href,
+    },
+    sameAs: sameAsForCompetition(LEAGUE_IDS.BOTOLA_PRO_1),
+  });
+}
 
 /** Use the same club identity across languages, team tabs and match pages. */
 export function clubTeamEntityId(
@@ -233,7 +280,8 @@ export function buildWebPage(args: {
   type?: string;
   hasBreadcrumb?: boolean;
   primaryImage?: string | null;
-  about?: JsonLdNode;
+  about?: JsonLdNode | { '@id': string };
+  mentions?: readonly JsonLdNode[];
   mainEntityId?: string;
   relatedLink?: string;
 }): JsonLdNode {
@@ -246,6 +294,7 @@ export function buildWebPage(args: {
     isPartOf: { '@id': webSiteId(args.baseUrl) },
     ...(args.hasBreadcrumb ? { breadcrumb: { '@id': breadcrumbId(args.url) } } : {}),
     ...(args.about ? { about: args.about } : {}),
+    ...(args.mentions?.length ? { mentions: args.mentions } : {}),
     ...(args.mainEntityId ? { mainEntity: { '@id': args.mainEntityId } } : {}),
     ...(args.relatedLink ? { relatedLink: args.relatedLink } : {}),
     ...(args.primaryImage
@@ -280,6 +329,7 @@ export function buildSportsEventMatch(args: {
   kickoffAt: Date;
   statusCode: string;
   venue?: VerifiedMatchVenue;
+  competitionEntityId?: string;
   homeSameAs?: string[];
   awaySameAs?: string[];
 }): JsonLdNode | null {
@@ -336,6 +386,7 @@ export function buildSportsEventMatch(args: {
     '@id': `${args.url}#event`,
     name: args.name ?? matchupLabel(args.homeName, args.awayName, args.locale ?? 'en'),
     ...(args.description ? { description: args.description } : {}),
+    ...(args.competitionEntityId ? { about: { '@id': args.competitionEntityId } } : {}),
     sport: 'Football',
     startDate: args.kickoffAt.toISOString(),
     eventStatus: sportsEventStatus(args.statusCode),
@@ -363,6 +414,7 @@ export function buildSportsTeam(args: {
   name: string;
   logo?: string | null;
   competitionName?: string | null;
+  competitionEntityId?: string;
   sameAs?: string[];
   athletes?: readonly { entityId: string; name: string; url: string }[];
 }): JsonLdNode {
@@ -374,7 +426,13 @@ export function buildSportsTeam(args: {
     mainEntityOfPage: { '@id': webPageId(args.url) },
     ...(args.logo ? { logo: args.logo } : {}),
     ...(args.competitionName
-      ? { memberOf: { '@type': 'SportsOrganization', name: args.competitionName } }
+      ? {
+          memberOf: {
+            '@type': 'SportsOrganization',
+            ...(args.competitionEntityId ? { '@id': args.competitionEntityId } : {}),
+            name: args.competitionName,
+          },
+        }
       : {}),
     ...(args.sameAs && args.sameAs.length > 0 ? { sameAs: args.sameAs } : {}),
     ...(args.athletes?.length

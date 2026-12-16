@@ -32,6 +32,7 @@ export const Mark = ({
   src,
   className = 'mark',
   size,
+  imageSizes,
   name,
   code,
   primary,
@@ -43,6 +44,7 @@ export const Mark = ({
   className?: string;
   /** Intrinsic box (width/height attributes) for above-the-fold crests; CSS sets the shown size. */
   size?: number;
+  imageSizes?: string;
   name?: string | null;
   code?: string | null;
   primary?: string | null;
@@ -55,6 +57,7 @@ export const Mark = ({
     src={src}
     status={status}
     size={size}
+    imageSizes={imageSizes}
     name={name}
     code={code}
     primary={primary}
@@ -148,6 +151,7 @@ export function MatchScoreCard({
         <Mark
           src={tm.logo}
           size={112}
+          imageSizes="(max-width: 767px) 64px, clamp(72px, 7.4vw, 112px)"
           name={tm.name}
           code={tm.code}
           primary={tm.primary}
