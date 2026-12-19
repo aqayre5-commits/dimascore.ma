@@ -12,6 +12,7 @@
 
 import { matchupLabel } from '@/lib/i18n/feed-labels';
 import { defaultLocale, type Locale } from '@/lib/i18n/config';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import type { VerifiedMatchVenue } from './verified-match-venues';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
@@ -154,6 +155,37 @@ export function buildBotolaLeague(baseUrl: string, locale: Locale, name: string)
   });
 }
 
+/** Group published coverage by edition and round, independently of the language or URL rollover. */
+export function buildBotolaCoverage(args: {
+  baseUrl: string;
+  locale: Locale;
+  leagueName: string;
+  seasonYear: number;
+  editionHref: string;
+  round?: { number: number; name: string; href: string };
+}) {
+  const leagueId = competitionEntityId(args.baseUrl, LEAGUE_IDS.BOTOLA_PRO_1);
+  const season = {
+    '@type': 'Collection',
+    '@id': `${leagueId}-season-${args.seasonYear}`,
+    name: `${args.leagueName} ${formatSeasonLabel(args.seasonYear)}`,
+    url: new URL(args.editionHref, args.baseUrl).href,
+    inLanguage: bcp47(args.locale),
+    about: { '@id': leagueId },
+  };
+  const round = args.round
+    ? {
+        '@type': 'Collection',
+        '@id': `${season['@id']}-round-${args.round.number}`,
+        name: args.round.name,
+        url: new URL(args.round.href, args.baseUrl).href,
+        inLanguage: bcp47(args.locale),
+        isPartOf: { '@id': season['@id'] },
+      }
+    : undefined;
+  return { season, round, collectionId: (round ?? season)['@id'] };
+}
+
 /** Use the same club identity across languages, team tabs and match pages. */
 export function clubTeamEntityId(
   baseUrl: string,
@@ -280,6 +312,7 @@ export function buildWebPage(args: {
   type?: string;
   hasBreadcrumb?: boolean;
   primaryImage?: string | null;
+  collectionId?: string;
   about?: JsonLdNode | { '@id': string };
   mentions?: readonly JsonLdNode[];
   mainEntityId?: string;
@@ -291,7 +324,9 @@ export function buildWebPage(args: {
     url: args.url,
     name: args.name,
     inLanguage: bcp47(args.locale),
-    isPartOf: { '@id': webSiteId(args.baseUrl) },
+    isPartOf: args.collectionId
+      ? [{ '@id': webSiteId(args.baseUrl) }, { '@id': args.collectionId }]
+      : { '@id': webSiteId(args.baseUrl) },
     ...(args.hasBreadcrumb ? { breadcrumb: { '@id': breadcrumbId(args.url) } } : {}),
     ...(args.about ? { about: args.about } : {}),
     ...(args.mentions?.length ? { mentions: args.mentions } : {}),
@@ -309,6 +344,7 @@ export function buildWebPage(args: {
  */
 export function buildSportsEventMatch(args: {
   url: string;
+  entityId?: string;
   homeName: string;
   awayName: string;
   homeTeamEntityId?: string;
@@ -383,7 +419,7 @@ export function buildSportsEventMatch(args: {
   // (lineupState === 'none'), and this builder does not emit them for any state.
   return {
     '@type': 'SportsEvent',
-    '@id': `${args.url}#event`,
+    '@id': args.entityId ?? `${args.url}#event`,
     name: args.name ?? matchupLabel(args.homeName, args.awayName, args.locale ?? 'en'),
     ...(args.description ? { description: args.description } : {}),
     ...(args.competitionEntityId ? { about: { '@id': args.competitionEntityId } } : {}),

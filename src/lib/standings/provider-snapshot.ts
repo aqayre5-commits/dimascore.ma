@@ -24,9 +24,35 @@ export function isConfirmedProviderStandings(
   seasonYear: number,
   now: number,
 ): boolean {
-  const expectedTeams = expectedProviderStandingsTeams(competitionId);
   const observation = rows[0]?.providerObservedAt;
-  if (!expectedTeams || rows.length !== expectedTeams || !observation) return false;
+  return (
+    Boolean(observation) &&
+    rows.every((row) => row.providerObservedAt === observation) &&
+    standingsMatchResults(rows, fixtures, competitionId, seasonYear, now)
+  );
+}
+
+/** Older Botola archives may predate stored snapshot timestamps. Verify their final table against
+ * every home and away pairing in the regular season before publishing its rankings. */
+export function isConfirmedArchivedBotolaStandings(
+  rows: readonly StandingRow[],
+  fixtures: readonly CompletedFixture[],
+  seasonYear: number,
+  now: number,
+): boolean {
+  return standingsMatchResults(rows, fixtures, LEAGUE_IDS.BOTOLA_PRO_1, seasonYear, now, true);
+}
+
+function standingsMatchResults(
+  rows: readonly StandingRow[],
+  fixtures: readonly CompletedFixture[],
+  competitionId: number,
+  seasonYear: number,
+  now: number,
+  requireCompleteSchedule = false,
+): boolean {
+  const expectedTeams = expectedProviderStandingsTeams(competitionId);
+  if (!expectedTeams || rows.length !== expectedTeams) return false;
 
   const totals = new Map<
     number,
@@ -45,7 +71,6 @@ export function isConfirmedProviderStandings(
       row.teamId == null ||
       !row.team?.slug ||
       row.provisional ||
-      row.providerObservedAt !== observation ||
       totals.has(row.teamId) ||
       ranks.has(row.rank) ||
       !Number.isSafeInteger(row.rank) ||
@@ -58,6 +83,7 @@ export function isConfirmedProviderStandings(
   }
 
   const finished = new Set<number>();
+  const homeAwayPairs = requireCompleteSchedule ? new Set<string>() : null;
   for (const fixture of fixtures) {
     if (
       !completedStatuses.has(fixture.statusCode) ||
@@ -76,6 +102,11 @@ export function isConfirmedProviderStandings(
       fixture.homeTeamId === fixture.awayTeamId
     )
       return false;
+    if (homeAwayPairs) {
+      const pairing = `${fixture.homeTeamId}:${fixture.awayTeamId}`;
+      if (homeAwayPairs.has(pairing)) return false;
+      homeAwayPairs.add(pairing);
+    }
     for (const [teamId, score, opponentScore] of [
       [fixture.homeTeamId, fixture.homeScore, fixture.awayScore],
       [fixture.awayTeamId, fixture.awayScore, fixture.homeScore],
@@ -91,6 +122,7 @@ export function isConfirmedProviderStandings(
   }
   return (
     finished.size > 0 &&
+    (!homeAwayPairs || homeAwayPairs.size === expectedTeams * (expectedTeams - 1)) &&
     rows.every((row) => {
       const team = totals.get(row.teamId!)!;
       // Points and tie-breaks stay with the provider, including official deductions.

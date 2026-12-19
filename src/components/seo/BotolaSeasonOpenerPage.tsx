@@ -13,7 +13,13 @@ import { db } from '@/lib/db/client';
 import { getLeagueRounds, getLeagueFixtures } from '@/lib/db/queries/league';
 import { SeoBreadcrumb } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildBotolaLeague, buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
+import {
+  buildBotolaCoverage,
+  buildBotolaLeague,
+  buildGraph,
+  buildWebPage,
+  buildBreadcrumbList,
+} from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
 import {
   BOTOLA_SEASON_OPENER_YEAR,
@@ -62,6 +68,13 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
   const labels = botolaPageContent(locale);
   const calendarUrl = new URL(botolaSeasonOpenerPath(locale), BASE_URL).href;
   const leagueEntity = buildBotolaLeague(BASE_URL, locale, t('linkBotola'));
+  const coverage = buildBotolaCoverage({
+    baseUrl: BASE_URL,
+    locale,
+    leagueName: t('linkBotola'),
+    seasonYear: BOTOLA_SEASON_OPENER_YEAR,
+    editionHref: programme.edition,
+  });
   const fixturesHref = botolaPublicPath(locale, `${programme.editionSuffix}/fixtures`);
   const standingsHref = botolaPublicPath(locale, `${programme.editionSuffix}/standings`);
   const breadcrumbs = [
@@ -147,10 +160,13 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
             name: t('h1'),
             locale,
             baseUrl: BASE_URL,
+            type: 'CollectionPage',
             hasBreadcrumb: true,
+            collectionId: coverage.collectionId,
             about: { '@id': leagueEntity['@id'] },
           }),
           leagueEntity,
+          coverage.season,
           buildBreadcrumbList(breadcrumbs, calendarUrl, BASE_URL),
         )}
       />

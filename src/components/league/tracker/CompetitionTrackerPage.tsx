@@ -33,7 +33,7 @@ import { resolveTrackerComparison, type TrackerComparisonQuery } from './botola-
 import { mcFont } from '@/components/match/centre/font';
 import { BASE_URL } from '@/lib/constants/site';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildBotolaLeague, buildGraph, buildWebPage } from '@/lib/seo/jsonld';
+import { buildBotolaCoverage, buildBotolaLeague, buildGraph, buildWebPage } from '@/lib/seo/jsonld';
 import '@/components/match/centre/match-centre.css';
 import '@/components/league/competition-page.css';
 
@@ -175,6 +175,16 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
     getLeagueCountryName(competition?.countryCode ?? null, locale) ?? country?.name ?? null;
   const countryHref = country ? countryDirectoryPath(locale, country.code) : undefined;
   const leagueEntity = localizedBotola ? buildBotolaLeague(BASE_URL, locale, name) : null;
+  const coverage =
+    leagueEntity && leagueYear != null
+      ? buildBotolaCoverage({
+          baseUrl: BASE_URL,
+          locale,
+          leagueName: name,
+          seasonYear: leagueYear,
+          editionHref: leagueHref,
+        })
+      : null;
 
   return (
     <div className={`mc ${mcFont.variable}`}>
@@ -231,10 +241,12 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
               locale,
               baseUrl: BASE_URL,
               type: 'CollectionPage',
+              collectionId: coverage?.collectionId,
               about: { '@id': leagueEntity['@id'] },
               relatedLink: new URL(sectionHrefs.standings, BASE_URL).href,
             }),
             leagueEntity,
+            coverage?.season,
           )}
         />
       )}

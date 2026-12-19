@@ -33,6 +33,7 @@ import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
+  buildBotolaCoverage,
   buildBotolaLeague,
   clubTeamEntityId,
   buildGraph,
@@ -400,6 +401,20 @@ export default async function MatchDetailPage({ params }: PageProps) {
     match.competition.id === LEAGUE_IDS.BOTOLA_PRO_1
       ? buildBotolaLeague(BASE_URL, typedLocale, compName)
       : null;
+  const botolaCoverage =
+    leagueEntity && competitionHref
+      ? buildBotolaCoverage({
+          baseUrl: BASE_URL,
+          locale: typedLocale,
+          leagueName: compName,
+          seasonYear: match.seasonYear,
+          editionHref: competitionHref,
+          round:
+            roundHref && roundLabel && match.roundNumber != null
+              ? { number: match.roundNumber, name: roundLabel, href: roundHref }
+              : undefined,
+        })
+      : null;
   const clubMentions = leagueEntity
     ? [
         { team: match.homeTeam, display: view.home },
@@ -418,6 +433,27 @@ export default async function MatchDetailPage({ params }: PageProps) {
           : [];
       })
     : undefined;
+  const matchEvent = buildSportsEventMatch({
+    url: pageUrl,
+    entityId: leagueEntity ? `${BASE_URL}/#match-${fixtureId}` : undefined,
+    name: matchH1,
+    locale: typedLocale,
+    homeName: home,
+    awayName: away,
+    homeTeamEntityId: clubTeamEntityId(BASE_URL, match.homeTeam),
+    awayTeamEntityId: clubTeamEntityId(BASE_URL, match.awayTeam),
+    homeUrl: match.homeTeam?.slug ? `${BASE_URL}${teamHref(match.homeTeam)}` : null,
+    awayUrl: match.awayTeam?.slug ? `${BASE_URL}${teamHref(match.awayTeam)}` : null,
+    image: matchOgImageUrl(BASE_URL, typedLocale, matchSlug),
+    homeLogo: match.homeTeam ? flagImageSrc(match.homeTeam) : null,
+    awayLogo: match.awayTeam ? flagImageSrc(match.awayTeam) : null,
+    kickoffAt: match.kickoffAt,
+    statusCode: match.statusCode,
+    venue,
+    competitionEntityId: leagueEntity?.['@id'],
+    homeSameAs: sameAsForSportsTeam(match.homeTeam, typedLocale),
+    awaySameAs: sameAsForSportsTeam(match.awayTeam, typedLocale),
+  });
   const pageContent = (
     <>
       <JsonLd
@@ -428,6 +464,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
             locale: typedLocale,
             baseUrl: BASE_URL,
             hasBreadcrumb: true,
+            collectionId: botolaCoverage?.collectionId,
+            mainEntityId: leagueEntity ? matchEvent?.['@id'] : undefined,
             mentions: clubMentions,
             about: leagueEntity
               ? { '@id': leagueEntity['@id'] }
@@ -438,29 +476,10 @@ export default async function MatchDetailPage({ params }: PageProps) {
                   ...(competitionSameAs?.length ? { sameAs: competitionSameAs } : {}),
                 },
           }),
-          buildSportsEventMatch({
-            url: `${BASE_URL}${matchPath}`,
-            name: matchH1,
-            locale: typedLocale,
-            homeName: home,
-            awayName: away,
-            homeTeamEntityId: clubTeamEntityId(BASE_URL, match.homeTeam),
-            awayTeamEntityId: clubTeamEntityId(BASE_URL, match.awayTeam),
-            homeUrl: match.homeTeam?.slug ? `${BASE_URL}${teamHref(match.homeTeam)}` : null,
-            awayUrl: match.awayTeam?.slug ? `${BASE_URL}${teamHref(match.awayTeam)}` : null,
-            // The 1200×630 share image (og:image) is the event image; crests stay on the teams.
-            image: matchOgImageUrl(BASE_URL, typedLocale, matchSlug),
-            // The image the header card shows (the flag for national teams).
-            homeLogo: match.homeTeam ? flagImageSrc(match.homeTeam) : null,
-            awayLogo: match.awayTeam ? flagImageSrc(match.awayTeam) : null,
-            kickoffAt: match.kickoffAt,
-            statusCode: match.statusCode,
-            venue,
-            competitionEntityId: leagueEntity?.['@id'],
-            homeSameAs: sameAsForSportsTeam(match.homeTeam, typedLocale),
-            awaySameAs: sameAsForSportsTeam(match.awayTeam, typedLocale),
-          }),
+          matchEvent,
           leagueEntity,
+          botolaCoverage?.season,
+          botolaCoverage?.round,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />

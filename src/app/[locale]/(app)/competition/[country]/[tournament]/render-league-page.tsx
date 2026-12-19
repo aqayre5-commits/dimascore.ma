@@ -25,6 +25,7 @@ import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
+  buildBotolaCoverage,
   buildBotolaLeague,
   buildGraph,
   buildWebPage,
@@ -45,7 +46,10 @@ import {
 } from '@/lib/competitions/template-model';
 import { teamHref } from '@/lib/team/hub-paths';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
-import { isConfirmedProviderStandings } from '@/lib/standings/provider-snapshot';
+import {
+  isConfirmedArchivedBotolaStandings,
+  isConfirmedProviderStandings,
+} from '@/lib/standings/provider-snapshot';
 import { playerHref } from '@/lib/seo/person-paths';
 import { matchHref } from '@/lib/seo/match-slug';
 import { BASE_URL } from '@/lib/constants/site';
@@ -315,6 +319,7 @@ export async function renderLeaguePage(
   const edition = { competitionId: competition.id, seasonYear, locale, finishedSeason };
   const isBotola = competition.id === BOTOLA_SEASON_OPENER_COMPETITION_ID;
   const isBotolaPilot = isBotola && seasonYear === BOTOLA_URL_SEASON;
+  const isBotolaArchive = isBotola && finishedSeason;
   const { standings, rounds, currentRound, fixtures, competitionTeams } =
     await getCachedLeagueOverview(competition.id, seasonYear, finishedSeason);
 
@@ -400,12 +405,24 @@ export async function renderLeaguePage(
     section ? `/${section}` : requestedRound == null ? '' : `/round/${requestedRound}`,
   ).canonical;
   const pageHeading = heading ?? competitionHeading(competitionName, seasonLabel);
+  const coverage = isBotola
+    ? buildBotolaCoverage({
+        baseUrl: BASE_URL,
+        locale,
+        leagueName: competitionName,
+        seasonYear,
+        editionHref: editionPath,
+        round:
+          exactRound && storedRound && roundTitle
+            ? { number: requestedRound, name: roundTitle, href: pageUrl }
+            : undefined,
+      })
+    : null;
   const isRegionalLeague =
     competition.id === LEAGUE_IDS.ALGERIA_LIGUE_1 ||
     competition.id === LEAGUE_IDS.TUNISIA_LIGUE_1 ||
     competition.id === LEAGUE_IDS.BOTOLA_2;
-  const supportsLeagueLists =
-    isBotolaPilot || (isRegionalLeague && seasonYear === currentSeasonYear);
+  const supportsLeagueLists = isBotola || (isRegionalLeague && seasonYear === currentSeasonYear);
   const roundPageHrefs =
     isRegionalLeague && section === 'fixtures'
       ? Object.fromEntries(
@@ -459,15 +476,16 @@ export async function renderLeaguePage(
   if (
     supportsLeagueLists &&
     section === 'standings' &&
-    (isBotolaPilot || uniqueGroups(standings).length <= 1)
+    (isBotola || uniqueGroups(standings).length <= 1)
   ) {
     const source = standingsRowsForGroup(standings, undefined);
     const { rows } = standingsForSplit(source, fixtures, 'overall');
-    // The overlay returns the source rows only when no live or pending final is applied.
-    // Fixture-derived fallback tables can be shown, but are not provider standings snapshots.
+    // The overlay returns source rows only when no live or pending final is applied.
     if (
       rows === source &&
-      isConfirmedProviderStandings(rows, fixtures, competition.id, seasonYear, snapshotTime)
+      (isBotolaArchive
+        ? isConfirmedArchivedBotolaStandings(rows, fixtures, seasonYear, snapshotTime)
+        : isConfirmedProviderStandings(rows, fixtures, competition.id, seasonYear, snapshotTime))
     ) {
       standingsList = buildStandingsItemList(
         pageUrl,
@@ -624,14 +642,19 @@ export async function renderLeaguePage(
             locale,
             baseUrl: BASE_URL,
             type:
-              activeSection && !mainList && !(isBotolaPilot && statsPageUrl)
+              activeSection && !mainList && !(isBotola && statsPageUrl)
                 ? 'WebPage'
                 : 'CollectionPage',
             hasBreadcrumb: true,
+            collectionId: coverage?.collectionId,
             about: leagueEntity ? { '@id': leagueEntity['@id'] } : undefined,
-            mainEntityId: mainList?.['@id'] ?? (!activeSection ? leagueEntity?.['@id'] : undefined),
+            mainEntityId:
+              mainList?.['@id'] ??
+              (!activeSection ? (coverage?.season['@id'] ?? leagueEntity?.['@id']) : undefined),
           }),
           leagueEntity,
+          coverage?.season,
+          coverage?.round,
           mainList,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}

@@ -62,14 +62,13 @@ const PRINCE_MOULAY_ABDELLAH_NAMES = {
   en: 'Prince Moulay Abdellah Stadium',
 } satisfies Record<Locale, string>;
 
-export function resolveVerifiedMatchVenue(
-  fixture: { id: number; statusCode: string; venue: Parameters<typeof getVerifiedMatchVenue>[0] },
-  locale: Locale,
-): VerifiedMatchVenue | undefined {
-  if (fixture.venue) return getVerifiedMatchVenue(fixture.venue);
-  // Apply fixture evidence only when the provider supplied no venue for this completed match.
-  if (fixture.statusCode !== 'FT' || !PRINCE_MOULAY_ABDELLAH_FIXTURES.has(fixture.id)) return;
+const GRAND_STADE_DE_TANGER_NAMES = {
+  ar: 'ملعب طنجة الكبير',
+  fr: 'Grand Stade de Tanger',
+  en: 'Grand Stade de Tanger',
+} satisfies Record<Locale, string>;
 
+function princeMoulayAbdellah(locale: Locale): VerifiedMatchVenue {
   // https://www.sonarges.ma/infrastructures/complexe-moulay-abdellah/
   // https://www.sonarges.ma/ar/infrastructures/complexe-moulay-abdellah/
   return {
@@ -82,4 +81,77 @@ export function resolveVerifiedMatchVenue(
       addressCountry: 'MA',
     },
   };
+}
+
+function grandStadeDeTanger(locale: Locale): VerifiedMatchVenue {
+  // https://site2.sonarges.ma/notre-reseau/
+  // https://www.telecontact.ma/annonceur/grand-stade-de-tanger/3257401/tanger.php
+  return {
+    key: 'grand-stade-de-tanger',
+    name: GRAND_STADE_DE_TANGER_NAMES[locale],
+    address: {
+      streetAddress: locale === 'ar' ? 'المدينة الرياضية' : 'Cité Sportive',
+      addressLocality: locale === 'ar' ? 'طنجة' : locale === 'fr' ? 'Tanger' : 'Tangier',
+      postalCode: '90000',
+      addressCountry: 'MA',
+    },
+  };
+}
+
+interface VerifiedBotolaFixtureVenue {
+  providerVenueId: number;
+  providerVenueNames: readonly string[];
+  resolve: (locale: Locale) => VerifiedMatchVenue;
+}
+
+const RABAT_FIXTURE_VENUE: VerifiedBotolaFixtureVenue = {
+  providerVenueId: 1103,
+  providerVenueNames: ['stade prince moulay abdallah'],
+  resolve: princeMoulayAbdellah,
+};
+
+// https://www.cafonline.com/fr/coupe-dafrique-des-nations-u-23/news/l-affiche-officielle-de-la-coupe-d-afrique-des-nations-u-23-totalenergies-maroc/
+const TANGER_FIXTURE_VENUE: VerifiedBotolaFixtureVenue = {
+  providerVenueId: 1106,
+  providerVenueNames: ['stade ibn batouta', 'grand stade de tanger'],
+  resolve: grandStadeDeTanger,
+};
+
+// Ittihad's played match records identify the actual venues for these individual fixtures.
+// https://www.irtfoot.ma/fr/matches
+const VERIFIED_BOTOLA_FIXTURES = new Map<number, VerifiedBotolaFixtureVenue>([
+  // https://prod-media.frmf.ma/media/D%C3%A9signation-des-arbitres_PRO1-J17_29-30-Avr-26-69ef59f9471cb079375863.pdf#page=1
+  // https://snrtnews.com/ar/article/151131
+  [1541940, RABAT_FIXTURE_VENUE], // AS FAR v Raja Casablanca, 30 April 2026
+  // https://www.irtfoot.ma/fr/news/NEWS000391
+  [1646858, RABAT_FIXTURE_VENUE], // AS FAR v Ittihad Tanger, 28 October 2026
+  [1640788, TANGER_FIXTURE_VENUE], // Ittihad Tanger v Moghreb Tétouan, 2 October 2026
+  [1644213, TANGER_FIXTURE_VENUE], // Ittihad Tanger v Maghreb Fès, 14 October 2026
+  [1646866, TANGER_FIXTURE_VENUE], // Ittihad Tanger v Renaissance Zemamra, 1 November 2026
+  [1651748, TANGER_FIXTURE_VENUE], // Ittihad Tanger v Hassania Agadir, 30 November 2026
+  [1651758, TANGER_FIXTURE_VENUE], // Ittihad Tanger v RS Berkane, 13 December 2026
+]);
+
+export function resolveVerifiedMatchVenue(
+  fixture: { id: number; statusCode: string; venue: Parameters<typeof getVerifiedMatchVenue>[0] },
+  locale: Locale,
+): VerifiedMatchVenue | undefined {
+  const reviewed = VERIFIED_BOTOLA_FIXTURES.get(fixture.id);
+  if (reviewed) {
+    if (fixture.statusCode !== 'FT') return;
+    const { venue } = fixture;
+    if (
+      venue &&
+      (venue.id !== reviewed.providerVenueId ||
+        !reviewed.providerVenueNames.includes(venue.name?.trim().toLowerCase() ?? ''))
+    ) {
+      return;
+    }
+    return reviewed.resolve(locale);
+  }
+
+  if (fixture.venue) return getVerifiedMatchVenue(fixture.venue);
+  // Apply fixture evidence only when the provider supplied no venue for this completed match.
+  if (fixture.statusCode !== 'FT' || !PRINCE_MOULAY_ABDELLAH_FIXTURES.has(fixture.id)) return;
+  return princeMoulayAbdellah(locale);
 }

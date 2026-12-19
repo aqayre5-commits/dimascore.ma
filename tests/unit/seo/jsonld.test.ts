@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from 'vitest';
 import {
   clubTeamEntityId,
+  buildBotolaCoverage,
   buildBotolaLeague,
   buildFixtureItemList,
   buildScorerItemList,
@@ -350,6 +351,44 @@ describe('club identities across DimaScore', () => {
 });
 
 describe('Botola semantic triples pilot', () => {
+  it('links exact matchweeks and their localized pages to a stable edition', () => {
+    const cases = [
+      { locale: 'en', root: '/en/football/morocco/botola-pro', round: 'round', lang: 'en' },
+      { locale: 'fr', root: '/fr/football/maroc/botola-pro', round: 'journee', lang: 'fr-MA' },
+      { locale: 'ar', root: '/ar/كرة-القدم/المغرب/البطولة-الاحترافية', round: 'الجولة', lang: 'ar-MA' },
+    ] as const;
+    const leagueId = `${base}/#competition-200`;
+    for (const { locale, root, round: segment, lang } of cases) {
+      const editionHref = `${root}/2025`;
+      const href = `${editionHref}/${segment}/10`;
+      const url = new URL(href, base).href;
+      const args = { baseUrl: base, locale, leagueName: 'Botola', seasonYear: 2025 };
+      const { season, round, collectionId } = buildBotolaCoverage({
+        ...args,
+        editionHref,
+        round: { number: 10, name: 'Matchweek 10', href },
+      });
+      expect(season).toMatchObject({
+        '@type': 'Collection',
+        '@id': `${leagueId}-season-2025`,
+        about: { '@id': leagueId },
+        inLanguage: lang,
+        url: new URL(editionHref, base).href,
+      });
+      const rolling = buildBotolaCoverage({ ...args, editionHref: root });
+      expect(rolling.season['@id']).toBe(season['@id']);
+      expect(rolling.round).toBeUndefined();
+      expect(round).toMatchObject({
+        '@type': 'Collection',
+        '@id': `${leagueId}-season-2025-round-10`,
+        url,
+        isPartOf: { '@id': season['@id'] },
+      });
+      const page = buildWebPage({ url, baseUrl: base, name: 'Matchweek 10', locale, collectionId });
+      expect(page.isPartOf).toEqual([{ '@id': `${base}/#website` }, { '@id': round?.['@id'] }]);
+    }
+  });
+
   it('links localized league overviews and member clubs to the same league and its country', () => {
     const leagueId = `${base}/#competition-200`;
     const cases = [

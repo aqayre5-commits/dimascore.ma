@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { renderLeaguePage } from '@/app/[locale]/(app)/competition/[country]/[tournament]/render-league-page';
 import { CompetitionTrackerPage } from '@/components/league/tracker/CompetitionTrackerPage';
@@ -6,15 +7,21 @@ import { BotolaSeasonOpenerPage } from '@/components/seo/BotolaSeasonOpenerPage'
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { BASE_URL } from '@/lib/constants/site';
-import type { FixtureWithTeams } from '@/lib/db/queries';
+import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
+import type { TopPlayerRow } from '@/lib/db/queries/league';
 import type { TeamSnapshot } from '@/lib/db/queries-hydrate';
 import type { JsonLdGraph } from '@/lib/seo/jsonld';
+import { botolaPublicPath } from '@/lib/seo/botola-public-routes';
+import { playerHref } from '@/lib/seo/person-paths';
+import { teamHref } from '@/lib/team/hub-paths';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
 
-const { fixturesByEdition } = vi.hoisted(() => ({
+const { fixturesByEdition, standingsByEdition, scorersByEdition } = vi.hoisted(() => ({
   fixturesByEdition: new Map<number, FixtureWithTeams[]>(),
+  standingsByEdition: new Map<number, StandingRow[]>(),
+  scorersByEdition: new Map<number, TopPlayerRow[]>(),
 }));
 
 vi.mock('next/cache', () => ({ cacheLife: () => undefined }));
@@ -41,7 +48,10 @@ vi.mock('@/lib/competitions/standings-tracker-data', () => ({
   }),
 }));
 vi.mock('@/lib/directory/country', () => ({ getDirectoryCountry: async () => null }));
-vi.mock('@/lib/db/queries', () => ({ getStandings: async () => [] }));
+vi.mock('@/lib/db/queries', () => ({
+  getStandings: async (_db: unknown, _id: number, year: number) =>
+    standingsByEdition.get(year) ?? [],
+}));
 vi.mock('@/lib/db/queries/league', () => ({
   getLeagueRounds: async () => [
     { roundNumber: 10, round: 'Regular Season - 10' },
@@ -51,11 +61,27 @@ vi.mock('@/lib/db/queries/league', () => ({
   getLeagueFixtures: async (_db: unknown, _id: number, year: number) =>
     fixturesByEdition.get(year) ?? [],
   getCompetitionTeams: async () => [],
+  getLeaguePlayerLeaders: async (
+    _db: unknown,
+    _id: number,
+    year: number,
+    _locale: string,
+    _limit: number,
+    metric: string,
+  ) => {
+    const rows = metric === 'goals' ? scorersByEdition.get(year) ?? [] : [];
+    return { rows, source: rows.length ? 'recordedEvents' : null };
+  },
+  getLeagueStatsMeta: async () => ({ playerCount: 0, throughAt: null }),
+}));
+vi.mock('@/lib/db/queries/premier-league-clean-sheets', () => ({
+  getCompetitionCleanSheets: async () => ({ complete: false, leaders: [] }),
 }));
 vi.mock('@/components/chrome/SeoBreadcrumb', () => ({ SeoBreadcrumb: () => null }));
 vi.mock('@/components/match/centre/font', () => ({ mcFont: { variable: '' } }));
 vi.mock('@/components/league/template/CompetitionPage', () => ({
-  CompetitionPage: () => null,
+  CompetitionPage: ({ section, stats }: { section?: string; stats: ReactNode }) =>
+    section === 'stats' ? stats : null,
   LeagueStatsPanel: () => null,
 }));
 vi.mock('@/components/league/template/PremierLeagueMatchweek', () => ({
@@ -83,9 +109,9 @@ const competition = {
 const entry = resolveCompetitionEntry('botola-pro')!;
 
 function jsonLdNodes(html: string) {
-  const script = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
-  expect(script).toBeDefined();
-  return (JSON.parse(script!) as JsonLdGraph)['@graph'];
+  const scripts = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)];
+  expect(scripts.length).toBeGreaterThan(0);
+  return scripts.flatMap(([, script]) => (JSON.parse(script) as JsonLdGraph)['@graph']);
 }
 
 function club(id: number, slug: string, name: string): TeamSnapshot {
@@ -224,5 +250,146 @@ describe('rendered Botola Pro Calendar and Tracker JSON-LD', () => {
       }),
     );
     expect(await new Response(stream).text()).not.toContain('application/ld+json');
+  });
+});
+
+describe('rendered Botola Pro archive lists', () => {
+  function verifiedArchive(year: number) {
+    const teams = Array.from({ length: 16 }, (_, index) =>
+      club(1_000 + index, `club-${index + 1}`, `Club ${index + 1}`),
+    );
+    const fixtures = teams.flatMap((homeTeam) =>
+      teams.flatMap((awayTeam) => {
+        if (homeTeam.id === awayTeam.id) return [];
+        const homeWon = homeTeam.id < awayTeam.id;
+        return [{
+          ...fixture(homeTeam.id * 100 + awayTeam.id, new Date(`${year}-12-13T12:00:00Z`), 'FT'),
+          homeTeam,
+          awayTeam,
+          homeTeamId: homeTeam.id,
+          awayTeamId: awayTeam.id,
+          homeScore: homeWon ? 1 : 0,
+          awayScore: homeWon ? 0 : 1,
+        }];
+      }),
+    );
+    const rows = teams.map((team, index) => {
+      const won = (teams.length - index - 1) * 2;
+      const lost = index * 2;
+      return {
+        competitionId: competition.id,
+        seasonYear: year,
+        groupLabel: 'League',
+        team,
+        teamId: team.id,
+        rank: index + 1,
+        played: won + lost,
+        won,
+        drawn: 0,
+        lost,
+        goalsFor: won,
+        goalsAgainst: lost,
+        goalDiff: won - lost,
+        points: won * 3,
+        form: null,
+        description: null,
+      };
+    });
+    return { fixtures, rows };
+  }
+
+  it.each(['ar', 'fr', 'en'] as const)('links %s archive standings to the verified final order', async (locale) => {
+    const year = 2025;
+    const { fixtures, rows } = verifiedArchive(year);
+    fixturesByEdition.set(year, fixtures);
+    standingsByEdition.set(year, rows);
+    const html = renderToStaticMarkup(
+      await renderLeaguePage(competition, entry, locale, locale, String(year), undefined, {
+        section: 'standings',
+      }),
+    );
+    const nodes = jsonLdNodes(html);
+    const url = new URL(botolaPublicPath(locale, `/${year}/standings`), BASE_URL).href;
+    const listId = `${url}#standings`;
+    expect(nodes.find((node) => node['@id'] === `${url}#webpage`)).toMatchObject({
+      '@type': 'CollectionPage',
+      mainEntity: { '@id': listId },
+    });
+    expect(nodes.find((node) => node['@id'] === listId)).toMatchObject({
+      '@type': 'ItemList',
+      numberOfItems: rows.length,
+      itemListElement: rows.map(({ team, rank }) => ({
+        position: rank,
+        item: {
+          '@type': 'SportsTeam',
+          '@id': `${BASE_URL}/#team-${team.id}`,
+          url: BASE_URL + teamHref(locale, team),
+        },
+      })),
+    });
+  });
+
+  it('omits archive standings when the final match ledger is incomplete', async () => {
+    const year = 2024;
+    const { fixtures, rows } = verifiedArchive(year);
+    fixturesByEdition.set(year, fixtures.slice(1));
+    standingsByEdition.set(year, rows);
+    const html = renderToStaticMarkup(
+      await renderLeaguePage(competition, entry, 'en', 'en', String(year), undefined, {
+        section: 'standings',
+      }),
+    );
+    expect(jsonLdNodes(html)).not.toContainEqual(expect.objectContaining({ '@type': 'ItemList' }));
+  });
+
+  it.each(['ar', 'fr', 'en'] as const)('links %s archive stats to the visible scorers in the displayed order', async (locale) => {
+    const year = 2025;
+    const scorers = Array.from({ length: 22 }, (_, index) => ({
+      playerId: 900 + index,
+      playerSlug: `scorer-${index + 1}`,
+      playerName: locale === 'ar' ? `لاعب ${index + 1}` : `Player ${index + 1}`,
+      playerPhoto: null,
+      teamName: 'Club',
+      teamLogo: null,
+      goals: 22 - index,
+      assists: 0,
+    }));
+    scorersByEdition.set(year, scorers);
+    const stream = await renderToReadableStream(
+      await renderLeaguePage(competition, entry, locale, locale, String(year), undefined, {
+        section: 'stats',
+      }),
+    );
+    const nodes = jsonLdNodes(await new Response(stream).text());
+    const url = new URL(botolaPublicPath(locale, `/${year}/stats`), BASE_URL).href;
+    expect(nodes.find((node) => node['@id'] === `${url}#webpage`)).toMatchObject({
+      '@type': 'CollectionPage',
+    });
+    expect(nodes.find((node) => node['@id'] === `${url}#top-scorers`)).toMatchObject({
+      '@type': 'ItemList',
+      mainEntityOfPage: { '@id': `${url}#webpage` },
+      numberOfItems: 20,
+      itemListElement: scorers.slice(0, 20).map((scorer, index) => ({
+        position: index + 1,
+        item: {
+          '@type': 'Person',
+          '@id': `${BASE_URL}/#player-${scorer.playerId}`,
+          name: scorer.playerName,
+          url: BASE_URL + playerHref(locale, scorer.playerSlug),
+        },
+      })),
+    });
+  });
+
+  it('omits an archive stats list when no scorer data is available', async () => {
+    const year = 2024;
+    const stream = await renderToReadableStream(
+      await renderLeaguePage(competition, entry, 'en', 'en', String(year), undefined, {
+        section: 'stats',
+      }),
+    );
+    expect(jsonLdNodes(await new Response(stream).text())).not.toContainEqual(
+      expect.objectContaining({ '@type': 'ItemList' }),
+    );
   });
 });
