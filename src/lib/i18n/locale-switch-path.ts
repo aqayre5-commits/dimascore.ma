@@ -16,6 +16,7 @@ import {
   parseCompetitionPath,
   rewriteCompetitionPath,
 } from '@/lib/seo/competition-canonical';
+import { competitionCalendarPath } from '@/lib/seo/competition-extra-sections';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { parsedHubPath, parseHubPath } from '@/lib/team/hub-paths';
 import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
@@ -71,6 +72,13 @@ function localizedRendererPath(pathname: string, locale: Locale): string | null 
   if (pathname === '/ar/botola-2026-render/calendar') return BOTOLA_CALENDAR_PATHS[locale];
   const round = /^\/ar\/botola-2026-render\/round\/([1-9]\d*)$/.exec(pathname)?.[1];
   if (round) return botolaRoundPath(locale, round);
+  const calendar = /^\/(?:ar|fr|en)\/competition-calendar\/([a-z0-9-]+)\/([1-9]\d{3})$/.exec(
+    pathname,
+  );
+  if (calendar) {
+    const entry = resolveCompetitionEntry(calendar[1]);
+    return entry ? competitionCalendarPath(entry, locale, Number(calendar[2])) : null;
+  }
   const league =
     /^\/(?:ar|fr|en)\/league-view\/([a-z0-9-]+)\/(fixtures|standings|stats)(?:\/(\d{4}))?$/.exec(
       pathname,

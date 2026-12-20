@@ -60,6 +60,21 @@ describe('localeSwitchPath', () => {
     );
   });
 
+  it('keeps the Calendar or Champions League section and season when switching language', () => {
+    expect(
+      localeSwitchPath(
+        new URL('https://example.test/en/competition-calendar/premier-league/2025?ref=fixtures'),
+        'ar',
+      ),
+    ).toBe('/ar/كرة-القدم/إنجلترا/الدوري-الإنجليزي-الممتاز/2025/البرنامج?ref=fixtures');
+    expect(
+      localeSwitchPath(
+        new URL('https://example.test/ar/league-view/champions-league/stats/2025'),
+        'fr',
+      ),
+    ).toBe('/fr/football/europe/ligue-des-champions/2025/statistiques');
+  });
+
   it('maps club and national sections to the correct French route', () => {
     expect(localeSwitchPath(new URL('https://example.test/en/club/wydad-ac-968/squad'), 'fr')).toBe(
       '/fr/team/morocco/wydad-ac/squad',

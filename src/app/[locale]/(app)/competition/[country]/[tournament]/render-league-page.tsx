@@ -1,3 +1,5 @@
+import { competitionCalendarPath } from '@/lib/seo/competition-extra-sections';
+import { hasCalendarFixtures } from '@/lib/seo/competition-calendar-policy';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import {
   canonicalCompetitionPath,
@@ -32,7 +34,7 @@ import {
   buildFixtureItemList,
   buildStandingsItemList,
   clubTeamEntityId,
-  buildScorerItemList,
+  buildPlayerRankingItemList,
   playerEntityId,
 } from '@/lib/seo/jsonld';
 import { buildFootballCompetitionEntity } from '@/lib/seo/competition-graph';
@@ -181,7 +183,7 @@ export async function LeagueStats({
       : null;
   const list =
     statsPageUrl && t
-      ? buildScorerItemList(
+      ? buildPlayerRankingItemList(
           statsPageUrl,
           t('topScorers'),
           topScorers.slice(0, PLAYER_RANKING_INITIAL_LIMIT).map((row) => {
@@ -585,6 +587,16 @@ export async function renderLeaguePage(
                     competitionEditionPath(entry, locale, null, null, '/tracker'),
                     seasonYear,
                   )
+            }
+            calendar={
+              !isBotolaPilot && hasCalendarFixtures(fixtures)
+                ? {
+                    href: competitionCalendarPath(entry, locale, seasonYear),
+                    label: (await getTranslations({ locale, namespace: 'competitionCalendar' }))(
+                      'label',
+                    ),
+                  }
+                : undefined
             }
             sectionHrefs={{
               overview: editionPath,

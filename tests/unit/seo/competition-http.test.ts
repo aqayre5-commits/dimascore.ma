@@ -106,6 +106,75 @@ const localizedPath = {
 };
 const UCL = localizedPath.ucl.en;
 
+describe('data-backed competition documents', () => {
+  const resolveDocument = (path: string, search = '', loadData = vi.fn(async () => true)) =>
+    resolveCompetitionRequest(path, new URLSearchParams(search), loadSeasons, loadRounds, loadData);
+
+  it.each([
+    ['en', 'calendar', 'fixtures', 'stats'],
+    ['fr', 'calendrier', 'matchs', 'statistiques'],
+    ['ar', 'البرنامج', 'المباريات', 'الإحصائيات'],
+  ] as const)(
+    'uses direct localized Calendar and Champions League documents in %s',
+    async (locale, calendar, fixtures, stats) => {
+      const hub = localizedPath.ucl[locale];
+      expect(await resolveDocument(`${hub}/2026/${calendar}`)).toEqual({
+        kind: 'view',
+        pathname: `/${locale}/competition-calendar/champions-league/2026`,
+        locale,
+      });
+      expect(await resolveDocument(`${hub}/${fixtures}`)).toMatchObject({
+        kind: 'view',
+        pathname: `/${locale}/league-view/champions-league/fixtures`,
+      });
+      expect(await resolveDocument(`${hub}/2025/${stats}`)).toMatchObject({
+        kind: 'view',
+        pathname: `/${locale}/league-view/champions-league/stats/2025`,
+      });
+    },
+  );
+
+  it('resolves dated legacy links in one hop and keeps floating Calendar aliases temporary', async () => {
+    const legacy = '/en/competition/uefa/champions-league';
+    expect(await resolveDocument(`${legacy}/stats`, 'season=2025&ref=old')).toEqual({
+      kind: 'redirect',
+      pathname: `${UCL}/2025/stats`,
+      dropSeasonQuery: true,
+      status: 308,
+    });
+    expect(await resolveDocument(`${legacy}/calendar`)).toEqual({
+      kind: 'redirect',
+      pathname: `${UCL}/2026/calendar`,
+      dropSeasonQuery: false,
+      status: 307,
+    });
+  });
+
+  it('checks coverage and sends data errors separately from missing routes', async () => {
+    const league = '/en/football/england/premier-league';
+    const loadData = vi.fn(async () => false);
+    expect(await resolveDocument(`${league}/2026/calendar`, '', loadData)).toEqual({
+      kind: 'missing',
+    });
+    expect(loadData).toHaveBeenCalledWith(39, 2026, 'calendar');
+    expect(await resolveDocument(`${UCL}/stats`, '', loadData)).toEqual({ kind: 'missing' });
+    expect(loadData).toHaveBeenCalledWith(2, 2026, 'stats');
+    loadData.mockRejectedValueOnce(new Error('Database unavailable'));
+    expect(await resolveDocument(`${UCL}/stats`, '', loadData)).toEqual({ kind: 'unavailable' });
+    loadData.mockClear();
+    expect(await resolveDocument(`${league}/1999/calendar`, '', loadData)).toEqual({
+      kind: 'missing',
+    });
+    expect(loadData).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original Botola 2026 Calendar route', async () => {
+    const loadData = vi.fn(async () => false);
+    expect(await resolveDocument(`${BOTOLA}/2026/calendar`, '', loadData)).toBeNull();
+    expect(loadData).not.toHaveBeenCalled();
+  });
+});
+
 describe('2027 AFCON U23 qualifying links', () => {
   const loadQualifierSeasons = async () => ({
     currentSeasonYear: 2027,

@@ -35,7 +35,9 @@ export function LangSwitcher({ inline = false }: { inline?: boolean }) {
   const pathname = usePathname() || `/${locale}`;
   const router = useRouter();
   const [hash, setHash] = useState('');
-  const rendererSlug = /^\/(?:ar|en|fr)\/league-view\/([^/]+)/.exec(pathname)?.[1];
+  const rendererSlug = /^\/(?:ar|en|fr)\/(?:league-view|competition-calendar)\/([^/]+)/.exec(
+    pathname,
+  )?.[1];
   const competition =
     parseCompetitionPath(pathname)?.entry ??
     (rendererSlug ? resolveCompetitionEntry(rendererSlug) : undefined);

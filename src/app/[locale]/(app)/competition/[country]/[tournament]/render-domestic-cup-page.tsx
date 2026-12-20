@@ -1,3 +1,6 @@
+import { CUP_TAB_HASHES } from '@/lib/competitions/cup-navigation';
+import { competitionCalendarPath } from '@/lib/seo/competition-extra-sections';
+import { hasCalendarFixtures } from '@/lib/seo/competition-calendar-policy';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
@@ -14,10 +17,20 @@ import {
   buildBreadcrumbList,
   buildCompetitionCoverage,
   buildFixtureItemList,
+  buildPlayerRankingItemList,
   buildStandingsItemList,
+  playerEntityId,
   teamEntityId,
 } from '@/lib/seo/jsonld';
 import { buildFootballCompetitionEntity } from '@/lib/seo/competition-graph';
+import {
+  championsLeagueSectionCopy,
+  isChampionsLeagueSection,
+  type ChampionsLeagueSection,
+} from '@/lib/seo/champions-league-sections';
+import { hasChampionsLeagueSectionData } from '@/lib/seo/champions-league-section-data';
+import { playerHref } from '@/lib/seo/person-paths';
+import { isFinished } from '@/lib/match-status';
 import { matchHref } from '@/lib/seo/match-slug';
 import { BASE_URL } from '@/lib/constants/site';
 import {
@@ -50,11 +63,15 @@ import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import {
   buildCupRounds,
+  defaultCupFixtureRound,
   findCupRound,
   leaguePhaseMatchday,
   LEAGUE_PHASE_SLUG,
 } from '@/lib/competitions/domestic-ties';
-import { groupFixturesByDay } from '@/lib/competitions/template-model';
+import {
+  PLAYER_RANKING_INITIAL_LIMIT,
+  groupFixturesByDay,
+} from '@/lib/competitions/template-model';
 import { isBracketRound } from '@/lib/competitions/bracket';
 import { verifiedFifaU20GroupStandings } from '@/lib/competitions/fifa-u20-group-standings';
 import {
@@ -93,11 +110,13 @@ async function getCachedCupData(
   locale: Locale,
   withStandings = false,
   finishedSeason = false,
+  includeXi = true,
 ) {
   'use cache';
   cacheCompetitionData(finishedSeason);
   const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
   const xiRead =
+    includeXi &&
     !isAfconU23QualifyingEdition(competitionId, seasonYear) &&
     supportsCompetitionXI(competitionId, seasonYear)
       ? fixturesRead.then((fixtures) =>
@@ -146,33 +165,6 @@ async function getSiteTime() {
   return Date.now();
 }
 
-const CUP_TAB_HASHES: Record<
-  Locale,
-  { overview: string; fixtures: string; stages: string; stats: string; teams: string }
-> = {
-  fr: {
-    overview: 'apercu',
-    fixtures: 'matchs',
-    stages: 'phases',
-    stats: 'statistiques',
-    teams: 'equipes',
-  },
-  en: {
-    overview: 'overview',
-    fixtures: 'fixtures',
-    stages: 'stages',
-    stats: 'stats',
-    teams: 'teams',
-  },
-  ar: {
-    overview: 'نظرة-عامة',
-    fixtures: 'المباريات',
-    stages: 'الأدوار',
-    stats: 'الإحصائيات',
-    teams: 'الفرق',
-  },
-};
-
 const CUP_SCORER_PILOT_EDITIONS = new Map([
   [LEAGUE_IDS.COUPE_DU_TRONE, 2025],
   [2, 2026], // UEFA Champions League
@@ -182,6 +174,7 @@ const CUP_SCORER_PILOT_EDITIONS = new Map([
 
 interface DomesticCupOptions {
   legacyGroupStage?: boolean;
+  section?: ChampionsLeagueSection;
 }
 
 export async function renderDomesticCupPage(
@@ -217,6 +210,7 @@ export async function renderDomesticCupPage(
   const todayKey = toSiteDateKey(new Date(snapshotTime));
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
   const qualifyingOnly = isAfconU23QualifyingEdition(competition.id, seasonYear);
+  const { section } = options;
 
   const competitionName = qualifyingOnly
     ? tCup('afconU23QualifyingTitle')
@@ -265,12 +259,14 @@ export async function renderDomesticCupPage(
       (competition.id === 2 && editionFormat?.groups != null) ||
       (!!options.legacyGroupStage && editionFormat?.leaguePhase == null));
   const phaseFormat = groupMode || qualifyingOnly ? null : (editionFormat?.leaguePhase ?? null);
+  const finishedSeason = currentSeasonYear != null && seasonYear < currentSeasonYear;
   const cupData = await getCachedCupData(
     competition.id,
     seasonYear,
     locale,
     phaseFormat != null || groupMode,
-    currentSeasonYear != null && seasonYear < currentSeasonYear,
+    finishedSeason,
+    !section,
   );
   const {
     rounds,
@@ -324,6 +320,17 @@ export async function renderDomesticCupPage(
       : initialRoundSlug
         ? localizeRound(storedRound?.label ?? initialRoundSlug.replace(/-/g, ' '), locale)
         : null;
+  const sectionCopy = section
+    ? championsLeagueSectionCopy({
+        competition: competitionName,
+        seasonLabel,
+        locale,
+        section,
+        hasLeaguePhase: phaseFormat != null,
+      })
+    : null;
+  const sectionLabel = section ? tL(section === 'fixtures' ? 'viewFixtures' : 'stats') : null;
+  const detailLabel = roundTitle ?? sectionLabel;
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName
@@ -336,8 +343,8 @@ export async function renderDomesticCupPage(
           },
         ]
       : []),
-    { label: competitionName, href: roundTitle ? editionPath : undefined },
-    ...(roundTitle ? [{ label: roundTitle }] : []),
+    { label: competitionName, href: detailLabel ? editionPath : undefined },
+    ...(detailLabel ? [{ label: detailLabel }] : []),
   ];
 
   const hashes = CUP_TAB_HASHES[locale];
@@ -359,7 +366,13 @@ export async function renderDomesticCupPage(
     qualifyingOnly || supportsCompetitionBracket(competition.id)
       ? competitionEditionPath(entry, locale, seasonYear, currentSeasonYear, '/bracket')
       : null;
-  const suffix = bracket ? '/bracket' : initialRoundSlug ? `/round/${initialRoundSlug}` : '';
+  const suffix = section
+    ? `/${section}`
+    : bracket
+      ? '/bracket'
+      : initialRoundSlug
+        ? `/round/${initialRoundSlug}`
+        : '';
   const pageUrl = competitionAlternates(
     entry,
     locale,
@@ -368,7 +381,8 @@ export async function renderDomesticCupPage(
     suffix,
   ).canonical;
   const editionName = competitionHeading(competitionName, seasonLabel);
-  const pageHeading = roundTitle ? `${editionName} · ${roundTitle}` : editionName;
+  const pageHeading =
+    sectionCopy?.title ?? (roundTitle ? `${editionName} · ${roundTitle}` : editionName);
   const entity = buildFootballCompetitionEntity({
     entry,
     locale,
@@ -387,26 +401,54 @@ export async function renderDomesticCupPage(
         ? { key: bracket ? 'bracket' : initialRoundSlug!, name: roundTitle, href: pageUrl }
         : undefined,
   });
-  // The draw and group tables have their own presentation. Describe the fixture list only
-  // where the initial view actually shows the selected round's chronological match cards.
-  const fixtureList =
-    !bracket &&
-    storedRound &&
-    (groupMode ? isGroupRound(storedRound.label) : phaseFormat && !isBracketRound(storedRound.slug))
-      ? buildFixtureItemList(
-          pageUrl,
-          pageHeading,
-          groupFixturesByDay(storedRound.fixtures).flatMap(({ fixtures: dayFixtures }) =>
-            dayFixtures.map(
-              (fixture) =>
-                BASE_URL +
-                matchHref(locale, {
-                  id: fixture.id,
-                  homeSlug: fixture.homeTeam?.slug,
-                  awaySlug: fixture.awayTeam?.slug,
-                }),
-            ),
+  // Describe only fixtures shown before interaction, using the same default round as the picker.
+  const initialFixturesRound =
+    section === 'fixtures'
+      ? defaultCupFixtureRound(
+          buildCupRounds(competition.id, seasonYear, fixtures, rounds).filter(
+            (round) => round.fixtures.length > 0,
           ),
+          new Date(todayKey + 'T12:00:00Z'),
+          finishedSeason || fixtures.every((fixture) => isFinished(fixture.statusCode)),
+        )
+      : !bracket &&
+          storedRound &&
+          (groupMode
+            ? isGroupRound(storedRound.label)
+            : phaseFormat && !isBracketRound(storedRound.slug))
+        ? storedRound
+        : null;
+  const fixtureList = initialFixturesRound
+    ? buildFixtureItemList(
+        pageUrl,
+        pageHeading,
+        groupFixturesByDay(initialFixturesRound.fixtures).flatMap(({ fixtures: dayFixtures }) =>
+          dayFixtures.map(
+            (fixture) =>
+              BASE_URL +
+              matchHref(locale, {
+                id: fixture.id,
+                homeSlug: fixture.homeTeam?.slug,
+                awaySlug: fixture.awayTeam?.slug,
+              }),
+          ),
+        ),
+      )
+    : null;
+  const initialStatsMetric = topScorers.length ? 'scorers' : 'assists';
+  const statsList =
+    section === 'stats'
+      ? buildPlayerRankingItemList(
+          pageUrl,
+          tL(initialStatsMetric === 'scorers' ? 'topScorers' : 'assists'),
+          (initialStatsMetric === 'scorers' ? topScorers : topAssists)
+            .slice(0, PLAYER_RANKING_INITIAL_LIMIT)
+            .map((row) => ({
+              name: row.playerName,
+              url: BASE_URL + playerHref(locale, row.playerSlug),
+              entityId: playerEntityId(BASE_URL, row.playerId),
+            })),
+          initialStatsMetric === 'scorers' ? 'top-scorers' : 'top-assists',
         )
       : null;
   const leaguePhaseTable =
@@ -464,12 +506,41 @@ export async function renderDomesticCupPage(
             ),
         )
       : null;
-  const mainList = fixtureList ?? standingsList;
+  const mainList = fixtureList ?? standingsList ?? statsList;
+  const hasDedicatedSections =
+    !bracket && !initialRoundSlug && isChampionsLeagueSection(competition.id, 'fixtures');
+  const sectionLinks = hasDedicatedSections
+    ? {
+        fixtures: fixtures.length
+          ? competitionEditionPath(entry, locale, seasonYear, currentSeasonYear, '/fixtures')
+          : undefined,
+        stats:
+          topScorers.length || topAssists.length
+            ? competitionEditionPath(entry, locale, seasonYear, currentSeasonYear, '/stats')
+            : undefined,
+      }
+    : undefined;
   const seasonLinks = Object.fromEntries(
-    availableSeasons.map(({ year }) => [
-      year,
-      competitionEditionPath(entry, locale, year, currentSeasonYear, bracket ? '/bracket' : ''),
-    ]),
+    await Promise.all(
+      availableSeasons.map(async ({ year, fixtureCount }) => {
+        const hasSection =
+          section === 'fixtures'
+            ? fixtureCount > 0
+            : section === 'stats' &&
+              (year === seasonYear ||
+                (await hasChampionsLeagueSectionData(competition.id, year, section)));
+        return [
+          year,
+          competitionEditionPath(
+            entry,
+            locale,
+            year,
+            currentSeasonYear,
+            hasSection ? `/${section}` : bracket ? '/bracket' : '',
+          ),
+        ];
+      }),
+    ),
   );
 
   return (
@@ -496,8 +567,9 @@ export async function renderDomesticCupPage(
       />
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
-          {roundTitle && <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />}
+          {detailLabel && <SeoBreadcrumb segments={breadcrumbs} emitJsonLd={false} compact wrap />}
           <DomesticCupPage
+            key={section ? `${seasonYear}:${section}` : undefined}
             locale={locale}
             competitionId={competition.id}
             competitionName={competitionName}
@@ -515,8 +587,24 @@ export async function renderDomesticCupPage(
             editionPath={editionPath}
             seasonLinks={seasonLinks}
             bracketHref={bracketHref}
+            calendar={
+              hasCalendarFixtures(fixtures)
+                ? {
+                    href: competitionCalendarPath(entry, locale, seasonYear),
+                    label: (await getTranslations({ locale, namespace: 'competitionCalendar' }))(
+                      'label',
+                    ),
+                  }
+                : undefined
+            }
             initialBracket={bracket}
             hashes={hashes}
+            section={section}
+            sectionLinks={sectionLinks}
+            statsMetric={section === 'stats' ? initialStatsMetric : undefined}
+            fixturesHeading={
+              sectionCopy && 'heading' in sectionCopy ? sectionCopy.heading : undefined
+            }
             fixtures={fixtures}
             rounds={rounds}
             topScorers={topScorers}

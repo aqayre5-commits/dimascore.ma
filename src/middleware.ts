@@ -180,8 +180,10 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/ar/botola-2026-render/')) return routeError('ar', 'missing');
-  const privateLeague = /^\/(ar|en|fr)\/league-view(?:\/|$)/.exec(pathname);
-  if (privateLeague) return routeError(privateLeague[1] as Locale, 'missing');
+  const privateCompetition = /^\/(ar|en|fr)\/(?:league-view|competition-calendar)(?:\/|$)/.exec(
+    pathname,
+  );
+  if (privateCompetition) return routeError(privateCompetition[1] as Locale, 'missing');
 
   const calendar = resolveBotolaCalendarPath(pathname);
   if (calendar) {
@@ -234,6 +236,9 @@ export async function middleware(request: NextRequest) {
     url.pathname = competition.pathname;
     if (competition.dropSeasonQuery) url.searchParams.delete('season');
     return NextResponse.redirect(url, competition.status);
+  }
+  if (competition?.kind === 'view') {
+    return rewriteLocalizedPage(request, competition.pathname, competition.locale);
   }
 
   const pilotRound = parseBotolaRoundPath(pathname);

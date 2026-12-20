@@ -30,7 +30,11 @@ import {
 import { RECENT_COMPETITION_EDITION_LIMIT } from '@/lib/competitions/league-season';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { LeaguePlayerStatsSource, LeagueStatsClub, TopPlayerRow } from '@/lib/db/queries/league';
+import type {
+  LeaguePlayerStatsSource,
+  LeagueStatsClub,
+  TopPlayerRow,
+} from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import { translateStandingZoneLabel } from '@/lib/standings/zone-labels';
@@ -1363,7 +1367,10 @@ export function PlayerRanking({
             const clubPath = linkClubs && p.club && p.team ? teamHref(locale, p.club) : null;
             const crest = <Crest compact src={p.teamLogo} name={p.team} />;
             return (
-              <tr key={`${p.id}-${p.team}-${i}`} hidden={!open && i >= PLAYER_RANKING_INITIAL_LIMIT}>
+              <tr
+                key={`${p.id}-${p.team}-${i}`}
+                hidden={!open && i >= PLAYER_RANKING_INITIAL_LIMIT}
+              >
                 <td className="stand-pos">{i + 1}</td>
                 <td>
                   {clubPath ? (
@@ -1417,6 +1424,7 @@ export function StatsBoard({
   leaderSources,
   renderCollapsedScorerRows = false,
   linkClubs,
+  initialMetric = 'scorers',
 }: {
   scorers: RankingPlayer[];
   assists: RankingPlayer[];
@@ -1428,9 +1436,10 @@ export function StatsBoard({
   leaderSources?: Record<'goals' | 'assists', LeaguePlayerStatsSource | null>;
   renderCollapsedScorerRows?: boolean;
   linkClubs?: boolean;
+  initialMetric?: StatsSub;
 }) {
   const t = useTranslations('leaguePage');
-  const [tab, setTab] = useState<StatsSub>('scorers');
+  const [tab, setTab] = useState<StatsSub>(initialMetric);
   const tabs = {
     scorers: { label: t('topScorers'), valueLabel: t('goals'), players: scorers },
     assists: { label: t('assists'), valueLabel: t('assists'), players: assists },

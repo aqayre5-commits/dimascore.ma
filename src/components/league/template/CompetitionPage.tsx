@@ -100,6 +100,7 @@ export interface CompetitionPageProps {
   seasonLinks?: Readonly<Record<number, string>>;
   hashes: CompetitionTabHashes;
   trackerHref?: string;
+  calendar?: { href: string; label: string };
   fixtures: FixtureWithTeams[];
   standings: StandingRow[];
   rounds: RoundInfo[];
@@ -178,6 +179,7 @@ export function CompetitionPage({
   seasonLinks,
   hashes,
   trackerHref,
+  calendar,
   fixtures,
   standings,
   rounds,
@@ -334,9 +336,10 @@ export function CompetitionPage({
   );
 
   const showProvisionalNote = !isPremierLeague;
-  const programmeLink = botolaContent?.programme && (
-    <Link href={botolaContent.programme.href} className="pl-context-link" prefetch={false}>
-      {botolaContent.programme.label}
+  const programme = botolaContent?.programme ?? calendar;
+  const programmeLink = programme && (
+    <Link href={programme.href} className="pl-context-link" prefetch={false}>
+      {programme.label}
     </Link>
   );
   const viewFixtures = botolaContent && sectionHrefs?.fixtures && dayFixtures.length > 0 && (

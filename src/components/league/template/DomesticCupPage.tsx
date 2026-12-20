@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { IntentLink } from '@/components/shared/IntentLink';
+import type { ChampionsLeagueSection } from '@/lib/seo/champions-league-sections';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { TopPlayerRow, RoundInfo } from '@/lib/db/queries/league';
@@ -25,6 +28,7 @@ import {
 import {
   buildCupRounds,
   defaultCupRound,
+  defaultCupFixtureRound,
   findCupRound,
   fixtureLegLabel,
   leaguePhaseMatchday,
@@ -100,8 +104,13 @@ export interface DomesticCupPageProps {
   editionPath: string;
   seasonLinks: Record<number, string>;
   bracketHref?: string | null;
+  calendar?: { href: string; label: string };
   initialBracket?: boolean;
   hashes: CupTabHashes;
+  section?: ChampionsLeagueSection;
+  sectionLinks?: Partial<Record<ChampionsLeagueSection, string>>;
+  fixturesHeading?: string;
+  statsMetric?: 'scorers' | 'assists';
   fixtures: FixtureWithTeams[];
   rounds: RoundInfo[];
   topScorers: TopPlayerRow[];
@@ -163,8 +172,13 @@ export function DomesticCupPage({
   editionPath,
   seasonLinks,
   bracketHref,
+  calendar,
   initialBracket = false,
   hashes,
+  section,
+  sectionLinks,
+  fixturesHeading,
+  statsMetric,
   fixtures,
   rounds: roundInfos,
   topScorers,
@@ -188,6 +202,13 @@ export function DomesticCupPage({
   const tCup = useTranslations('domesticCup');
   const tTournament = useTranslations('tournament');
   const teamsLabel = useTranslations('chrome')('teams');
+  const calendarLink = calendar && (
+    <div className="pl-context-links">
+      <Link href={calendar.href} className="pl-context-link" prefetch={false}>
+        {calendar.label}
+      </Link>
+    </div>
+  );
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
   const timeZone = useViewerTimeZone();
@@ -210,25 +231,21 @@ export function DomesticCupPage({
     [competitionId, seasonYear, patched, roundInfos],
   );
 
-  const fallbackRound = useMemo(
-    () => defaultCupRound(cupRounds, now) ?? cupRounds[0],
-    [cupRounds, now],
-  );
-
   const seasonOver = useMemo(
     () =>
       (currentSeasonYear != null && seasonYear < currentSeasonYear) ||
       (patched.length > 0 && patched.every((f) => isFinished(f.statusCode))),
     [currentSeasonYear, seasonYear, patched],
   );
-  // A finished season opens Fixtures on its latest played round (the final), not on an upcoming one.
-  const latestPlayedRound = useMemo(() => {
-    for (let i = cupRounds.length - 1; i >= 0; i--) {
-      if (cupRounds[i].fixtures.some((f) => isFinished(f.statusCode))) return cupRounds[i];
-    }
-    return undefined;
-  }, [cupRounds]);
-  const startRound = seasonOver ? (latestPlayedRound ?? fallbackRound) : fallbackRound;
+  const startRound = useMemo(
+    () =>
+      defaultCupFixtureRound(
+        section === 'fixtures' ? cupRounds.filter((round) => round.fixtures.length > 0) : cupRounds,
+        now,
+        seasonOver,
+      ),
+    [cupRounds, now, seasonOver, section],
+  );
 
   const initialIsPhase = !!leaguePhase && initialRoundSlug === LEAGUE_PHASE_SLUG;
   const initialIsKnockout = !!leaguePhase && !!initialRoundSlug && isBracketRound(initialRoundSlug);
@@ -302,6 +319,7 @@ export function DomesticCupPage({
   );
 
   const [tab, setTab] = useState<TabKey>(() => {
+    if (section) return section;
     if (initialBracket) return hasLegacyKnockout ? 'knockout' : defaultStagesTab;
     if (!initialRoundSlug) return 'overview';
     // Group-stage tournaments: a group matchday opens Fixtures; groups and the draw open Stages.
@@ -336,7 +354,12 @@ export function DomesticCupPage({
   );
 
   function hrefFor(slug: string): string {
-    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    const hash =
+      section === 'fixtures'
+        ? `#${hashes.fixtures}`
+        : typeof window !== 'undefined'
+          ? window.location.hash
+          : '';
     const urlSlug = groupStage ? groupStageRoundSlug(slug) : slug;
     return `${editionPath}${localizeFootballSuffix(locale, `/round/${urlSlug}`)}${hash}`;
   }
@@ -404,6 +427,7 @@ export function DomesticCupPage({
       ? stageSlug
       : defaultKnockoutSlug;
   useEffect(() => {
+    if (section) return;
     function apply() {
       const hash = window.location.hash.slice(1);
       const key = hashToKey(tabHashes, hash);
@@ -418,7 +442,7 @@ export function DomesticCupPage({
     apply();
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, [tabHashes]);
+  }, [section, tabHashes]);
 
   const select = useCallback(
     (key: TabKey) => {
@@ -468,8 +492,10 @@ export function DomesticCupPage({
     const right = locale === 'ar' ? -1 : 1;
     const offset = e.key === 'ArrowRight' ? right : -right;
     const next = (index + offset + visibleTabs.length) % visibleTabs.length;
-    select(visibleTabs[next].key);
-    e.currentTarget.parentElement?.querySelectorAll<HTMLAnchorElement>('.pl-tab')[next]?.focus();
+    const link =
+      e.currentTarget.parentElement?.querySelectorAll<HTMLAnchorElement>('.pl-tab')[next];
+    if (link?.getAttribute('href')?.startsWith('#')) select(visibleTabs[next].key);
+    link?.focus();
   }
 
   const tieLabels = {
@@ -506,7 +532,7 @@ export function DomesticCupPage({
       current={activeRound?.slug ?? roundSlug}
       options={fixtureOptions}
       hrefFor={hrefFor}
-      onSelect={selectRound}
+      onSelect={section === 'fixtures' ? undefined : selectRound}
     />
   );
   const stagePicker = (
@@ -622,24 +648,36 @@ export function DomesticCupPage({
       />
 
       <div ref={rootRef} className="pl-panels" data-tab={tab} data-pl-tabs suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: initScript(tabHashes) }} />
+        {!section && <script dangerouslySetInnerHTML={{ __html: initScript(tabHashes) }} />}
         <nav className="pl-tabs" aria-label={competitionName}>
-          {visibleTabs.map((item, i) => (
-            <a
-              key={item.key}
-              href={`#${item.hash}`}
-              className="pl-tab"
-              data-pl-tab={item.key}
-              aria-current={tab === item.key ? 'page' : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                select(item.key);
-              }}
-              onKeyDown={(e) => onTabKey(e, i)}
-            >
-              {item.label}
-            </a>
-          ))}
+          {visibleTabs.map((item, i) => {
+            const href =
+              (item.key === 'fixtures' || item.key === 'stats' ? sectionLinks?.[item.key] : null) ??
+              (section ? `${editionPath}#${item.hash}` : null);
+            const props = {
+              className: 'pl-tab',
+              'data-pl-tab': item.key,
+              'aria-current': tab === item.key ? ('page' as const) : undefined,
+              onKeyDown: (e: KeyboardEvent<HTMLAnchorElement>) => onTabKey(e, i),
+            };
+            return href ? (
+              <IntentLink key={item.key} href={href} {...props}>
+                {item.label}
+              </IntentLink>
+            ) : (
+              <a
+                key={item.key}
+                href={`#${item.hash}`}
+                {...props}
+                onClick={(e) => {
+                  e.preventDefault();
+                  select(item.key);
+                }}
+              >
+                {item.label}
+              </a>
+            );
+          })}
         </nav>
         {qualifyingOnly && <p className="cup-note">{tCup('afconU23QualifyingNotice')}</p>}
         {currentQualificationHref && (
@@ -650,55 +688,130 @@ export function DomesticCupPage({
           </p>
         )}
 
-        <div data-pl-panel="overview" className={xi?.view ? 'pl-matchweek-panel' : undefined}>
-          <div className="pl-layout pl-overview">
-            <section className="pl-feature">
-              {featured ? (
-                <HomeFeaturedMatch
-                  fixture={featured}
-                  locale={locale}
-                  competitionName={competitionName}
-                  roundLabel={featured.round ? roundLabel({ label: featured.round }) : null}
-                  labels={homeCards}
-                  now={cardTime}
-                  homeLayout
-                />
-              ) : (
-                <p className="pl-empty">{t('noFixturesAvailable')}</p>
-              )}
-            </section>
-            {whenRail}
-            <div className="pl-main">
-              <section className="pl-schedule">
-                <div className="pl-head">
-                  <h2 id="cup-day-heading">{t('fixtures')}</h2>
-                  {days.length > 0 && (
-                    <PeriodSelect
-                      labelledBy="cup-day-heading"
-                      value={selectedDay}
-                      onChange={setDay}
-                      display={formatDateLabel(selectedDay, locale, '', timeZone)}
-                    >
-                      {days.map((d) => (
-                        <option key={d} value={d}>
-                          {formatDateLabel(d, locale, '', timeZone)}
-                        </option>
-                      ))}
-                    </PeriodSelect>
+        {!section && (
+          <div data-pl-panel="overview" className={xi?.view ? 'pl-matchweek-panel' : undefined}>
+            <div className="pl-layout pl-overview">
+              <section className="pl-feature">
+                {featured ? (
+                  <HomeFeaturedMatch
+                    fixture={featured}
+                    locale={locale}
+                    competitionName={competitionName}
+                    roundLabel={featured.round ? roundLabel({ label: featured.round }) : null}
+                    labels={homeCards}
+                    now={cardTime}
+                    homeLayout
+                  />
+                ) : (
+                  <p className="pl-empty">{t('noFixturesAvailable')}</p>
+                )}
+              </section>
+              {whenRail}
+              <div className="pl-main">
+                <section className="pl-schedule">
+                  <div className="pl-head">
+                    <h2 id="cup-day-heading">{t('fixtures')}</h2>
+                    {days.length > 0 && (
+                      <PeriodSelect
+                        labelledBy="cup-day-heading"
+                        value={selectedDay}
+                        onChange={setDay}
+                        display={formatDateLabel(selectedDay, locale, '', timeZone)}
+                      >
+                        {days.map((d) => (
+                          <option key={d} value={d}>
+                            {formatDateLabel(d, locale, '', timeZone)}
+                          </option>
+                        ))}
+                      </PeriodSelect>
+                    )}
+                  </div>
+                  {dayFixtures.length === 0 ? (
+                    <p className="pl-empty">{t('noFixturesOnDay')}</p>
+                  ) : (
+                    dayFixtures.map((f) => {
+                      const parent = cupRounds.find((r) => r.fixtures.some((x) => x.id === f.id));
+                      const tie = parent?.ties.find((ti) => ti.fixtures.some((x) => x.id === f.id));
+                      const leg = tie ? fixtureLegLabel(tie, f) : null;
+                      return (
+                        <div key={f.id}>
+                          {leg ? (
+                            <p className="ghead cup-day-head">
+                              <strong>{parent ? roundLabel(parent) : ''}</strong>
+                              <span className="cup-leg-label">
+                                {' · '}
+                                {leg === 'first'
+                                  ? tCup('firstLeg')
+                                  : leg === 'second'
+                                    ? tCup('secondLeg')
+                                    : tCup('replay')}
+                              </span>
+                            </p>
+                          ) : null}
+                          <CompetitionMatchRow fixture={f} locale={locale} />
+                        </div>
+                      );
+                    })
+                  )}
+                  {calendarLink}
+                </section>
+              </div>
+              {(phaseSummary || xi !== undefined) && (
+                <div className="pl-side">
+                  {phaseSummary}
+                  {xi !== undefined && (
+                    <CompetitionXI
+                      key={`${competitionId}-${seasonYear}-${xi?.selected ?? ''}`}
+                      cup={xi}
+                      isCup
+                      refreshCurrentCup={seasonYear === currentSeasonYear && tab === 'overview'}
+                      competitionId={competitionId}
+                      seasonYear={seasonYear}
+                      fixtures={fixtures}
+                      locale={locale}
+                    />
                   )}
                 </div>
-                {dayFixtures.length === 0 ? (
-                  <p className="pl-empty">{t('noFixturesOnDay')}</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {(!section || section === 'fixtures') && (
+          <div data-pl-panel="fixtures">
+            <div className="pl-mobile-top">{whenRail}</div>
+            <div className="pl-layout">
+              <div className="pl-main">
+                {fixturesHeading && (
+                  <div className="pl-head">
+                    <h2>{fixturesHeading}</h2>
+                  </div>
+                )}
+                <div className="ds-fixture-toolbar cup-controls">
+                  <CompetitionFixtureFilters value={filter} onChange={setFilter} />
+                  {roundPicker}
+                </div>
+                {weekGroups.length === 0 ? (
+                  <p className="pl-empty">{t('noFixtures')}</p>
                 ) : (
-                  dayFixtures.map((f) => {
-                    const parent = cupRounds.find((r) => r.fixtures.some((x) => x.id === f.id));
-                    const tie = parent?.ties.find((ti) => ti.fixtures.some((x) => x.id === f.id));
-                    const leg = tie ? fixtureLegLabel(tie, f) : null;
+                  weekGroups.map((g) => {
+                    const sample = g.fixtures[0];
+                    const parent = cupRounds.find((r) =>
+                      r.fixtures.some((x) => x.id === sample?.id),
+                    );
+                    const tie = parent?.ties.find((ti) =>
+                      ti.fixtures.some((x) => x.id === sample?.id),
+                    );
+                    const leg = tie && sample ? fixtureLegLabel(tie, sample) : null;
+                    const sameLeg = g.fixtures.every((f) => {
+                      const t2 = parent?.ties.find((ti) => ti.fixtures.some((x) => x.id === f.id));
+                      return t2 && sample ? fixtureLegLabel(t2, f) === leg : !leg;
+                    });
                     return (
-                      <div key={f.id}>
-                        {leg ? (
-                          <p className="ghead cup-day-head">
-                            <strong>{parent ? roundLabel(parent) : ''}</strong>
+                      <div key={g.key} className="cup-date-group">
+                        <h3 className="ghead cup-day-head">
+                          <strong>{formatDateLabel(g.key, locale, '', timeZone)}</strong>
+                          {sameLeg && leg ? (
                             <span className="cup-leg-label">
                               {' · '}
                               {leg === 'first'
@@ -707,173 +820,113 @@ export function DomesticCupPage({
                                   ? tCup('secondLeg')
                                   : tCup('replay')}
                             </span>
-                          </p>
-                        ) : null}
-                        <CompetitionMatchRow fixture={f} locale={locale} />
+                          ) : null}
+                        </h3>
+                        {g.fixtures.map((f) => (
+                          <CompetitionMatchRow key={f.id} fixture={f} locale={locale} />
+                        ))}
                       </div>
                     );
                   })
                 )}
-              </section>
-            </div>
-            {(phaseSummary || xi !== undefined) && (
-              <div className="pl-side">
-                {phaseSummary}
-                {xi !== undefined && (
-                  <CompetitionXI
-                    key={`${competitionId}-${seasonYear}-${xi?.selected ?? ''}`}
-                    cup={xi}
-                    isCup
-                    refreshCurrentCup={seasonYear === currentSeasonYear && tab === 'overview'}
-                    competitionId={competitionId}
-                    seasonYear={seasonYear}
-                    fixtures={fixtures}
-                    locale={locale}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div data-pl-panel="fixtures">
-          <div className="pl-mobile-top">{whenRail}</div>
-          <div className="pl-layout">
-            <div className="pl-main">
-              <div className="ds-fixture-toolbar cup-controls">
-                <CompetitionFixtureFilters value={filter} onChange={setFilter} />
-                {roundPicker}
-              </div>
-              {weekGroups.length === 0 ? (
-                <p className="pl-empty">{t('noFixtures')}</p>
-              ) : (
-                weekGroups.map((g) => {
-                  const sample = g.fixtures[0];
-                  const parent = cupRounds.find((r) => r.fixtures.some((x) => x.id === sample?.id));
-                  const tie = parent?.ties.find((ti) =>
-                    ti.fixtures.some((x) => x.id === sample?.id),
-                  );
-                  const leg = tie && sample ? fixtureLegLabel(tie, sample) : null;
-                  const sameLeg = g.fixtures.every((f) => {
-                    const t2 = parent?.ties.find((ti) => ti.fixtures.some((x) => x.id === f.id));
-                    return t2 && sample ? fixtureLegLabel(t2, f) === leg : !leg;
-                  });
-                  return (
-                    <div key={g.key} className="cup-date-group">
-                      <h3 className="ghead cup-day-head">
-                        <strong>{formatDateLabel(g.key, locale, '', timeZone)}</strong>
-                        {sameLeg && leg ? (
-                          <span className="cup-leg-label">
-                            {' · '}
-                            {leg === 'first'
-                              ? tCup('firstLeg')
-                              : leg === 'second'
-                                ? tCup('secondLeg')
-                                : tCup('replay')}
-                          </span>
-                        ) : null}
-                      </h3>
-                      {g.fixtures.map((f) => (
-                        <CompetitionMatchRow key={f.id} fixture={f} locale={locale} />
-                      ))}
-                    </div>
-                  );
-                })
-              )}
-              <div className="pl-mobile-top">{phaseSummary}</div>
-            </div>
-            <aside className="pl-side pl-aux-desktop">
-              {whenRail}
-              {phaseSummary}
-            </aside>
-          </div>
-        </div>
-
-        <div data-pl-panel="stages">
-          <div className="pl-mobile-top">{whenRail}</div>
-          {bracketHref && !initialBracket && tab !== 'standings' && (
-            <div className="pl-head">
-              <a className="link" href={bracketHref}>
-                {qualifyingOnly ? tCup('viewQualifyingRounds') : tTournament('viewFullBracket')}
-              </a>
-            </div>
-          )}
-          {groupStage ? (
-            <div className="pl-layout cup-grid">
-              <TournamentStages
-                key={groupStageSlug}
-                input={groupStage}
-                rounds={cupRounds}
-                fixtures={patched}
-                locale={locale}
-                initialSlug={groupStageSlug}
-                view={stageView}
-                hrefFor={hrefFor}
-                whenRail={whenRail}
-                labels={tieLabels}
-              />
-            </div>
-          ) : (
-            <div className="pl-layout cup-grid">
-              <div className="pl-main">
-                {leaguePhase && stageIsPhase ? (
-                  <>
-                    <section>
-                      <div className="cup-controls">{stagePicker}</div>
-                      {phaseTable}
-                    </section>
-                    <div className="pl-mobile-top">
-                      {phaseRules}
-                      {koCard}
-                    </div>
-                  </>
-                ) : qualifyingOnly ? (
-                  <section aria-label={tCup('qualifyingRounds')}>
-                    <div className="cup-controls">{roundPicker}</div>
-                    {activeRound?.slug === '2nd-qualifying-round' && (
-                      <p className="cup-note">{tCup('afconU23AwardedNotice')}</p>
-                    )}
-                    {activeRound?.slug === '3rd-qualifying-round' && (
-                      <p className="cup-note">{tCup('afconU23MarchNotice')}</p>
-                    )}
-                    {activeRound?.ties.length ? (
-                      <div className="cup-ties">
-                        {activeRound.ties.map((tie) => (
-                          <TieCard key={tie.key} tie={tie} locale={locale} labels={tieLabels} />
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="pl-empty">{t('noFixtures')}</p>
-                    )}
-                  </section>
-                ) : bracketRounds.length === 0 ? (
-                  <p className="pl-empty">{t('comingSoon')}</p>
-                ) : (
-                  <DrawWindow
-                    rounds={bracketRounds}
-                    currentSlug={drawSlug}
-                    locale={locale}
-                    hrefFor={hrefFor}
-                    onSelect={selectStage}
-                    picker={stagePicker}
-                    labels={tieLabels}
-                  />
-                )}
+                <div className="pl-mobile-top">{phaseSummary}</div>
+                {calendarLink}
               </div>
               <aside className="pl-side pl-aux-desktop">
                 {whenRail}
-                {stageIsPhase ? (
-                  <>
-                    {phaseRules}
-                    {koCard}
-                  </>
-                ) : null}
+                {phaseSummary}
               </aside>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        {showStats && (
+        {!section && (
+          <div data-pl-panel="stages">
+            <div className="pl-mobile-top">{whenRail}</div>
+            {bracketHref && !initialBracket && tab !== 'standings' && (
+              <div className="pl-head">
+                <a className="link" href={bracketHref}>
+                  {qualifyingOnly ? tCup('viewQualifyingRounds') : tTournament('viewFullBracket')}
+                </a>
+              </div>
+            )}
+            {groupStage ? (
+              <div className="pl-layout cup-grid">
+                <TournamentStages
+                  key={groupStageSlug}
+                  input={groupStage}
+                  rounds={cupRounds}
+                  fixtures={patched}
+                  locale={locale}
+                  initialSlug={groupStageSlug}
+                  view={stageView}
+                  hrefFor={hrefFor}
+                  whenRail={whenRail}
+                  labels={tieLabels}
+                />
+              </div>
+            ) : (
+              <div className="pl-layout cup-grid">
+                <div className="pl-main">
+                  {leaguePhase && stageIsPhase ? (
+                    <>
+                      <section>
+                        <div className="cup-controls">{stagePicker}</div>
+                        {phaseTable}
+                      </section>
+                      <div className="pl-mobile-top">
+                        {phaseRules}
+                        {koCard}
+                      </div>
+                    </>
+                  ) : qualifyingOnly ? (
+                    <section aria-label={tCup('qualifyingRounds')}>
+                      <div className="cup-controls">{roundPicker}</div>
+                      {activeRound?.slug === '2nd-qualifying-round' && (
+                        <p className="cup-note">{tCup('afconU23AwardedNotice')}</p>
+                      )}
+                      {activeRound?.slug === '3rd-qualifying-round' && (
+                        <p className="cup-note">{tCup('afconU23MarchNotice')}</p>
+                      )}
+                      {activeRound?.ties.length ? (
+                        <div className="cup-ties">
+                          {activeRound.ties.map((tie) => (
+                            <TieCard key={tie.key} tie={tie} locale={locale} labels={tieLabels} />
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="pl-empty">{t('noFixtures')}</p>
+                      )}
+                    </section>
+                  ) : bracketRounds.length === 0 ? (
+                    <p className="pl-empty">{t('comingSoon')}</p>
+                  ) : (
+                    <DrawWindow
+                      rounds={bracketRounds}
+                      currentSlug={drawSlug}
+                      locale={locale}
+                      hrefFor={hrefFor}
+                      onSelect={selectStage}
+                      picker={stagePicker}
+                      labels={tieLabels}
+                    />
+                  )}
+                </div>
+                <aside className="pl-side pl-aux-desktop">
+                  {whenRail}
+                  {stageIsPhase ? (
+                    <>
+                      {phaseRules}
+                      {koCard}
+                    </>
+                  ) : null}
+                </aside>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(!section || section === 'stats') && showStats && (
           <div data-pl-panel="stats">
             <div className="pl-mobile-top">{whenRail}</div>
             <div className="pl-layout">
@@ -886,13 +939,16 @@ export function DomesticCupPage({
                   playerCount={statsPlayerCount}
                   throughLabel={statsThroughLabel}
                   renderCollapsedScorerRows={renderCollapsedScorerRows}
+                  linkClubs={section === 'stats'}
+                  showMetricHeading={section === 'stats'}
+                  initialMetric={statsMetric}
                 />
               </div>
               <aside className="pl-side pl-aux-desktop">{whenRail}</aside>
             </div>
           </div>
         )}
-        {clubs.length > 0 && (
+        {!section && clubs.length > 0 && (
           <div data-pl-panel="teams">
             <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
           </div>

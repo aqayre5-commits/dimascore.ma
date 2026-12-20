@@ -302,6 +302,20 @@ export function defaultCupRound(rounds: CupRound[], now: Date): CupRound | undef
   return rounds[rounds.length - 1];
 }
 
+/** Finished editions open on the last played round, even if later slots exist. */
+export function defaultCupFixtureRound(
+  rounds: CupRound[],
+  now: Date,
+  seasonOver: boolean,
+): CupRound | undefined {
+  const fallback = defaultCupRound(rounds, now) ?? rounds[0];
+  if (!seasonOver) return fallback;
+  return (
+    rounds.findLast((round) => round.fixtures.some((fixture) => isFinished(fixture.statusCode))) ??
+    fallback
+  );
+}
+
 export function fixtureLegLabel(
   tie: CupTie,
   fixture: FixtureWithTeams,

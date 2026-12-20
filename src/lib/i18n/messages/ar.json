@@ -820,6 +820,14 @@
     "chartInstructions": "المراكز من {min} إلى {max}. استخدم مفاتيح الأسهم للتنقل بين الجولات.",
     "noPosition": "المركز غير متاح"
   },
+  "competitionCalendar": {
+    "label": "البرنامج",
+    "title": "برنامج مباريات {edition}",
+    "heading": "برنامج مباريات {edition}",
+    "description": "اطّلع على مواعيد مباريات {edition} المؤكدة. اختر جولة أو مباراة لمعرفة وقت الانطلاق والنتائج.",
+    "schedule": "مواعيد المباريات المؤكدة",
+    "viewFixtures": "عرض المباريات والنتائج"
+  },
   "leaguePage": {
     "provisionalStandings": "ترتيب مؤقت. قد يتطلب حسم التعادل معايير إضافية.",
     "standings": "الترتيب",

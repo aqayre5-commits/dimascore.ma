@@ -229,15 +229,16 @@ export function clubTeamEntityId(
   return team && teamHubKind(team) === 'club' ? teamEntityId(baseUrl, team) : undefined;
 }
 
-export function buildScorerItemList(
+export function buildPlayerRankingItemList(
   pageUrl: string,
   name: string,
   players: readonly { name: string; url: string; entityId: string }[],
+  fragment: 'top-scorers' | 'top-assists' = 'top-scorers',
 ): JsonLdNode | null {
   if (!players.length) return null;
   return {
     '@type': 'ItemList',
-    '@id': `${pageUrl}#top-scorers`,
+    '@id': `${pageUrl}#${fragment}`,
     name,
     mainEntityOfPage: { '@id': webPageId(pageUrl) },
     numberOfItems: players.length,

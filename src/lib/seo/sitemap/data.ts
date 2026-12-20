@@ -4,7 +4,9 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { botolaRoundPath, BOTOLA_URL_SEASON } from '@/lib/seo/botola-round-urls';
 import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
-import { getStandingsTrackerSeasons } from '@/lib/competitions/standings-tracker-data';
+import { leagueTrackerHref } from '@/lib/competitions/league-navigation';
+import { getSitemapTrackerEditions } from '@/lib/competitions/standings-tracker-data';
+import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
 import { buildMatchSlug, matchPathFromSlug } from '@/lib/seo/match-slug';
 import {
   playerIndexableSitemapCondition,
@@ -17,6 +19,10 @@ import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
 import { ALL_ENTRIES, isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
 import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { competitionCalendarPath } from '@/lib/seo/competition-extra-sections';
+import { calendarFixtureCondition } from '@/lib/seo/competition-calendar-policy';
+import { championsLeagueStatsSeasonCondition } from '@/lib/seo/champions-league-section-data';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { indexableCompetitionEditions } from '@/lib/seo/competition-season-indexability';
 import { competitionPublicSeasons } from '@/lib/seo/competition-http';
 import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
@@ -53,11 +59,6 @@ type Entry = MetadataRoute.Sitemap[number];
 const baseUrl = BASE_URL;
 
 /** Real per-fixture change time, never in the future. Unqualified columns → FROM fixtures. */
-const ACTIVE_MATCH_WINDOW = sql`
-  fixtures.kickoff_at >= NOW() - INTERVAL '14 days'
-  AND fixtures.kickoff_at < NOW() + INTERVAL '14 days'
-`;
-
 const FIXTURE_LASTMOD = sql`LEAST(GREATEST(updated_at, COALESCE(details_synced_at, updated_at)), NOW())`;
 
 const COMPETITION_TIERS: { priority: number; ids: number[] }[] = [
@@ -68,6 +69,12 @@ const COMPETITION_TIERS: { priority: number; ids: number[] }[] = [
 ];
 
 const FEATURED_TEAM_ID = 31;
+
+const TRACKER_COMPETITIONS = new Map(
+  ALL_ENTRIES.filter(({ competitionId }) => supportsLeagueStandingsTracker(competitionId)).map(
+    (competition) => [competition.competitionId, competition],
+  ),
+);
 
 const STATIC_ROUTES: { path: string; priority: number; changeFrequency: ChangeFreq }[] = [
   { path: 'tournaments', priority: 0.8, changeFrequency: 'daily' },
@@ -80,14 +87,6 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: ChangeFr
   { path: 'terms', priority: 0.3, changeFrequency: 'yearly' },
   { path: 'cookies', priority: 0.3, changeFrequency: 'yearly' },
 ];
-
-/** Percent-encode non-ASCII path segments (Arabic competition slugs), preserving '/'. */
-function encodePath(path: string): string {
-  return path
-    .split('/')
-    .map((seg) => (seg ? encodeURIComponent(seg) : seg))
-    .join('/');
-}
 
 function toDate(v: unknown): Date | undefined {
   if (v == null) return undefined;
@@ -109,11 +108,11 @@ export function entry(
   opts: { priority: number; changeFrequency: ChangeFreq; lastModified?: Date },
 ): Entry[] {
   const languages: Record<string, string> = {};
-  for (const loc of locales) languages[loc] = `${baseUrl}${pathFor(loc)}`;
-  languages['x-default'] = `${baseUrl}${pathFor(defaultLocale)}`;
+  for (const loc of locales) languages[loc] = new URL(pathFor(loc), baseUrl).href;
+  languages['x-default'] = languages[defaultLocale];
   return locales.map((loc) => {
     const e: Entry = {
-      url: `${baseUrl}${pathFor(loc)}`,
+      url: languages[loc],
       changeFrequency: opts.changeFrequency,
       priority: opts.priority,
       alternates: { languages },
@@ -145,7 +144,7 @@ async function getTeamLastmodMap(): Promise<Map<number, Date | undefined>> {
 // ── Counts → chunk plan ──
 
 export async function getSitemapChunks(): Promise<SitemapChunk[]> {
-  const [teamRows, playerRows, monthRows, activeRows] = await Promise.all([
+  const [teamRows, playerRows, monthRows] = await Promise.all([
     rows<{ n: number | string }>(
       sql`SELECT COUNT(*) AS n FROM teams WHERE ${teamIndexableSitemapCondition}`,
     ),
@@ -157,21 +156,17 @@ export async function getSitemapChunks(): Promise<SitemapChunk[]> {
       FROM fixtures
       WHERE ${matchIndexableSitemapCondition}
       GROUP BY 1`),
-    rows<{ n: number | string }>(sql`
-      SELECT COUNT(*) AS n FROM fixtures
-      WHERE ${ACTIVE_MATCH_WINDOW} AND ${matchIndexableSitemapCondition}`),
   ]);
   return planChunks({
     teams: Number(teamRows[0]?.n ?? 0),
     players: Number(playerRows[0]?.n ?? 0),
-    activeMatches: Number(activeRows[0]?.n ?? 0),
     matchesByMonth: monthRows.map((r) => ({ month: r.month, count: Number(r.n) })),
   });
 }
 
 /** Chunk list + a real lastmod per chunk, for the sitemap index. */
 export async function getSitemapIndexEntries(): Promise<{ id: string; lastModified?: Date }[]> {
-  const [chunks, monthLm, globalLm, activeLm] = await Promise.all([
+  const [chunks, monthLm, globalLm] = await Promise.all([
     getSitemapChunks(),
     rows<{ month: string; lm: string | Date | null }>(sql`
       SELECT to_char(kickoff_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month, MAX(${FIXTURE_LASTMOD}) AS lm
@@ -181,18 +176,13 @@ export async function getSitemapIndexEntries(): Promise<{ id: string; lastModifi
     rows<{ lm: string | Date | null }>(
       sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
     ),
-    rows<{ lm: string | Date | null }>(sql`
-      SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures
-      WHERE ${ACTIVE_MATCH_WINDOW} AND ${matchIndexableSitemapCondition}`),
   ]);
   const byMonth = new Map(monthLm.map((r) => [r.month, toDate(r.lm)]));
   const global = toDate(globalLm[0]?.lm);
-  const active = toDate(activeLm[0]?.lm);
   return chunks.map((c) => ({
     id: c.id,
     // Paged match months share the month's lastmod; static/teams/players move with live data.
-    lastModified:
-      c.kind === 'matches' ? byMonth.get(c.month) : c.kind === 'active-matches' ? active : global,
+    lastModified: c.kind === 'matches' ? byMonth.get(c.month) : global,
   }));
 }
 
@@ -206,7 +196,7 @@ async function staticEntries(): Promise<Entry[]> {
     eligibleEditions,
     availableTables,
     playerEditions,
-    botolaTrackerSeasons,
+    trackerEditions,
   ] = await Promise.all([
     rows<{ competition_id: number | string; lm: string | Date | null }>(sql`
       SELECT competition_id, MAX(${FIXTURE_LASTMOD}) AS lm
@@ -225,16 +215,19 @@ async function staticEntries(): Promise<Entry[]> {
       round: string | null;
       round_number: number | null;
       fixture_count: string | number;
+      calendar_fixture_count: string | number;
       lm: string | Date | null;
     }>(sql`
       SELECT s.competition_id, s.year, s.is_current AS current,
-        s.start_date::text AS start_date, s.end_date::text AS end_date, c.type, f.round, f.round_number,
-        COUNT(f.id) AS fixture_count, MAX(LEAST(GREATEST(f.updated_at, COALESCE(f.details_synced_at, f.updated_at)), NOW())) AS lm
+        s.start_date::text AS start_date, s.end_date::text AS end_date, c.type,
+        fixtures.round, fixtures.round_number, COUNT(fixtures.id) AS fixture_count,
+        COUNT(fixtures.id) FILTER (WHERE ${calendarFixtureCondition}) AS calendar_fixture_count,
+        MAX(LEAST(GREATEST(fixtures.updated_at, COALESCE(fixtures.details_synced_at, fixtures.updated_at)), NOW())) AS lm
       FROM seasons s
       JOIN competitions c ON c.id = s.competition_id
-      LEFT JOIN fixtures f ON f.competition_id = s.competition_id AND f.season_year = s.year
+      LEFT JOIN fixtures ON fixtures.competition_id = s.competition_id AND fixtures.season_year = s.year
       GROUP BY s.competition_id, s.year, s.is_current, s.start_date, s.end_date,
-        c.type, f.round, f.round_number
+        c.type, fixtures.round, fixtures.round_number
       ORDER BY s.year DESC`),
     rows<{ competition_id: number | string; year: number }>(indexableCompetitionEditions),
     rows<{ competition_id: number | string; season_year: number }>(sql`
@@ -250,11 +243,15 @@ async function staticEntries(): Promise<Entry[]> {
       GROUP BY competition_id, season_year`),
     rows<{ competition_id: number | string; season_year: number }>(sql`
       SELECT competition_id, season_year FROM player_season_stats
-      WHERE stats->>'goals' ~ '^[1-9][0-9]*$'
+      WHERE competition_id <> ${LEAGUE_IDS.CHAMPIONS_LEAGUE}
+        AND (stats->>'goals' ~ '^[1-9][0-9]*$'
         OR stats->>'assists' ~ '^[1-9][0-9]*$'
         OR stats->>'yellowCards' ~ '^[1-9][0-9]*$'
-        OR stats->>'redCards' ~ '^[1-9][0-9]*$'
+        OR stats->>'redCards' ~ '^[1-9][0-9]*$')
       GROUP BY competition_id, season_year
+      UNION
+      SELECT competition_id, year AS season_year FROM seasons
+      WHERE competition_id = ${LEAGUE_IDS.CHAMPIONS_LEAGUE} AND ${championsLeagueStatsSeasonCondition}
       UNION
       SELECT f.competition_id, f.season_year
       FROM fixtures f
@@ -269,7 +266,7 @@ async function staticEntries(): Promise<Entry[]> {
             AND EXISTS (SELECT 1 FROM players p WHERE p.id IN (e.player_id, e.assist_player_id))
         )
       GROUP BY f.competition_id, f.season_year`),
-    getStandingsTrackerSeasons(BOTOLA_SEASON_OPENER_COMPETITION_ID),
+    getSitemapTrackerEditions([...TRACKER_COMPETITIONS.keys()]),
   ]);
   const eligible = new Set(eligibleEditions.map((row) => `${row.competition_id}:${row.year}`));
   const tables = new Set(availableTables.map((row) => `${row.competition_id}:${row.season_year}`));
@@ -307,10 +304,11 @@ async function staticEntries(): Promise<Entry[]> {
     opts: Parameters<typeof entry>[1],
     destination = out,
   ) => {
-    const key = pathFor(defaultLocale);
+    // Named editions and edition pages can supply the same Arabic URL with different encoding.
+    const key = new URL(pathFor(defaultLocale), baseUrl).href;
     if (seenCompetitionPaths.has(key)) return;
     seenCompetitionPaths.add(key);
-    destination.push(...entry((loc) => encodePath(decodeURI(pathFor(loc))), opts));
+    destination.push(...entry(pathFor, opts));
   };
   for (const id of orderedIds) {
     if (seen.has(id)) continue;
@@ -363,10 +361,26 @@ async function staticEntries(): Promise<Entry[]> {
       }, undefined);
       const editionPath = (loc: Locale) => competitionEditionPath(primary, loc, year, currentYear);
       addCompetitionPath(editionPath, { priority: 0.7, changeFrequency: 'weekly', lastModified });
-      if (isDomesticLeague(primary)) {
+      const hasDedicatedBotolaCalendar =
+        id === BOTOLA_SEASON_OPENER_COMPETITION_ID && year === BOTOLA_URL_SEASON;
+      if (
+        !hasDedicatedBotolaCalendar &&
+        stored.some((row) => Number(row.calendar_fixture_count) > 0)
+      ) {
+        addCompetitionPath((loc) => competitionCalendarPath(primary, loc, year), {
+          priority: 0.7,
+          changeFrequency: 'weekly',
+          lastModified,
+        });
+      }
+      if (isDomesticLeague(primary) || id === LEAGUE_IDS.CHAMPIONS_LEAGUE) {
         const sections = [];
         if (id !== 200 || year !== currentYear) sections.push('fixtures');
-        if (tables.has(`${id}:${year}`) && (![200, 201].includes(id) || year !== currentYear)) {
+        if (
+          isDomesticLeague(primary) &&
+          tables.has(`${id}:${year}`) &&
+          (![200, 201].includes(id) || year !== currentYear)
+        ) {
           sections.push('standings');
         }
         if (leaderboardEditions.has(`${id}:${year}`)) sections.push('stats');
@@ -462,9 +476,19 @@ async function staticEntries(): Promise<Entry[]> {
       lastModified: botolaPro,
     }),
   );
-  for (const year of botolaTrackerSeasons) {
+  // Trackers have their own edition coverage and remain indexable on the season query URL.
+  for (const { competitionId, year } of trackerEditions) {
+    const competition = TRACKER_COMPETITIONS.get(competitionId);
+    if (!competition) continue;
+    const path = (locale: Locale) =>
+      competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID
+        ? botolaTrackerPath(locale, year)
+        : leagueTrackerHref(
+            competitionEditionPath(competition, locale, null, null, '/tracker'),
+            year,
+          );
     out.push(
-      ...entry((locale) => encodeURI(botolaTrackerPath(locale, year)), {
+      ...entry((locale) => encodeURI(path(locale)), {
         priority: 0.7,
         changeFrequency: 'weekly',
       }),
@@ -590,7 +614,5 @@ export async function getChunkEntries(chunk: SitemapChunk): Promise<Entry[]> {
       return playerEntries(chunk.page);
     case 'matches':
       return matchEntries(matchMonth(chunk.month), chunk.page);
-    case 'active-matches':
-      return matchEntries(ACTIVE_MATCH_WINDOW, chunk.page);
   }
 }

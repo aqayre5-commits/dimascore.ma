@@ -820,6 +820,14 @@
     "chartInstructions": "Places {min} à {max}. Utilisez les flèches pour parcourir les journées.",
     "noPosition": "Place indisponible"
   },
+  "competitionCalendar": {
+    "label": "Calendrier",
+    "title": "{edition} – Calendrier et dates des matchs",
+    "heading": "Calendrier – {edition}",
+    "description": "Retrouvez les dates confirmées des matchs de la compétition {edition}. Consultez une journée ou un match pour voir les horaires et les résultats.",
+    "schedule": "Dates confirmées des matchs",
+    "viewFixtures": "Voir les matchs et résultats"
+  },
   "leaguePage": {
     "provisionalStandings": "Classement provisoire. Certains ex æquo restent à départager.",
     "standings": "Classement",

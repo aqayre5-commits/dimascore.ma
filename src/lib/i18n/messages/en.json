@@ -815,6 +815,14 @@
     "chartInstructions": "Positions {min} to {max}. Use the arrow keys to read each matchweek.",
     "noPosition": "Position unavailable"
   },
+  "competitionCalendar": {
+    "label": "Calendar",
+    "title": "{edition} Calendar and Match Dates",
+    "heading": "{edition} calendar",
+    "description": "Browse the confirmed match dates for {edition}. Open a round or match for kick-off times and results.",
+    "schedule": "Confirmed match dates",
+    "viewFixtures": "View fixtures and results"
+  },
   "leaguePage": {
     "provisionalStandings": "Provisional standings. Ties may need further criteria.",
     "standings": "Standings",

@@ -4,7 +4,7 @@ import {
   buildBotolaCoverage,
   buildBotolaLeague,
   buildFixtureItemList,
-  buildScorerItemList,
+  buildPlayerRankingItemList,
   buildStandingsItemList,
   buildGraph,
   buildPerson,
@@ -355,7 +355,12 @@ describe('Botola semantic triples pilot', () => {
     const cases = [
       { locale: 'en', root: '/en/football/morocco/botola-pro', round: 'round', lang: 'en' },
       { locale: 'fr', root: '/fr/football/maroc/botola-pro', round: 'journee', lang: 'fr-MA' },
-      { locale: 'ar', root: '/ar/كرة-القدم/المغرب/البطولة-الاحترافية', round: 'الجولة', lang: 'ar-MA' },
+      {
+        locale: 'ar',
+        root: '/ar/كرة-القدم/المغرب/البطولة-الاحترافية',
+        round: 'الجولة',
+        lang: 'ar-MA',
+      },
     ] as const;
     const leagueId = `${base}/#competition-200`;
     for (const { locale, root, round: segment, lang } of cases) {
@@ -563,7 +568,7 @@ it('links a scorer to the same person across profile languages', () => {
     const url = `${base}/${locale}/player/i-riahi-215998`;
     const pageUrl = `${base}/${locale}/statistics`;
     const person = buildPerson({ url, name: 'Imad Riahi', entityId: id });
-    const list = buildScorerItemList(pageUrl, 'Top scorers', [
+    const list = buildPlayerRankingItemList(pageUrl, 'Top scorers', [
       { url, name: 'Imad Riahi', entityId: id },
     ]);
     expect(person['@id']).toBe(id);
@@ -575,6 +580,18 @@ it('links a scorer to the same person across profile languages', () => {
         item: { '@type': 'Person', '@id': id, name: 'Imad Riahi', url },
       },
     ]);
-    expect(buildScorerItemList(pageUrl, 'Top scorers', [])).toBeNull();
+    expect(buildPlayerRankingItemList(pageUrl, 'Top scorers', [])).toBeNull();
+    const assists = buildPlayerRankingItemList(
+      pageUrl,
+      'Assists',
+      [{ url, name: 'Imad Riahi', entityId: id }],
+      'top-assists',
+    );
+    expect(assists).toMatchObject({
+      '@id': `${pageUrl}#top-assists`,
+      name: 'Assists',
+      mainEntityOfPage: { '@id': `${pageUrl}#webpage` },
+      numberOfItems: 1,
+    });
   }
 });

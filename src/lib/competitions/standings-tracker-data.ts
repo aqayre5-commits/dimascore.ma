@@ -28,15 +28,18 @@ import {
 // regular-phase totals, including the unlabeled table before a split takes place.
 const egyptTrackerTable = sql<boolean>`lower(${standings.groupLabel}) ~ '^premier league(: regular season)?$'`;
 
+type TrackerSeasonCoverage = { competitionId: number; year: number; isCurrent: boolean };
+
 // A final standings snapshot can reveal an adjustment, but it cannot tell us when a deduction
 // first affected the table. Only editions without an undated adjustment may be reconstructed.
 async function getTrackerSeasonsWithCoverage(
-  competitionId: number,
-): Promise<Array<{ year: number; isCurrent: boolean }>> {
+  competitionIds: number[],
+): Promise<TrackerSeasonCoverage[]> {
   'use cache';
   cacheLife('season');
 
-  if (trackerTeamCount(competitionId) == null) return [];
+  const configured = competitionIds.filter((id) => trackerTeamCount(id) != null);
+  if (configured.length === 0) return [];
   const tableStage = sql<boolean>`lower(${fixtures.round}) ~ '^(regular season|league)[[:space:]]*-[[:space:]]*[0-9]+$'`;
   const round = sql<number>`substring(${fixtures.round}, '[0-9]+$')::integer`;
   const withScores = and(
@@ -45,6 +48,7 @@ async function getTrackerSeasonsWithCoverage(
   );
   const coverage = await db
     .select({
+      competitionId: seasons.competitionId,
       year: seasons.year,
       isCurrent: seasons.isCurrent,
       homeTeams: sql<number>`count(distinct ${fixtures.homeTeamId})`.mapWith(Number),
@@ -62,7 +66,7 @@ async function getTrackerSeasonsWithCoverage(
         select 1 from ${standings}
         where ${standings.competitionId} = ${seasons.competitionId}
           and ${standings.seasonYear} = ${seasons.year}
-          and ${competitionId === 233 ? egyptTrackerTable : sql`true`}
+          and (${seasons.competitionId} <> 233 or ${egyptTrackerTable})
           and ${standings.points} <> 3 * ${standings.won} + ${standings.drawn}
       )`,
     })
@@ -77,11 +81,12 @@ async function getTrackerSeasonsWithCoverage(
         sql<boolean>`${fixtures.homeTeamId} <> ${fixtures.awayTeamId}`,
       ),
     )
-    .where(eq(seasons.competitionId, competitionId))
+    .where(inArray(seasons.competitionId, configured))
     .groupBy(seasons.competitionId, seasons.year, seasons.isCurrent);
 
   return coverage
     .filter((record) => {
+      const { competitionId } = record;
       const teamCount = trackerTeamCount(competitionId, record.year);
       if (teamCount == null) return false;
       const roundCount = trackerSeasonRounds(competitionId, teamCount);
@@ -99,20 +104,42 @@ async function getTrackerSeasonsWithCoverage(
             record.scored === matchCount)
       );
     })
-    .map(({ year, isCurrent }) => ({ year, isCurrent: isCurrent === true }))
+    .map(({ competitionId, year, isCurrent }) => ({
+      competitionId,
+      year,
+      isCurrent: isCurrent === true,
+    }))
     .sort((a, b) => b.year - a.year);
+}
+
+async function verifyTrackerSeasons(candidates: TrackerSeasonCoverage[]) {
+  const editions = await Promise.all(
+    candidates.map((candidate) => getVerifiedTrackerEdition(candidate, 'en')),
+  );
+  return candidates.filter((_, index) => editions[index] !== null);
+}
+
+export async function getSitemapTrackerEditions(competitionIds: number[]) {
+  'use cache';
+  cacheLife('season');
+
+  // Use the chart builder to exclude editions whose aggregate schedule looks complete but cannot
+  // produce a reliable standings history, including Premier League's faster menu candidates.
+  const candidates = await getTrackerSeasonsWithCoverage(competitionIds);
+  return (await verifyTrackerSeasons(candidates)).map(({ competitionId, year }) => ({
+    competitionId,
+    year,
+  }));
 }
 
 export async function getStandingsTrackerSeasons(competitionId: number): Promise<number[]> {
   'use cache';
   cacheLife('season');
 
-  const candidates = (await getTrackerSeasonsWithCoverage(competitionId)).map(({ year }) => year);
-  if (competitionId === PREMIER_LEAGUE_ID) return candidates;
-  const editions = await Promise.all(
-    candidates.map((year) => getStandingsTrackerEdition(competitionId, year, 'en')),
-  );
-  return candidates.filter((_, index) => editions[index] !== null);
+  const candidates = await getTrackerSeasonsWithCoverage([competitionId]);
+  const available =
+    competitionId === PREMIER_LEAGUE_ID ? candidates : await verifyTrackerSeasons(candidates);
+  return available.map(({ year }) => year);
 }
 
 export async function getStandingsTrackerEdition(
@@ -123,12 +150,22 @@ export async function getStandingsTrackerEdition(
   'use cache';
   cacheLife('season');
 
-  const teamCount = trackerTeamCount(competitionId, seasonYear);
-  if (teamCount == null) return null;
-  const coverage = (await getTrackerSeasonsWithCoverage(competitionId)).find(
+  if (trackerTeamCount(competitionId, seasonYear) == null) return null;
+  const coverage = (await getTrackerSeasonsWithCoverage([competitionId])).find(
     ({ year }) => year === seasonYear,
   );
-  if (!coverage) return null;
+  return coverage ? getVerifiedTrackerEdition(coverage, locale) : null;
+}
+
+async function getVerifiedTrackerEdition(
+  { competitionId, year: seasonYear, isCurrent }: TrackerSeasonCoverage,
+  locale: Locale,
+): Promise<TrackerEdition | null> {
+  'use cache';
+  cacheLife('season');
+
+  const teamCount = trackerTeamCount(competitionId, seasonYear);
+  if (teamCount == null) return null;
   const roundCount = trackerSeasonRounds(competitionId, teamCount);
   const [rows, official] = await Promise.all([
     getLeagueFixtures(db, competitionId, seasonYear),
@@ -258,7 +295,7 @@ export async function getStandingsTrackerEdition(
     }
     lastCompleteRound = week;
   }
-  if (lastCompleteRound === 0 || (!coverage.isCurrent && lastCompleteRound !== roundCount)) {
+  if (lastCompleteRound === 0 || (!isCurrent && lastCompleteRound !== roundCount)) {
     return null;
   }
 
@@ -275,7 +312,7 @@ export async function getStandingsTrackerEdition(
   if (!last) return null;
   if (
     competitionId === 233 &&
-    !coverage.isCurrent &&
+    !isCurrent &&
     (last.number !== roundCount || last.rows.some((row) => row.played !== teamCount - 1))
   )
     return null;

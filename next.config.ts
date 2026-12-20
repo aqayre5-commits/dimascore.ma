@@ -73,6 +73,12 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Monthly shards own match URLs. Older active shard bookmarks open the shard index.
+      {
+        source: '/sitemaps/sitemap/:shard(matches-active(?:-[1-9]\\d{0,3})?).xml',
+        destination: '/sitemap-index.xml',
+        permanent: true,
+      },
       {
         source: '/:locale(en|fr|ar)/countries/national-teams',
         destination: '/:locale/countries',

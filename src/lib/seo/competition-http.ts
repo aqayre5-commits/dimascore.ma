@@ -20,7 +20,10 @@ import {
   isCompetitionCountryAlias,
   parseCompetitionPath,
 } from './competition-canonical';
+import { competitionCalendarPath } from './competition-extra-sections';
+import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import type { Locale } from '@/lib/i18n/config';
 import { COMPETITION_TAB_WORDS, parseLeagueSection } from './competition-tab-redirects';
 import { lookupCompetitionRounds, lookupSeasonSnapshot } from './competition-season-lookup';
 import { competitionRoundSlugs, supportsCompetitionBracket } from './competition-rounds';
@@ -29,6 +32,7 @@ import type { SeasonSnapshot } from './competition-season-redirect';
 type Resolution =
   | { kind: 'missing' }
   | { kind: 'unavailable' }
+  | { kind: 'view'; pathname: string; locale: Locale }
   | { kind: 'redirect'; pathname: string; dropSeasonQuery: boolean; status: 301 | 307 | 308 };
 
 const MISSING = { kind: 'missing' } as const;
@@ -36,6 +40,20 @@ const COMPETITION_PREFIX = /^\/(fr|en|ar)\/(?:competition|competitions|leagues)(
 const LEAF = /^(?:\/(\d{4}))?(?:\/(bracket|round\/([^/]+)))?$/;
 // Next appends a base-36 suffix to metadata files inside a route group.
 const OPEN_GRAPH_IMAGE = /^\/opengraph-image(?:-[a-z0-9]{1,6})?(?:\/[^/]+)?$/;
+const CALENDAR = /^\/(?:([1-9]\d{3})\/)?calendar$/;
+
+async function lookupDocumentData(
+  competitionId: number,
+  year: number,
+  tab: 'calendar' | 'fixtures' | 'stats',
+) {
+  if (tab === 'calendar') {
+    const { hasCompetitionCalendarData } = await import('./competition-calendar-data');
+    return hasCompetitionCalendarData(competitionId, year);
+  }
+  const { hasChampionsLeagueSectionData } = await import('./champions-league-section-data');
+  return hasChampionsLeagueSectionData(competitionId, year, tab);
+}
 
 export function competitionPublicSeasons(
   competitionId: number,
@@ -65,6 +83,7 @@ export async function resolveCompetitionRequest(
   query: URLSearchParams,
   loadSeasons: typeof lookupSeasonSnapshot = lookupSeasonSnapshot,
   loadRounds: typeof lookupCompetitionRounds = lookupCompetitionRounds,
+  loadDocumentData: typeof lookupDocumentData = lookupDocumentData,
 ): Promise<Resolution | null> {
   const botolaRound = parseBotolaRoundPath(pathname);
   if (!botolaRound && !COMPETITION_PREFIX.test(pathname) && !parseCompetitionPath(pathname)) {
@@ -94,7 +113,47 @@ export async function resolveCompetitionRequest(
         }
       : null;
 
-  const leagueSection = isDomesticLeague(entry) && parseLeagueSection(suffix);
+  const calendar = CALENDAR.exec(suffix);
+  const parsedSection = parseLeagueSection(suffix);
+  const tab = calendar
+    ? 'calendar'
+    : competitionId === LEAGUE_IDS.CHAMPIONS_LEAGUE && parsedSection?.tab !== 'standings'
+      ? parsedSection?.tab
+      : undefined;
+  if (tab) {
+    const namedYear = findEditionYearBySlug(competitionId, entry.slugs.en);
+    const selected = calendar?.[1] ?? parsedSection?.year ?? namedYear ?? query.get('season');
+    if (selected != null && !/^[1-9]\d{3}$/.test(String(selected))) return MISSING;
+    try {
+      const { currentYear, years } = competitionPublicSeasons(
+        competitionId,
+        await loadSeasons(competitionId),
+      );
+      const year = selected == null ? currentYear : Number(selected);
+      if (year == null || !years.includes(year)) return MISSING;
+      const originalBotolaCalendar = isBotola && tab === 'calendar' && year === BOTOLA_URL_SEASON;
+      if (!originalBotolaCalendar && !(await loadDocumentData(competitionId, year, tab))) {
+        return MISSING;
+      }
+      const target =
+        tab === 'calendar'
+          ? competitionCalendarPath(entry, locale, year)
+          : competitionEditionPath(entry, locale, year, currentYear, `/${tab}`);
+      const seasonSensitive =
+        tab === 'calendar' ? selected == null : selected != null && year === currentYear;
+      const alias = redirect(target, query.has('season'), seasonSensitive ? 307 : 308);
+      if (alias || originalBotolaCalendar) return alias;
+      const renderer =
+        tab === 'calendar'
+          ? `/${locale}/competition-calendar/${entry.slugs.en}/${year}`
+          : `/${locale}/league-view/${entry.slugs.en}/${tab}${year === currentYear ? '' : `/${year}`}`;
+      return { kind: 'view', pathname: renderer, locale };
+    } catch {
+      return { kind: 'unavailable' };
+    }
+  }
+
+  const leagueSection = isDomesticLeague(entry) && parsedSection;
   if (leagueSection) {
     const selected = leagueSection.year ?? query.get('season');
     const section = `/${leagueSection.tab}`;
