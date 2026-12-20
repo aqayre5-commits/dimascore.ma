@@ -23,8 +23,10 @@ type PilotInput = {
   position: string | null;
 };
 
-export async function buildPlayerMetaForPilot(input: PilotInput): Promise<Meta> {
-  const baseline = buildPlayerMeta(input);
+export async function buildPlayerMetaForPilot(
+  input: PilotInput,
+  baseline = buildPlayerMeta(input),
+): Promise<Meta> {
   if (
     process.env.DIMASCORE_PLAYER_TITLE_PILOT_PREVIEW !== 'true' ||
     !input.indexable ||

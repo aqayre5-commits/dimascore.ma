@@ -10,13 +10,16 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { locales, type Locale } from '@/lib/i18n/config';
 import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
 import { ALL_ENTRIES, TOP_NAV_COMPETITION_IDS } from '@/lib/constants/competitions-mega-menu';
-import { getCachedCompetition } from '@/lib/competitions/cached-competition';
+import {
+  getCachedCompetition,
+  hasChampionsLeaguePhaseStandings,
+} from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { regionalLeagueContent } from '@/lib/seo/regional-league-content';
-import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
+import { buildLeagueMeta, buildTournamentMeta } from '@/lib/seo/hub-metadata';
 import {
   BOTOLA_PRO_COMPETITION_ID,
   botolaProCompetitionMetaDescription,
@@ -25,14 +28,15 @@ import {
 import { competitionRendererPath, competitionAlternates } from '@/lib/seo/competition-canonical';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent, resolveEntry } from './competition-content';
+import { getCachedLeagueOverview } from './render-league-page';
 
 interface PageProps {
   params: Promise<{ locale: string; country: string; tournament: string }>;
 }
 
-function needsBotolaRuntimeData(competitionId?: number) {
-  // The DB-less build otherwise stores empty league reads in the hub's prerender resume cache.
-  return process.env.CF_BUILD_NO_DB === '1' && competitionId === BOTOLA_PRO_COMPETITION_ID;
+function needsCompetitionRuntimeData() {
+  // A DB-less build must leave the competition data and graph to the request-time render.
+  return process.env.CF_BUILD_NO_DB === '1';
 }
 
 // ── Static params ──
@@ -61,7 +65,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const typedLocale = locale as Locale;
   const entry = resolveEntry(tournament);
   if (!entry) notFound();
-  if (needsBotolaRuntimeData(entry.competitionId)) await connection();
+  if (needsCompetitionRuntimeData()) await connection();
   const alternates = competitionAlternates(entry, typedLocale);
 
   const cupContent = findCupContentBySlug(tournament);
@@ -73,7 +77,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       (await isCompetitionEditionIndexable(entry.competitionId, namedEdition));
 
     return {
-      title: meta.title,
+      title: `${meta.title} | DimaScore`,
       description: meta.description,
       alternates,
       robots: { index: indexable, follow: true },
@@ -140,20 +144,35 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         title = botolaProCompetitionPageTitle(typedLocale, season);
         description = botolaProCompetitionMetaDescription(typedLocale, displayName);
       } else {
-        const leagueMeta = buildLeagueMeta({
-          competition: localName,
-          seasonLabel: season,
-          locale,
-        });
-        title = leagueMeta.title;
-        description = leagueMeta.description;
+        const meta =
+          competition.type === 'League'
+            ? buildLeagueMeta({
+                competition: localName,
+                seasonLabel: season,
+                locale: typedLocale,
+                hasStandings:
+                  seasonYear != null &&
+                  (await getCachedLeagueOverview(competition.id, seasonYear, false)).standings
+                    .length > 0,
+              })
+            : buildTournamentMeta(displayName, typedLocale, {
+                competitionId: competition.id,
+                hasLeaguePhaseStandings: await hasChampionsLeaguePhaseStandings(
+                  competition.id,
+                  seasonYear,
+                  resolvedSeason.currentSeasonYear,
+                ),
+              });
+        title = meta.title;
+        description = meta.description;
       }
     }
   }
 
   const pageTitle = title ?? displayName;
   return {
-    title: pageTitle,
+    title:
+      entry.competitionId === BOTOLA_PRO_COMPETITION_ID ? pageTitle : `${pageTitle} | DimaScore`,
     description,
     alternates,
     robots: { index: indexable, follow: true },
@@ -174,9 +193,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CompetitionPage({ params }: PageProps) {
   const { locale, country: rawCountry, tournament: rawTournament } = await params;
   setRequestLocale(locale);
-  if (needsBotolaRuntimeData(resolveEntry(decodeURIComponent(rawTournament))?.competitionId)) {
-    await connection();
-  }
+  if (needsCompetitionRuntimeData()) await connection();
   return (
     <CompetitionContent rawLocale={locale} rawCountry={rawCountry} rawTournament={rawTournament} />
   );

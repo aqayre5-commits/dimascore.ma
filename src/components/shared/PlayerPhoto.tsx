@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
 import { fallbackPalette } from '@/lib/logos/colors';
 import { logoInitials } from '@/lib/logos/initials';
-import { botolaPortraitVariants } from '@/lib/logos/botola-image-variants';
+import { portraitImageVariants } from '@/lib/logos/football-image-variants';
 import { useImageFallback } from './useImageFallback';
 
 export type PlayerPhotoProps = {
@@ -40,7 +40,7 @@ export function PlayerPhoto({
   rounded = true,
 }: PlayerPhotoProps) {
   const photo = usableLogoUrl(src, status);
-  const variants = photo ? botolaPortraitVariants(photo) : null;
+  const variants = photo ? portraitImageVariants(photo) : null;
   const { src: display, onError, ref } = useImageFallback(variants?.src ?? photo, photo);
   const responsive = display === variants?.src ? variants : null;
   const label =

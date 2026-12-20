@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:shirt-colours": "python3 tests/e2e/shirt-colours.spec.py",
     "assets:botola": "node scripts/botola-webp.mjs",
+    "assets:football": "node scripts/botola-webp.mjs --shared",
     "seed": "tsx scripts/seed.ts",
     "seed:wc": "tsx scripts/seed-wc.ts",
     "ops:watch-ingestion": "tsx scripts/watch-ingestion.ts",

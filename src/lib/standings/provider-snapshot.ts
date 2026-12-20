@@ -23,12 +23,13 @@ export function isConfirmedProviderStandings(
   competitionId: number,
   seasonYear: number,
   now: number,
+  teamCount = expectedProviderStandingsTeams(competitionId),
 ): boolean {
   const observation = rows[0]?.providerObservedAt;
   return (
     Boolean(observation) &&
     rows.every((row) => row.providerObservedAt === observation) &&
-    standingsMatchResults(rows, fixtures, competitionId, seasonYear, now)
+    standingsMatchResults(rows, fixtures, competitionId, seasonYear, now, teamCount)
   );
 }
 
@@ -40,7 +41,26 @@ export function isConfirmedArchivedBotolaStandings(
   seasonYear: number,
   now: number,
 ): boolean {
-  return standingsMatchResults(rows, fixtures, LEAGUE_IDS.BOTOLA_PRO_1, seasonYear, now, true);
+  return isConfirmedArchivedLeagueStandings(
+    rows,
+    fixtures,
+    LEAGUE_IDS.BOTOLA_PRO_1,
+    seasonYear,
+    now,
+    16,
+  );
+}
+
+/** Confirm an archive without provider timestamps from a complete regular-season schedule. */
+export function isConfirmedArchivedLeagueStandings(
+  rows: readonly StandingRow[],
+  fixtures: readonly CompletedFixture[],
+  competitionId: number,
+  seasonYear: number,
+  now: number,
+  teamCount: number,
+): boolean {
+  return standingsMatchResults(rows, fixtures, competitionId, seasonYear, now, teamCount, true);
 }
 
 function standingsMatchResults(
@@ -49,10 +69,10 @@ function standingsMatchResults(
   competitionId: number,
   seasonYear: number,
   now: number,
+  expectedTeams: number | null,
   requireCompleteSchedule = false,
 ): boolean {
-  const expectedTeams = expectedProviderStandingsTeams(competitionId);
-  if (!expectedTeams || rows.length !== expectedTeams) return false;
+  if (expectedTeams == null || expectedTeams < 2 || rows.length !== expectedTeams) return false;
 
   const totals = new Map<
     number,

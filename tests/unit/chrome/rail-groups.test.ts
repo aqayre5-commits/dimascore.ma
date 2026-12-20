@@ -51,7 +51,7 @@ describe('rail competition catalogue', () => {
     expect(INACTIVE_RAIL_COMPETITION_IDS).toEqual([32, 31, 34, 30, 33, 37]);
     expect(added.map((entry) => entry.competitionId)).toEqual([32, 30]);
     expect(added.find((entry) => entry.competitionId === 32)?.href).toBe(
-      '/en/competition/europe/wc-qualifiers-europe',
+      '/en/football/europe/wc-qualifiers-europe',
     );
     expect(coveredEntries.map((entry) => entry.competitionId)).not.toContain(31);
   });
@@ -74,14 +74,31 @@ describe('rail competition catalogue', () => {
   );
 
   it.each([
-    [1, 2026, 'world/world-cup/2026'],
-    [6, 2025, 'africa/afcon/2025'],
-    [922, 2024, 'africa/wafcon/2024'],
-    [922, 2025, 'africa/wafcon/2026'],
-  ] as const)('uses the geography-based editorial URL for cup %s season %s', (id, year, path) => {
+    [1, 2026, 'world/world-cup/2026', 'monde/coupe-du-monde/2026', 'العالم/كأس-العالم/2026'],
+    [6, 2025, 'africa/afcon/2025', 'afrique/can/2025', 'إفريقيا/كأس-أمم-إفريقيا/2025'],
+    [
+      922,
+      2024,
+      'africa/wafcon/2024',
+      'afrique/can-feminine/2024',
+      'إفريقيا/كأس-أمم-إفريقيا-للسيدات/2024',
+    ],
+    [
+      922,
+      2025,
+      'africa/wafcon/2026',
+      'afrique/can-feminine/2026',
+      'إفريقيا/كأس-أمم-إفريقيا-للسيدات/2026',
+    ],
+  ] as const)('uses localized editorial URLs for cup %s season %s', (id, year, en, fr, ar) => {
     const content = getCupContentForSeason(id, year)!;
+    const expected = {
+      en: '/en/football/' + en,
+      fr: '/fr/football/' + fr,
+      ar: '/ar/كرة-القدم/' + ar,
+    };
     for (const locale of ['ar', 'fr', 'en'] as const) {
-      expect(new URL(content.urls[locale]).pathname).toBe(`/${locale}/competition/${path}`);
+      expect(decodeURI(new URL(content.urls[locale]).pathname)).toBe(expected[locale]);
     }
   });
 });

@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { resolveVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
+import { getVerifiedMatchVenue, resolveVerifiedMatchVenue } from '@/lib/seo/verified-match-venues';
 
 const rabat = { id: 1103, name: 'Stade Prince Moulay Abdallah' };
 const tanger = { id: 1106, name: 'Stade Ibn Batouta' };
 const tangerRenamed = { id: 1106, name: 'Grand Stade de Tanger' };
+
+describe('verified venue identities used by non-Botola fixtures', () => {
+  it.each([
+    [494, 'Emirates Stadium', 'London', 'N7 7AJ', 'GB'],
+    [550, 'Anfield', 'Liverpool', 'L4 0TH', 'GB'],
+    [555, 'Etihad Stadium', 'Manchester', 'M11 3FF', 'GB'],
+    [593, 'Tottenham Hotspur Stadium', 'London', 'N17 0AP', 'GB'],
+    [671, 'Parc des Princes', 'Paris', '75016', 'FR'],
+  ])('returns the confirmed address for venue %s', (id, name, city, postcode, code) => {
+    expect(getVerifiedMatchVenue({ id, name })).toMatchObject({
+      name,
+      address: { addressLocality: city, postalCode: postcode, addressCountry: code },
+    });
+  });
+
+  it('withholds markup when the fixture ground name and provider ID do not agree', () => {
+    expect(getVerifiedMatchVenue({ id: 550, name: 'Emirates Stadium' })).toBeUndefined();
+    expect(getVerifiedMatchVenue({ id: 671, name: null })).toBeUndefined();
+    expect(getVerifiedMatchVenue({ id: 999999, name: 'Parc des Princes' })).toBeUndefined();
+  });
+});
 
 describe('verified Botola Pro fixture venues', () => {
   it.each([

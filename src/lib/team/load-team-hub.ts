@@ -26,6 +26,7 @@ import {
 } from '@/lib/db/queries/team-page';
 import { isFinished } from '@/lib/match-status';
 import { resolveBotolaEditionLink } from '@/lib/competitions/botola-edition-links';
+import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
 import {
   arabicCompetitionName,
@@ -36,6 +37,8 @@ import { buildCompetitionHubHref } from '@/lib/competitions/paths';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeason } from '@/lib/utils/date';
 import { LEAGUE_IDS, TEAM_IDS } from '@/lib/constants/canonical-ids';
+import { findEntryByCompetitionId, isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import { competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { coachSlug, personHref } from '@/lib/seo/person-paths';
 import { teamHubKind } from './hub-paths';
 import {
@@ -265,18 +268,35 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     const rows =
       seasonYear == null ? [] : pickRows(await getStandings(db, standingComp.id, seasonYear));
     if (seasonYear != null && rows.length) {
-      const edition =
-        !national &&
-        standingComp.id === LEAGUE_IDS.BOTOLA_PRO_1 &&
-        rows.some((row) => row.teamId === team.id)
-          ? await resolveBotolaEditionLink(locale, '/standings', [seasonYear])
-          : null;
+      let editionStandingsHref: string | undefined;
+      if (!national && rows.some((row) => row.teamId === team.id)) {
+        if (standingComp.id === LEAGUE_IDS.BOTOLA_PRO_1) {
+          const edition = await resolveBotolaEditionLink(locale, '/standings', [seasonYear]);
+          editionStandingsHref = edition?.href;
+        } else {
+          const entry = findEntryByCompetitionId(standingComp.id);
+          if (entry && isDomesticLeague(entry)) {
+            const published = await resolveCompetitionSeason(standingComp.id, seasonYear).catch(
+              () => null,
+            );
+            if (published?.seasonYear === seasonYear && !published.requestedOutOfWindow) {
+              editionStandingsHref = competitionEditionPath(
+                entry,
+                locale,
+                seasonYear,
+                published.currentSeasonYear,
+                '/standings',
+              );
+            }
+          }
+        }
+      }
       standings = {
         competitionId: standingComp.id,
         seasonYear,
         competitionName: compName({ ...standingComp }),
         href: buildCompetitionHubHref(standingComp.id, locale),
-        editionStandingsHref: edition?.href,
+        editionStandingsHref,
         rows,
       };
     }

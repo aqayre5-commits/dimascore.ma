@@ -2,12 +2,15 @@ import type { Metadata } from 'next';
 import { Suspense, type ReactNode } from 'react';
 import { Tv } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { TvSchedule } from '@/components/tv-schedule/TvSchedule';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
+import { BASE_URL } from '@/lib/constants/site';
 import { getCachedNow } from '@/lib/cached-now';
 import type { Locale } from '@/lib/i18n/config';
 import { requireLocale } from '@/lib/i18n/require-locale';
+import { buildGraph, buildWebPage } from '@/lib/seo/jsonld';
 import { buildStaticPageMetadata } from '@/lib/seo/static-page-metadata';
 import { loadTvSchedule } from '@/lib/tv-schedule/data';
 import {
@@ -109,6 +112,17 @@ export default async function TvSchedulePage({ params, searchParams }: Props) {
   );
   return (
     <div className="pl tv-schedule">
+      <JsonLd
+        graph={buildGraph(
+          buildWebPage({
+            url: `${BASE_URL}/${locale}/tv-schedule`,
+            name: t('title'),
+            locale,
+            baseUrl: BASE_URL,
+            type: 'CollectionPage',
+          }),
+        )}
+      />
       <Suspense
         fallback={
           <p className="tv-schedule__message" role="status">

@@ -18,7 +18,7 @@ import {
 } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { parsedHubPath, parseHubPath } from '@/lib/team/hub-paths';
-import { usesLocalizedFootballRoute } from '@/lib/seo/regional-league-routes';
+import { isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
 import { botolaTrackerPath, isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 
 export const PLAYER_TAB_HASHES = {
@@ -114,11 +114,11 @@ export function localeSwitchPath(
       .replace(/^\/(fr|en|ar)(?=\/|$)/, `/${locale}`)
       .replace(/^\/(fr|en|ar)\/joueur\//, '/$1/player/')
       .replace(/^\/(fr|en|ar)\/entraineur\//, '/$1/coach/');
-  const competitionId = parseCompetitionPath(localizedPath)?.entry?.competitionId;
+  const competition = parseCompetitionPath(localizedPath)?.entry;
   const localizedHash =
-    competitionId === LEAGUE_IDS.BOTOLA_PRO_1
+    competition?.competitionId === LEAGUE_IDS.BOTOLA_PRO_1
       ? botolaTeamsHash(hash, locale)
-      : competitionId != null && usesLocalizedFootballRoute(competitionId)
+      : competition && isDomesticLeague(competition)
         ? leagueHash(hash, locale)
         : /^\/(fr|en|ar)\/(?:joueur|player)\//.test(pathname)
           ? playerHash(hash, locale)

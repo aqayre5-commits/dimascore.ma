@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { cacheLife } from 'next/cache';
@@ -16,13 +17,24 @@ import { getHomeFeaturedSnapshot } from '@/lib/home/editorial';
 import { getHomePlayerStats } from '@/lib/home/player-stats.server';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { directoryEntries, POPULAR_ORDER } from '@/lib/constants/competition-directory';
+import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
 import { getCachedCompetitionDirectoryLogos } from '@/components/match/centre/rail-props';
 import { formatMatchDate, toSiteDateKey } from '@/lib/utils/date';
 import { canShowHomeDate, homeDateHref, isHomeDateIndexable } from '@/lib/home/date-routes';
-import { shiftDayKey, homeDayKey, pickStandingsLeague, type HomeFixture } from '@/lib/home/model';
+import {
+  groupByCompetition,
+  homeDayKey,
+  pickStandingsLeague,
+  rankFrom,
+  shiftDayKey,
+  type HomeFixture,
+} from '@/lib/home/model';
+import { competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { buildFixtureItemList, buildGraph, buildWebPage } from '@/lib/seo/jsonld';
+import { matchHref } from '@/lib/seo/match-slug';
 import type { TeamSnapshot } from '@/lib/db/queries-hydrate';
 import { mcFont } from '@/components/match/centre/font';
 import {
@@ -53,7 +65,8 @@ export async function generateHomeMetadata({ params }: PageProps): Promise<Metad
 
   const datedPage = date && window && date !== window.todayKey;
   const label = datedPage ? dateLabel(date, locale) : '';
-  const title = datedPage ? `${t('datedHeading', { date: label })} | DimaScore` : t('metaTitle');
+  const heading = datedPage ? t('datedHeading', { date: label }) : t('metaTitle');
+  const title = heading.endsWith(' | DimaScore') ? heading : `${heading} | DimaScore`;
   const description = datedPage ? t('datedDescription', { date: label }) : t('metaDescription');
   const indexable = datedPage
     ? isHomeDateIndexable(
@@ -259,14 +272,15 @@ async function HomeContent({ params }: PageProps) {
   const marks = new Map(directoryLogos.map((row) => [row.id, row]));
   const standings: HomeStandingsOption[] = tables.flatMap(({ id, season, rows }) => {
     const entry = directory.get(id);
-    if (!entry) return [];
+    const competition = findEntryByCompetitionId(id);
+    if (!entry || !competition) return [];
     const mark = marks.get(id);
     return [
       {
         id,
         season,
         label: tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : String(id),
-        href: `${entry.href}/standings`,
+        href: competitionEditionPath(competition, locale, null, null, '/standings'),
         logo: resolveCompetitionLogo(
           id,
           mark?.logo ?? compRows.get(id)?.logoUrl ?? null,
@@ -280,11 +294,12 @@ async function HomeContent({ params }: PageProps) {
   const dayKeys = [
     ...new Set([...[-1, 0, 1].map((n) => shiftDayKey(win.todayKey, n)), win.selectedDay]),
   ].sort();
+  const dayFixtures = fixtures.filter((fixture) => homeDayKey(fixture) === win.selectedDay);
   const statsCompetitionId =
     standings.find((entry) => entry.id === LEAGUE_IDS.BOTOLA_PRO_1)?.id ??
     pickStandingsLeague(
       standings.map((entry) => entry.id),
-      fixtures.filter((fixture) => homeDayKey(fixture) === win.selectedDay),
+      dayFixtures,
       new Date(win.now),
     );
   const statsLeague = standings.find((entry) => entry.id === statsCompetitionId);
@@ -297,9 +312,46 @@ async function HomeContent({ params }: PageProps) {
     statsLeague && players
       ? { competitionId: statsLeague.id, season: statsLeague.season, players }
       : undefined;
+  const heading = date ? t('datedHeading', { date: dateLabel(date, typedLocale) }) : t('pageHeading');
+  const indexablePage = !date || isHomeDateIndexable(date, win.todayKey, dayFixtures.length > 0);
+  const pageUrl = `${baseUrl}${date ? homeDateHref(locale, date) : `/${locale}`}`;
+  const list = indexablePage
+    ? buildFixtureItemList(
+        pageUrl,
+        heading,
+        groupByCompetition(
+          dayFixtures,
+          new Set(),
+          rankFrom(POPULAR_ORDER),
+          (id) => competitions[id]?.priority ?? 100,
+        ).flatMap(({ fixtures }) =>
+          fixtures.flatMap(({ id, homeTeam, awayTeam }) => {
+            if (!homeTeam?.slug || !awayTeam?.slug) return [];
+            return [
+              `${baseUrl}${matchHref(locale, { id, homeSlug: homeTeam.slug, awaySlug: awayTeam.slug })}`,
+            ];
+          }),
+        ),
+      )
+    : null;
 
   return (
     <>
+      {indexablePage && (
+        <JsonLd
+          graph={buildGraph(
+            buildWebPage({
+              url: pageUrl,
+              name: heading,
+              locale,
+              baseUrl,
+              type: 'CollectionPage',
+              mainEntityId: list?.['@id'],
+            }),
+            list,
+          )}
+        />
+      )}
       <div className={`mc ${mcFont.variable}`}>
         <div className="mc-mainarea">
           <HomeView
@@ -316,9 +368,7 @@ async function HomeContent({ params }: PageProps) {
             initialTopScorers={initialTopScorers}
             featured={featured}
             labels={{
-              heading: date
-                ? t('datedHeading', { date: dateLabel(date, typedLocale) })
-                : t('pageHeading'),
+              heading,
               featuredMatch: tLeague('featuredMatch'),
               comingUp: tHome('comingUp'),
               todaysMatches: tHome('todaysMatches'),

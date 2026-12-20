@@ -1,4 +1,9 @@
-import { ALL_ENTRIES, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import {
+  ALL_ENTRIES,
+  competitionSeriesSlug,
+  type MegaMenuEntry,
+} from '@/lib/constants/competitions-mega-menu';
+import { locales } from '@/lib/i18n/config';
 
 export const BOTOLA_PRO_ID = 200;
 
@@ -40,6 +45,12 @@ const SLUG_TO_ENTRY: Map<string, MegaMenuEntry> = (() => {
       const registeredYear = map.get(key)?.editionYear ?? 0;
       if ((entry.editionYear ?? 0) >= registeredYear) map.set(key, entry);
     }
+    if (entry.editionYear) {
+      for (const locale of locales) {
+        const key = slugKey(competitionSeriesSlug(entry, locale));
+        if (entry.editionYear >= (map.get(key)?.editionYear ?? 0)) map.set(key, entry);
+      }
+    }
   }
   // Short aliases that are not locale-canonical mega-menu slugs (BUG-016).
   const ucl = ALL_ENTRIES.find((e) => e.competitionId === 2);
@@ -62,5 +73,7 @@ export function competitionSlugAliases(competitionId: number): string[] {
   if (!entry) return [];
   const slugs = Object.values(entry.slugs);
   if (entry.publicSlug) slugs.push(entry.publicSlug);
+  if (entry.editionYear)
+    slugs.push(...locales.map((locale) => competitionSeriesSlug(entry, locale)));
   return [...new Set(slugs.map(normalizeCompetitionSlug))];
 }

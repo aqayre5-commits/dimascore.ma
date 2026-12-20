@@ -7,7 +7,6 @@ import { botolaRoundStageLabel } from '@/lib/competitions/botola-page-content';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
-  buildCompetitionHref,
   findEntryByCompetitionId,
   isDomesticCup,
   isDomesticLeague,
@@ -17,7 +16,7 @@ import { getDirectoryCountry } from '@/lib/directory/country';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { matchweekNumber } from '@/lib/match/match-view';
-import { competitionEditionPath } from './competition-canonical';
+import { canonicalCompetitionPath, competitionEditionPath } from './competition-canonical';
 import { getCompetitionRouteRounds } from './competition-round-metadata';
 import { competitionFixtureRoundSlug } from './competition-rounds';
 
@@ -44,10 +43,12 @@ export async function getMatchNavigation(match: MatchRoundContext, locale: Local
   // Botola’s undated hub serves the current edition. Link only after resolving the fixture’s
   // edition, so a failed lookup or an unpublished archive cannot lead to a different season.
   const isBotola = competition.id === LEAGUE_IDS.BOTOLA_PRO_1;
-  let competitionHref = entry && !isBotola ? buildCompetitionHref(entry, locale) : null;
+  const hubHref = entry ? canonicalCompetitionPath(entry, locale) : null;
+  let editionHref: string | null = null;
   let roundHref: string | undefined;
+  let roundKey: string | undefined;
   if (entry && season?.seasonYear === seasonYear && !season.requestedOutOfWindow) {
-    competitionHref = competitionEditionPath(entry, locale, seasonYear, season.currentSeasonYear);
+    editionHref = competitionEditionPath(entry, locale, seasonYear, season.currentSeasonYear);
     if (round && label) {
       const snapshot = await getCompetitionRouteRounds(competition.id, seasonYear).catch(
         () => null,
@@ -55,6 +56,7 @@ export async function getMatchNavigation(match: MatchRoundContext, locale: Local
       const slug =
         snapshot && competitionFixtureRoundSlug(competition.id, seasonYear, snapshot, match);
       if (slug) {
+        roundKey = slug;
         roundHref = competitionEditionPath(
           entry,
           locale,
@@ -65,7 +67,15 @@ export async function getMatchNavigation(match: MatchRoundContext, locale: Local
       }
     }
   }
-  return { competitionHref, roundHref, roundLabel: label, country };
+  return {
+    entry,
+    editionHref,
+    competitionHref: editionHref ?? (isBotola ? null : hubHref),
+    roundHref,
+    roundKey,
+    roundLabel: label,
+    country,
+  };
 }
 
 async function matchRoundLabel(match: MatchRoundContext, locale: Locale, week: number | null) {

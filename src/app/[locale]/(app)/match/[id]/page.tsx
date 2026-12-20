@@ -26,6 +26,9 @@ import { summarizeH2H } from '@/lib/seo/match-narrative';
 import { isMatchIndexable } from '@/lib/seo/indexable';
 import { qk } from '@/lib/query-keys';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
+import { competitionHeading } from '@/lib/competitions/display-name';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
@@ -33,14 +36,14 @@ import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
-  buildBotolaCoverage,
-  buildBotolaLeague,
-  clubTeamEntityId,
+  buildCompetitionCoverage,
+  teamEntityId,
   buildGraph,
   buildWebPage,
   buildSportsEventMatch,
   buildBreadcrumbList,
 } from '@/lib/seo/jsonld';
+import { buildFootballCompetitionEntity } from '@/lib/seo/competition-graph';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
@@ -182,7 +185,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const state = getMatchContentState(match.statusCode, match.homeScore, match.awayScore);
   const [compName, book, indexable] = await Promise.all([
     getMatchCompetitionName(match, locale),
-    isBotola && state === 'finished' && match.homeScore != null && match.awayScore != null
+    state === 'finished' && match.homeScore != null && match.awayScore != null
       ? getCachedMatchBook(
           fixtureId,
           match.competition.id,
@@ -195,6 +198,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     isMatchIndexable(db, fixtureId, match.competition.id),
   ]);
 
+  const coverage = {
+    matchweek:
+      isBotola || match.competition.type === 'League' ? matchweekNumber(match.round) : null,
+    kickoffLabel:
+      state === 'upcoming' ? formatMoroccoKickoff(match.kickoffAt, typedLocale) : undefined,
+    hasLineups: lineupState(book?.lineups) !== 'none',
+    hasKeyEvents: book?.events ? keyMoments(book.events, 1).length > 0 : false,
+    homePenalties: match.statusCode.toUpperCase() === 'PEN' ? match.homeScorePen : null,
+    awayPenalties: match.statusCode.toUpperCase() === 'PEN' ? match.awayScorePen : null,
+  };
   const { title, description } = buildMatchMeta({
     home,
     away,
@@ -205,17 +218,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     awayScore: match.awayScore,
     dateLabel: formatShortMatchDate(match.kickoffAt, typedLocale),
     dateLabelLong: formatLongMatchDate(match.kickoffAt, typedLocale, isBotola ? 'long' : 'short'),
-    botola: isBotola
-      ? {
-          matchweek: matchweekNumber(match.round),
-          kickoffLabel:
-            state === 'upcoming' ? formatMoroccoKickoff(match.kickoffAt, typedLocale) : undefined,
-          hasLineups: lineupState(book?.lineups) !== 'none',
-          hasKeyEvents: book?.events ? keyMoments(book.events, 1).length > 0 : false,
-          homePenalties: match.statusCode.toUpperCase() === 'PEN' ? match.homeScorePen : null,
-          awayPenalties: match.statusCode.toUpperCase() === 'PEN' ? match.awayScorePen : null,
-        }
-      : undefined,
+    ...(isBotola ? { botola: coverage } : { coverage }),
   });
   // Slug+ID canonical (Latin, identical across locales); the bare-id request 308s to this.
   const matchSlug = buildMatchSlug(match.homeTeam?.slug, match.awayTeam?.slug, fixtureId);
@@ -319,7 +322,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
   }
   queryClient.setQueryData(qk.matchLineups(matchId), lineups);
 
-  const { competitionHref, roundHref, roundLabel, country } = navigation;
+  const { competitionHref, editionHref, entry, roundHref, roundKey, roundLabel, country } =
+    navigation;
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBreadcrumb('football'), href: `/${typedLocale}` },
   ];
@@ -397,63 +401,80 @@ export default async function MatchDetailPage({ params }: PageProps) {
   };
 
   const competitionSameAs = sameAsForCompetition(match.competition.id);
-  const leagueEntity =
-    match.competition.id === LEAGUE_IDS.BOTOLA_PRO_1
-      ? buildBotolaLeague(BASE_URL, typedLocale, compName)
-      : null;
-  const botolaCoverage =
-    leagueEntity && competitionHref
-      ? buildBotolaCoverage({
+  const competitionEntity = entry
+    ? buildFootballCompetitionEntity({
+        entry,
+        locale: typedLocale,
+        name: compName,
+        league: match.competition.type === 'League',
+        country: country
+          ? {
+              name: country.name,
+              url: new URL(countryDirectoryPath(typedLocale, country.code), BASE_URL).href,
+            }
+          : undefined,
+      })
+    : null;
+  const editionCoverage =
+    competitionEntity && editionHref
+      ? buildCompetitionCoverage({
           baseUrl: BASE_URL,
           locale: typedLocale,
-          leagueName: compName,
+          competitionId: match.competition.id,
           seasonYear: match.seasonYear,
-          editionHref: competitionHref,
+          editionName: competitionHeading(
+            compName,
+            SINGLE_YEAR_EDITION_IDS.has(match.competition.id)
+              ? editionYearLabel(match.competition.id, match.seasonYear)
+              : formatSeasonLabel(match.seasonYear),
+          ),
+          editionHref,
           round:
-            roundHref && roundLabel && match.roundNumber != null
-              ? { number: match.roundNumber, name: roundLabel, href: roundHref }
+            roundHref && roundLabel && roundKey
+              ? { key: roundKey, name: roundLabel, href: roundHref }
               : undefined,
         })
       : null;
-  const clubMentions = leagueEntity
-    ? [
-        { team: match.homeTeam, display: view.home },
-        { team: match.awayTeam, display: view.away },
-      ].flatMap(({ team, display }) => {
-        const id = clubTeamEntityId(BASE_URL, team);
-        return id && display.href
-          ? [
-              {
-                '@type': 'SportsTeam',
-                '@id': id,
-                name: display.name,
-                url: new URL(display.href, BASE_URL).href,
-              },
-            ]
-          : [];
-      })
-    : undefined;
-  const matchEvent = buildSportsEventMatch({
-    url: pageUrl,
-    entityId: leagueEntity ? `${BASE_URL}/#match-${fixtureId}` : undefined,
-    name: matchH1,
-    locale: typedLocale,
-    homeName: home,
-    awayName: away,
-    homeTeamEntityId: clubTeamEntityId(BASE_URL, match.homeTeam),
-    awayTeamEntityId: clubTeamEntityId(BASE_URL, match.awayTeam),
-    homeUrl: match.homeTeam?.slug ? `${BASE_URL}${teamHref(match.homeTeam)}` : null,
-    awayUrl: match.awayTeam?.slug ? `${BASE_URL}${teamHref(match.awayTeam)}` : null,
-    image: matchOgImageUrl(BASE_URL, typedLocale, matchSlug),
-    homeLogo: match.homeTeam ? flagImageSrc(match.homeTeam) : null,
-    awayLogo: match.awayTeam ? flagImageSrc(match.awayTeam) : null,
-    kickoffAt: match.kickoffAt,
-    statusCode: match.statusCode,
-    venue,
-    competitionEntityId: leagueEntity?.['@id'],
-    homeSameAs: sameAsForSportsTeam(match.homeTeam, typedLocale),
-    awaySameAs: sameAsForSportsTeam(match.awayTeam, typedLocale),
+  const teamMentions = [
+    { team: match.homeTeam, display: view.home },
+    { team: match.awayTeam, display: view.away },
+  ].flatMap(({ team, display }) => {
+    const id = teamEntityId(BASE_URL, team);
+    return id && display.href
+      ? [
+          {
+            '@type': 'SportsTeam',
+            '@id': id,
+            name: display.name,
+            url: new URL(display.href, BASE_URL).href,
+          },
+        ]
+      : [];
   });
+  const matchEvent =
+    match.homeTeam && match.awayTeam
+      ? buildSportsEventMatch({
+          url: pageUrl,
+          entityId: `${BASE_URL}/#match-${fixtureId}`,
+          name: matchH1,
+          locale: typedLocale,
+          homeName: home,
+          awayName: away,
+          homeTeamEntityId: teamEntityId(BASE_URL, match.homeTeam),
+          awayTeamEntityId: teamEntityId(BASE_URL, match.awayTeam),
+          homeUrl: view.home.href ? new URL(view.home.href, BASE_URL).href : null,
+          awayUrl: view.away.href ? new URL(view.away.href, BASE_URL).href : null,
+          image: matchOgImageUrl(BASE_URL, typedLocale, matchSlug),
+          homeLogo: match.homeTeam ? flagImageSrc(match.homeTeam) : null,
+          awayLogo: match.awayTeam ? flagImageSrc(match.awayTeam) : null,
+          kickoffAt: match.kickoffAt,
+          statusCode: match.statusCode,
+          venue,
+          competitionEntityId: competitionEntity?.['@id'],
+          homeSameAs: sameAsForSportsTeam(match.homeTeam, typedLocale),
+          awaySameAs: sameAsForSportsTeam(match.awayTeam, typedLocale),
+        })
+      : null;
   const pageContent = (
     <>
       <JsonLd
@@ -464,22 +485,22 @@ export default async function MatchDetailPage({ params }: PageProps) {
             locale: typedLocale,
             baseUrl: BASE_URL,
             hasBreadcrumb: true,
-            collectionId: botolaCoverage?.collectionId,
-            mainEntityId: leagueEntity ? matchEvent?.['@id'] : undefined,
-            mentions: clubMentions,
-            about: leagueEntity
-              ? { '@id': leagueEntity['@id'] }
+            collectionId: editionCoverage?.collectionId,
+            mainEntityId: matchEvent?.['@id'],
+            mentions: teamMentions,
+            about: competitionEntity
+              ? { '@id': competitionEntity['@id'] }
               : {
-                  '@type': 'SportsOrganization',
+                  '@type': 'Thing',
                   name: compName,
                   ...(competitionHref ? { url: `${BASE_URL}${competitionHref}` } : {}),
                   ...(competitionSameAs?.length ? { sameAs: competitionSameAs } : {}),
                 },
           }),
           matchEvent,
-          leagueEntity,
-          botolaCoverage?.season,
-          botolaCoverage?.round,
+          competitionEntity,
+          editionCoverage?.season,
+          editionCoverage?.round,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />

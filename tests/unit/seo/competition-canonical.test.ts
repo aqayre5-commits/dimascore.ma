@@ -1,4 +1,3 @@
-import { usesLocalizedFootballRoute } from '@/lib/seo/regional-league-routes';
 import { describe, expect, it } from 'vitest';
 import { botolaProCompetitionHreflang } from '@/lib/seo/botola-classement';
 import {
@@ -6,18 +5,11 @@ import {
   canonicalCompetitionRedirect,
   competitionPathWithoutTrailingSlash,
   competitionAlternates,
+  parseCompetitionPath,
   rewriteCompetitionPath,
 } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
-import {
-  ALL_ENTRIES,
-  isDomesticCup,
-  isDomesticLeague,
-} from '@/lib/constants/competitions-mega-menu';
-import {
-  countryDirectoryCodeFromSlug,
-  countryDirectoryPath,
-} from '@/lib/seo/country-directory-url';
+import { ALL_ENTRIES, competitionGeography } from '@/lib/constants/competitions-mega-menu';
 import { locales } from '@/lib/i18n/config';
 
 const BOTOLA_AR = '/ar/كرة-القدم/المغرب/البطولة-الاحترافية';
@@ -78,41 +70,34 @@ describe('canonicalCompetitionRedirect', () => {
 
   it('maps a Premier League URL that used the wrong country slug', () => {
     expect(canonicalCompetitionRedirect('/fr/competition/angleterre/premier-league')).toBe(
-      '/fr/competition/england/premier-league',
+      '/fr/football/angleterre/premier-league',
     );
   });
 
-  it.each(
-    ALL_ENTRIES.filter(
-      (entry) =>
-        isDomesticLeague(entry) &&
-        entry.labelKey !== 'botolaPro' &&
-        !usesLocalizedFootballRoute(entry.competitionId),
-    ),
-  )('uses the named directory country and the same Latin league slug for $labelKey', (entry) => {
-    const country = canonicalCompetitionPath(entry, 'en').split('/')[3];
-    const code = countryDirectoryCodeFromSlug(country);
-    expect(code).toBeDefined();
-    expect(country).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
-    for (const locale of locales) {
-      const path = `/${locale}/competition/${country}/${entry.slugs.en}`;
-      expect(canonicalCompetitionPath(entry, locale)).toBe(path);
-      expect(countryDirectoryPath(locale, code!)).toBe(`/${locale}/country/${country}`);
-      expect(canonicalCompetitionRedirect(path)).toBeNull();
-      for (const namespace of ['leagues', 'competitions']) {
-        const previousPath = `/${locale}/${namespace}/${country}/${entry.slugs.en}`;
-        for (const suffix of ['', '/tracker', '/2025/fixtures', '/round/9']) {
-          expect(canonicalCompetitionRedirect(previousPath + suffix)).toBe(path + suffix);
+  it.each(ALL_ENTRIES)(
+    'round-trips every canonical locale and legacy hub for $labelKey',
+    (entry) => {
+      const oldSlug = entry.publicSlug ?? entry.slugs.en;
+      for (const locale of locales) {
+        const path = canonicalCompetitionPath(entry, locale);
+        expect(parseCompetitionPath(path)?.entry?.labelKey).toBe(entry.labelKey);
+        expect(
+          path.startsWith(locale === 'ar' ? '/ar/كرة-القدم/' : '/' + locale + '/football/'),
+        ).toBe(true);
+        expect(canonicalCompetitionRedirect(path)).toBeNull();
+        const year = entry.editionYear ? '/' + entry.editionYear : '';
+        const legacy =
+          '/' + locale + '/competition/' + competitionGeography(entry) + '/' + oldSlug + year;
+        if (entry.labelKey === 'wafcon2026' || entry.labelKey === 'wafcon2024') {
+          expect(parseCompetitionPath(legacy)?.entry?.labelKey).toBe(entry.labelKey);
         }
+        expect(canonicalCompetitionRedirect(legacy)).toBe(path);
+        expect(canonicalCompetitionRedirect('/' + locale + '/competitions/' + entry.slugs.en)).toBe(
+          path,
+        );
       }
-      expect(canonicalCompetitionRedirect(`/${locale}/leagues/${entry.slugs.en}/fixtures`)).toBe(
-        `${path}/fixtures`,
-      );
-      expect(
-        canonicalCompetitionRedirect(`/${locale}/competition/${code}/${entry.slugs[locale]}`),
-      ).toBe(path);
-    }
-  });
+    },
+  );
 
   it.each([
     [
@@ -158,27 +143,6 @@ describe('canonicalCompetitionRedirect', () => {
     }
   });
 
-  it.each(ALL_ENTRIES.filter((entry) => !isDomesticLeague(entry) && !isDomesticCup(entry)))(
-    'keeps the same geographic path across locales for $labelKey and redirects old public routes',
-    (entry) => {
-      const paths = locales.map((locale) => canonicalCompetitionPath(entry, locale));
-      expect(new Set(paths.map((path) => path.slice(3))).size).toBe(1);
-      for (const [index, locale] of locales.entries()) {
-        const path = paths[index];
-        expect(path).toMatch(
-          /^\/[a-z]{2}\/competition\/[a-z-]+\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/\d{4})?$/,
-        );
-        expect(canonicalCompetitionRedirect(path)).toBeNull();
-        for (const previous of [
-          `/${locale}/competitions/${entry.slugs.en}`,
-          `/${locale}/competition/${entry.countryKey}/${entry.slugs[locale]}`,
-        ]) {
-          expect(canonicalCompetitionRedirect(previous)).toBe(path);
-        }
-      }
-    },
-  );
-
   it.each([
     ['uefa-champions-league', 'europe/uefa-champions-league'],
     ['caf-champions-league', 'africa/caf-champions-league'],
@@ -197,15 +161,11 @@ describe('canonicalCompetitionRedirect', () => {
     ['olympics-women', 'world/olympics-women'],
   ])('uses the competition geography for %s', (slug, final) => {
     const entry = resolveCompetitionEntry(slug)!;
-    expect(canonicalCompetitionPath(entry, 'en')).toBe(`/en/competition/${final}`);
+    expect(canonicalCompetitionPath(entry, 'en')).toBe(`/en/football/${final}`);
   });
 
-  it.each([
-    ['england', 'fa-cup'],
-    ['spain', 'copa-del-rey'],
-    ['morocco', 'coupe-du-trone'],
-  ])('uses the named country for %s cup archive and round alternates', (country, slug) => {
-    const entry = resolveCompetitionEntry(slug)!;
+  it('keeps the same archived cup round across localized alternates', () => {
+    const entry = resolveCompetitionEntry('copa-del-rey')!;
     const { canonical, languages } = competitionAlternates(
       entry,
       'ar',
@@ -213,11 +173,13 @@ describe('canonicalCompetitionRedirect', () => {
       2026,
       '/round/quarter-finals',
     );
-    for (const locale of locales) {
-      const hub = `/${locale}/competition/${country}/${slug}`;
-      expect(canonicalCompetitionPath(entry, locale)).toBe(hub);
-      expect(new URL(languages[locale]).pathname).toBe(`${hub}/2025/round/quarter-finals`);
-    }
+    const expected = {
+      en: '/en/football/spain/copa-del-rey/2025/round/quarter-finals',
+      fr: '/fr/football/espagne/coupe-du-roi/2025/journee/quarter-finals',
+      ar: '/ar/كرة-القدم/إسبانيا/كأس-الملك/2025/الجولة/quarter-finals',
+    };
+    for (const locale of locales)
+      expect(decodeURI(new URL(languages[locale]).pathname)).toBe(expected[locale]);
     expect(canonical).toBe(languages.ar);
   });
 });
@@ -229,19 +191,19 @@ describe('international edition language paths', () => {
       '/en/competition/fifa/world-cup-2026/2022/bracket',
     ]) {
       expect(rewriteCompetitionPath(previous, 'fr')).toBe(
-        '/fr/competition/world/world-cup/2022/bracket',
+        '/fr/football/monde/coupe-du-monde/2022/tableau',
       );
     }
   });
 
   it('uses the named edition’s official year when switching languages', () => {
     expect(rewriteCompetitionPath('/ar/competition/caf/wafcon-2026/2025', 'en')).toBe(
-      '/en/competition/africa/wafcon/2026',
+      '/en/football/africa/wafcon/2026',
     );
     expect(rewriteCompetitionPath('/ar/competition/africa/wafcon/2024', 'en')).toBe(
-      '/en/competition/africa/wafcon/2024',
+      '/en/football/africa/wafcon/2024',
     );
-    expect(canonicalCompetitionRedirect('/en/competition/africa/wafcon')).toBeNull();
+    expect(canonicalCompetitionRedirect('/en/football/africa/wafcon')).toBeNull();
   });
 });
 

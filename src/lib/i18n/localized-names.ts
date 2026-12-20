@@ -13,7 +13,7 @@ import verifiedArabicPlayerNames from './verified-arabic-player-names.json';
 const ARABIC = /[\u0600-\u06FF]/;
 const arabic = (v: string | null | undefined) => (v && ARABIC.test(v) ? v : null);
 
-// From the 14 December Botola Pro spelling review, keyed by the provider player ID.
+// Reviewed Arabic spellings, keyed by the provider player ID.
 const arabicPlayerNames: Readonly<Partial<Record<number, string>>> = verifiedArabicPlayerNames;
 
 export function verifiedArabicPlayerName(

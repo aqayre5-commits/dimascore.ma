@@ -1,9 +1,7 @@
 import type { Locale } from '@/lib/i18n/config';
 
 /**
- * Locale-translated slugs for countries and confederations used in URL patterns.
- * Root segment /competition/ is NOT translated. Country/confederation and
- * tournament slugs ARE translated per locale.
+ * Localized slugs for the country and confederation segments in public football URLs.
  *
  * Keys are internal identifiers matching the FR slug by convention.
  */

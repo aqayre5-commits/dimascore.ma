@@ -5,7 +5,11 @@ import type { Locale } from '@/lib/i18n/config';
 import ar from '@/lib/i18n/messages/ar.json';
 import en from '@/lib/i18n/messages/en.json';
 import fr from '@/lib/i18n/messages/fr.json';
-import { countryDirectoryMetadata } from '@/lib/seo/country-directory-metadata';
+import {
+  countryDirectoryMetadata,
+  directoryIndexMetadata,
+} from '@/lib/seo/country-directory-metadata';
+import { buildDirectoryPageGraph, countryDirectoryEntity } from '@/lib/seo/directory-jsonld';
 import {
   countriesDirectoryPath,
   countryDirectoryHref,
@@ -157,6 +161,12 @@ describe('country directory paths', () => {
 });
 
 describe('country directory titles', () => {
+  it.each(['ar', 'fr', 'en'] as const)('brands the %s directory title once', async (locale) => {
+    const metadata = await directoryIndexMetadata(locale);
+    expect(metadata.title).toMatch(/^[^|]+ \| DimaScore$/);
+    expect(metadata.alternates?.canonical).toBe(`${BASE_URL}/${locale}/countries`);
+  });
+
   it.each([
     [
       'en',
@@ -190,9 +200,53 @@ describe('country directory titles', () => {
         timeZone: 'UTC',
       });
       const canonical = `${BASE_URL}/${locale}/country/${slug}`;
-      expect(metadata.title).toBe(title);
+      expect(metadata.title).toBe(`${title} | DimaScore`);
       expect(metadata.alternates?.canonical).toBe(canonical);
       expect(metadata.openGraph).toMatchObject({ title, url: canonical });
     },
   );
+});
+
+describe('country directory graph', () => {
+  it('links localized country paths using the same country identity in every language', () => {
+    const heading = 'دليل البلدان';
+    const country = { code: 'MA', name: 'المغرب' };
+    const arabic = countryDirectoryEntity(country, 'ar');
+    const french = countryDirectoryEntity({ ...country, name: 'Maroc' }, 'fr');
+    expect(arabic['@id']).toBe(french['@id']);
+    expect(arabic.url).toBe(`${BASE_URL}/ar/country/morocco`);
+    expect(french.url).toBe(`${BASE_URL}/fr/country/morocco`);
+    const url = `${BASE_URL}/ar/countries`;
+    const { '@graph': graph } = buildDirectoryPageGraph({
+      locale: 'ar',
+      path: '/ar/countries',
+      name: heading,
+      breadcrumbs: [{ label: 'الرئيسية', href: '/ar' }, { label: heading }],
+      destinations: [arabic],
+    });
+    expect(graph[0]).toMatchObject({
+      '@type': 'CollectionPage',
+      '@id': `${url}#webpage`,
+      inLanguage: 'ar-MA',
+      breadcrumb: { '@id': `${url}#breadcrumb` },
+      mainEntity: { '@id': `${url}#destinations` },
+    });
+    expect(graph[1]).toMatchObject({
+      '@type': 'ItemList',
+      numberOfItems: 1,
+      itemListElement: [{ position: 1, item: arabic }],
+    });
+  });
+
+  it('omits list entities when the directory has no published rows', () => {
+    const { '@graph': graph } = buildDirectoryPageGraph({
+      locale: 'en',
+      path: '/en/tournaments',
+      name: 'Football tournaments',
+      breadcrumbs: [{ label: 'Football tournaments' }],
+      destinations: [],
+    });
+    expect(graph.map((node) => node['@type'])).toEqual(['CollectionPage', 'BreadcrumbList']);
+    expect(graph[0]).not.toHaveProperty('mainEntity');
+  });
 });

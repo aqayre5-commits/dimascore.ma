@@ -16,6 +16,8 @@ import { isCompetitionEditionIndexable } from './competition-season-indexability
 import { competitionRoundSlugs } from './competition-rounds';
 import { lookupCompetitionRounds } from './competition-season-lookup';
 import { DEFAULT_SHARE_IMAGE } from './default-share-image';
+import { matchweekNumber } from '@/lib/match/match-view';
+import { leaguePhaseMatchday } from '@/lib/competitions/domestic-ties';
 
 function roundTitleLabel(round: string, label: string, locale: Locale): string {
   const qualifying =
@@ -62,20 +64,30 @@ export async function competitionRoundMetadata(
     getCompetitionRouteRounds(competitionId, seasonYear),
     getTranslations({ locale, namespace: 'domesticCup' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
-    isBotolaMatchweek && locale === 'en'
-      ? getTranslations({ locale, namespace: 'leaguePage' })
-      : undefined,
+    roundNumber != null ? getTranslations({ locale, namespace: 'leaguePage' }) : undefined,
     isCompetitionEditionIndexable(competitionId, seasonYear),
     options?.parent,
   ]);
   const { available, indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
   if (!available.has(round)) notFound();
+  const leagueRound = snapshot.type === 'League' && roundNumber != null;
+  const phaseMatchday = leaguePhaseMatchday(round);
+  const storedLabel = leagueRound
+    ? snapshot.rounds.find((item) => item.roundNumber === roundNumber)?.round
+    : null;
   const label =
     roundNumber != null
       ? (stage ??
-        tLeague?.('roundNumber', { n: roundNumber }) ??
+        (!isBotola && storedLabel && matchweekNumber(storedLabel) == null
+          ? localizeRound(storedLabel, locale)
+          : null) ??
+        (leagueRound && (!isBotola || locale === 'en')
+          ? tLeague?.('roundNumber', { n: roundNumber })
+          : undefined) ??
         tCup('matchday', { n: roundNumber }))
-      : localizeRound(round.replace(/-/g, ' '), locale) || round.replace(/-/g, ' ');
+      : phaseMatchday != null
+        ? `${tCup('leaguePhase')} · ${tCup('matchday', { n: phaseMatchday })}`
+        : localizeRound(round.replace(/-/g, ' '), locale) || round.replace(/-/g, ' ');
   const edition = SINGLE_YEAR_EDITION_IDS.has(competitionId)
     ? editionYearLabel(competitionId, seasonYear)
     : formatSeasonLabel(seasonYear);
@@ -104,7 +116,7 @@ export async function competitionRoundMetadata(
   );
   const images = parentMetadata?.openGraph?.images;
   return {
-    title: isBotola ? `${documentTitle} | DimaScore` : documentTitle,
+    title: `${documentTitle} | DimaScore`,
     description,
     alternates,
     robots: { index: editionIndexable && indexable.has(round), follow: true },

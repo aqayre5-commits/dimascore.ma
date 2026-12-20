@@ -1,18 +1,17 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { access, link, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const flags = process.argv.slice(2);
-if (flags.length > 1 || flags.some((flag) => !['--generate', '--help'].includes(flag))) {
-  throw new Error('Usage: npm run assets:botola [-- --generate | -- --help]');
+if (flags.some((flag) => !['--generate', '--help', '--shared'].includes(flag))) {
+  throw new Error('Usage: npm run assets:botola or npm run assets:football [-- --generate]');
 }
 if (flags.includes('--help')) {
   console.log(
-    'npm run assets:botola checks every published Botola WebP locally. Add only verified provider IDs ' +
-      'to src/lib/logos/botola-image-assets.json after checking identity and artwork. Then run ' +
-      'npm run assets:botola -- --generate to fetch and generate missing sizes. Existing files are kept.',
+    'Run assets:botola for Botola images or assets:football for the shared crest and portrait inventory. ' +
+      'Add -- --generate to generate missing sizes from the original artwork.',
   );
   process.exit(0);
 }
@@ -21,13 +20,18 @@ const require = createRequire(import.meta.url);
 // Next already installs Sharp for this platform. Use that pinned image codec for the asset task.
 const sharp = createRequire(require.resolve('next/package.json'))('sharp');
 const manifest = require('../src/lib/logos/botola-image-assets.json');
+const sharedManifest = require('../src/lib/logos/football-image-assets.json');
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const providerRoot = 'https://media.api-sports.io/football';
 const icon = manifest.railBadge;
-const groups = [{ source: join(publicDir, icon.source), outputs: [icon] }];
+const shared = flags.includes('--shared');
+const groups = shared ? [] : [{ source: join(publicDir, icon.source), outputs: [icon] }];
 
 for (const kind of ['teams', 'players']) {
-  const { ids, widths } = manifest[kind];
+  const localCrests = shared && kind === 'teams';
+  const { ids, widths } = shared
+    ? sharedManifest[localCrests ? 'crests' : 'players']
+    : manifest[kind];
   for (const values of [ids, widths]) {
     if (
       values.some((value) => !Number.isSafeInteger(value) || value < 1) ||
@@ -38,7 +42,9 @@ for (const kind of ['teams', 'players']) {
   }
   for (const id of ids) {
     groups.push({
-      source: `${providerRoot}/${kind}/${id}.png`,
+      source: localCrests
+        ? join(publicDir, 'logos', 'teams', `${id}.svg`)
+        : `${providerRoot}/${kind}/${id}.png`,
       outputs: widths.map((width) => ({
         path: `/logos/${kind}/${id}-${width}.webp`,
         width,
@@ -66,6 +72,13 @@ async function loadSource(source) {
   const data = Buffer.from(await response.arrayBuffer());
   if (data.length > 2_000_000 || (await sharp(data).metadata()).format !== 'png') {
     throw new Error(`Expected a provider PNG under 2 MB from ${source}.`);
+  }
+  if (
+    source.includes('/players/') &&
+    createHash('sha256').update(data).digest('hex') ===
+      '2ff7d52a628fce5d954c58480dde4e47396db4bb405b7b7d6a6567134bf86422'
+  ) {
+    throw new Error(`The provider returned a placeholder for ${source}.`);
   }
   return data;
 }
@@ -126,8 +139,10 @@ results.forEach((result, index) => {
   console.error(`${outputs[index].path}: ${result.reason.message}`);
 });
 if (failed) {
-  console.error(`${failed} Botola WebP checks failed.`);
+  console.error(`${failed} ${shared ? 'shared football' : 'Botola'} WebP checks failed.`);
   process.exitCode = 1;
 } else {
-  console.log(`Validated ${outputs.length} Botola WebPs. Generated ${generated} missing files.`);
+  console.log(
+    `Validated ${outputs.length} ${shared ? 'shared football' : 'Botola'} WebPs. Generated ${generated} missing files.`,
+  );
 }

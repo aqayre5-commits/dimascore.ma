@@ -14,6 +14,20 @@ export interface VerifiedMatchVenue {
 // Keys are the provider's fixture venue IDs. Add entries only after verifying the
 // venue identity and its visitor address with the club or venue operator.
 const VERIFIED_VENUES = new Map<number, VerifiedMatchVenue>([
+  // https://www.arsenal.com/media/430214/download#page=12
+  [
+    494,
+    {
+      key: 'emirates-stadium-london',
+      name: 'Emirates Stadium',
+      address: {
+        streetAddress: 'Hornsey Road',
+        addressLocality: 'London',
+        postalCode: 'N7 7AJ',
+        addressCountry: 'GB',
+      },
+    },
+  ],
   // https://hospitality.chelseafc.com/faq/contact-us
   [
     519,
@@ -25,6 +39,62 @@ const VERIFIED_VENUES = new Map<number, VerifiedMatchVenue>([
         addressLocality: 'London',
         postalCode: 'SW6 1HS',
         addressCountry: 'GB',
+      },
+    },
+  ],
+  // https://backend.liverpoolfc.com/sites/default/files/2026-03/Access_Statement_-_LATEST__March_5a6934336def9e01eeef96e550620350.pdf#page=4
+  [
+    550,
+    {
+      key: 'anfield-liverpool',
+      name: 'Anfield',
+      address: {
+        streetAddress: 'Anfield Road',
+        addressLocality: 'Liverpool',
+        postalCode: 'L4 0TH',
+        addressCountry: 'GB',
+      },
+    },
+  ],
+  // https://www.mancity.com/etihad-stadium/visiting-the-etihad-stadium
+  [
+    555,
+    {
+      key: 'etihad-stadium-manchester',
+      name: 'Etihad Stadium',
+      address: {
+        streetAddress: 'Ashton New Road',
+        addressLocality: 'Manchester',
+        postalCode: 'M11 3FF',
+        addressCountry: 'GB',
+      },
+    },
+  ],
+  // https://www.tottenhamhotspur.com/information/ground-regulations/
+  [
+    593,
+    {
+      key: 'tottenham-hotspur-stadium-london',
+      name: 'Tottenham Hotspur Stadium',
+      address: {
+        streetAddress: 'High Road, Tottenham',
+        addressLocality: 'London',
+        postalCode: 'N17 0AP',
+        addressCountry: 'GB',
+      },
+    },
+  ],
+  // https://www.psg.fr/en/the-club/facilities/parc-des-princes/practical-information
+  [
+    671,
+    {
+      key: 'parc-des-princes-paris',
+      name: 'Parc des Princes',
+      address: {
+        streetAddress: '24 Rue du Commandant Guilbaud',
+        addressLocality: 'Paris',
+        postalCode: '75016',
+        addressCountry: 'FR',
       },
     },
   ],

@@ -3,7 +3,8 @@
 import { type LogoStatus } from '@/lib/logos/status';
 import { compactCompetitionLogoSrc } from '@/lib/constants/competition-logos';
 import { compactTeamLogoSrc } from '@/lib/constants/team-logos';
-import { botolaCrestVariants, BOTOLA_RAIL_BADGE } from '@/lib/logos/botola-image-variants';
+import { crestImageVariants } from '@/lib/logos/football-image-variants';
+import { BOTOLA_RAIL_BADGE } from '@/lib/logos/botola-image-variants';
 import { FallbackMark, type FallbackMarkProps } from './FallbackMark';
 import { useImageFallback } from './useImageFallback';
 import { flagImageSrc } from '@/lib/logos/flag-src';
@@ -46,11 +47,15 @@ export function TeamMark({
 }: TeamMarkProps) {
   const image = flagImageSrc({ teamId, countryCode, logoUrl: src, isNational, logoStatus: status });
   const compactSize = size ?? (compact ? 32 : undefined);
-  const variants = botolaCrestVariants(image, compactSize);
+  const variants = crestImageVariants(image, compactSize);
   const primary =
     variants?.src ?? compactCompetitionLogoSrc(compactTeamLogoSrc(image, compactSize), compactSize);
   const original =
-    primary === BOTOLA_RAIL_BADGE.path ? BOTOLA_RAIL_BADGE.source : variants && image;
+    primary === BOTOLA_RAIL_BADGE.path
+      ? BOTOLA_RAIL_BADGE.source
+      : primary !== image
+        ? image
+        : null;
   const { src: display, onError, ref } = useImageFallback(primary, original);
   const responsive = display === variants?.src ? variants : null;
 

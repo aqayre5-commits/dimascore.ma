@@ -12,8 +12,6 @@ import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 import { isBotolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { parseCompetitionPath } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
-import { usesLocalizedFootballRoute } from '@/lib/seo/regional-league-routes';
-import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { parseHubPath } from '@/lib/team/hub-paths';
 
 const labels: Record<Locale, string> = {
@@ -38,16 +36,13 @@ export function LangSwitcher({ inline = false }: { inline?: boolean }) {
   const router = useRouter();
   const [hash, setHash] = useState('');
   const rendererSlug = /^\/(?:ar|en|fr)\/league-view\/([^/]+)/.exec(pathname)?.[1];
-  const competitionId =
-    parseCompetitionPath(pathname)?.entry?.competitionId ??
-    (rendererSlug ? resolveCompetitionEntry(rendererSlug)?.competitionId : undefined);
-  const keepCompetitionSearch =
-    competitionId != null &&
-    (competitionId === LEAGUE_IDS.BOTOLA_PRO_1 || usesLocalizedFootballRoute(competitionId));
+  const competition =
+    parseCompetitionPath(pathname)?.entry ??
+    (rendererSlug ? resolveCompetitionEntry(rendererSlug) : undefined);
   const hub = parseHubPath(pathname);
   const keepSearch =
     (hub?.kind === 'club' && hub.tab === 'matches') ||
-    keepCompetitionSearch ||
+    Boolean(competition) ||
     isBotolaTrackerPath(pathname) ||
     pathname === '/ar/botola-tracker-preview' ||
     /^\/(?:ar|en|fr)\/tv-schedule$/.test(pathname);

@@ -33,11 +33,11 @@ describe('Morocco hub cross-links', () => {
     expect(href('en', 'botola')).toBe('/en/football/morocco/botola-pro');
     expect(href('fr', 'botola')).toBe('/fr/football/maroc/botola-pro');
     expect(href('ar', 'botola')).toBe('/ar/كرة-القدم/المغرب/البطولة-الاحترافية');
-    expect(href('en', 'afcon')).toBe('/en/competition/africa/afcon/2025');
-    expect(href('fr', 'afcon')).toBe('/fr/competition/africa/afcon/2025');
-    expect(href('ar', 'afcon')).toBe('/ar/competition/africa/afcon/2025');
-    expect(href('en', 'worldCup')).toBe('/en/competition/world/world-cup/2026');
-    expect(href('ar', 'worldCup')).toBe('/ar/competition/world/world-cup/2026');
+    expect(href('en', 'afcon')).toBe('/en/football/africa/afcon/2025');
+    expect(href('fr', 'afcon')).toBe('/fr/football/afrique/can/2025');
+    expect(href('ar', 'afcon')).toBe('/ar/كرة-القدم/إفريقيا/كأس-أمم-إفريقيا/2025');
+    expect(href('en', 'worldCup')).toBe('/en/football/world/world-cup/2026');
+    expect(href('ar', 'worldCup')).toBe('/ar/كرة-القدم/العالم/كأس-العالم/2026');
     for (const locale of ['en', 'fr', 'ar'] as const)
       for (const l of moroccoHubLinks(locale)) expect(l.href).not.toMatch(/\/x\/|undefined|null/);
   });

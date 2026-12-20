@@ -55,18 +55,56 @@ const localizedHubs = {
 };
 const regionalSuffix = (suffix: string, locale: 'ar' | 'fr' | 'en') =>
   suffix.replace(
-    /\b(fixtures|standings|stats|round|tracker)\b/,
+    /\b(fixtures|standings|stats|round|tracker|bracket)\b/,
     (segment) =>
       ({
+        bracket: { ar: 'الأدوار-الإقصائية', fr: 'tableau', en: 'bracket' },
         fixtures: { ar: 'المباريات', fr: 'matchs', en: 'fixtures' },
         standings: { ar: 'الترتيب', fr: 'classement', en: 'standings' },
         stats: { ar: 'الإحصائيات', fr: 'statistiques', en: 'stats' },
         round: { ar: 'الجولة', fr: 'journee', en: 'round' },
         tracker: { ar: 'تطور-ترتيب-البطولة', fr: 'evolution-du-classement', en: 'tracker' },
-      })[segment as 'fixtures' | 'standings' | 'stats' | 'round' | 'tracker'][locale],
+      })[segment as 'fixtures' | 'standings' | 'stats' | 'round' | 'tracker' | 'bracket'][locale],
   );
 
-const UCL = '/en/competition/europe/uefa-champions-league';
+const localizedPath = {
+  'coupe-du-trone': {
+    ar: '/ar/كرة-القدم/المغرب/كأس-العرش',
+    fr: '/fr/football/maroc/coupe-du-trone',
+    en: '/en/football/morocco/coupe-du-trone',
+  },
+  'afcon-u23': {
+    ar: '/ar/كرة-القدم/إفريقيا/كأس-أمم-إفريقيا-تحت-23',
+    fr: '/fr/football/afrique/can-u23',
+    en: '/en/football/africa/afcon-u23',
+  },
+  ucl: {
+    ar: '/ar/كرة-القدم/أوروبا/دوري-أبطال-أوروبا',
+    fr: '/fr/football/europe/ligue-des-champions',
+    en: '/en/football/europe/uefa-champions-league',
+  },
+  'caf-champions-league': {
+    ar: '/ar/كرة-القدم/إفريقيا/دوري-أبطال-أفريقيا',
+    fr: '/fr/football/afrique/ligue-des-champions-caf',
+    en: '/en/football/africa/caf-champions-league',
+  },
+  'world-cup': {
+    ar: '/ar/كرة-القدم/العالم/كأس-العالم',
+    fr: '/fr/football/monde/coupe-du-monde',
+    en: '/en/football/world/world-cup',
+  },
+  afcon: {
+    ar: '/ar/كرة-القدم/إفريقيا/كأس-أمم-إفريقيا',
+    fr: '/fr/football/afrique/can',
+    en: '/en/football/africa/afcon',
+  },
+  wafcon: {
+    ar: '/ar/كرة-القدم/إفريقيا/كأس-أمم-إفريقيا-للسيدات',
+    fr: '/fr/football/afrique/can-feminine',
+    en: '/en/football/africa/wafcon',
+  },
+};
+const UCL = localizedPath.ucl.en;
 
 describe('2027 AFCON U23 qualifying links', () => {
   const loadQualifierSeasons = async () => ({
@@ -82,7 +120,7 @@ describe('2027 AFCON U23 qualifying links', () => {
     })),
   });
 
-  it.each(['ar', 'fr', 'en'])(
+  it.each(['ar', 'fr', 'en'] as const)(
     'retains round links as direct localized redirects in %s',
     async (locale) => {
       const base = `/${locale}/competition/africa/afcon-u23`;
@@ -98,7 +136,9 @@ describe('2027 AFCON U23 qualifying links', () => {
         ['semi-finals', '2nd'],
         ['final', '3rd'],
       ]) {
-        const target = `${base}/round/${ordinal}-qualifying-round`;
+        const target =
+          localizedPath['afcon-u23'][locale] +
+          regionalSuffix(`/round/${ordinal}-qualifying-round`, locale);
         expect(await resolveRound(`${base}/round/${legacy}`)).toEqual({
           kind: 'redirect',
           pathname: target,
@@ -108,7 +148,9 @@ describe('2027 AFCON U23 qualifying links', () => {
         expect(await resolveRound(target)).toBeNull();
       }
       expect(await resolveRound(`${base}/round/group-a`)).toEqual({ kind: 'missing' });
-      expect(await resolveRound(`${base}/bracket`)).toBeNull();
+      expect(
+        await resolveRound(localizedPath['afcon-u23'][locale] + regionalSuffix('/bracket', locale)),
+      ).toBeNull();
     },
   );
 });
@@ -177,13 +219,13 @@ describe('competition routing before streaming', () => {
           ['', '/2024', '/2024/round/quarter-finals'],
         ],
       ] as const;
-      for (const [oldBase, newBase, suffixes] of bases) {
+      for (const [oldBase, , suffixes] of bases) {
         for (const suffix of suffixes) {
           const before = `/${locale}/${oldBase}${suffix}`;
           const final =
             oldBase === 'leagues/botola-2'
               ? localizedHubs['botola-2'][locale] + regionalSuffix(suffix, locale)
-              : `/${locale}/${newBase}${suffix}`;
+              : localizedPath['coupe-du-trone'][locale] + regionalSuffix(suffix, locale);
           expect(await resolve(before)).toEqual({
             kind: 'redirect',
             pathname: final,
@@ -326,30 +368,32 @@ describe('competition routing before streaming', () => {
   );
 
   it.each([
-    ['en', 'england/fa-cup', 'gb-eng/fa-cup'],
-    ['fr', 'spain/copa-del-rey', 'espagne/coupe-du-roi'],
-    ['ar', 'england/fa-cup', 'إنجلترا/كأس-إنجلترا'],
-  ])('migrates cup rounds and tab aliases in one hop in %s', async (locale, canonical, legacy) => {
-    const final = `/${locale}/competition/${canonical}`;
-    const slug = canonical.split('/')[1];
-    for (const alias of [`/${locale}/competitions/${slug}`, `/${locale}/competition/${legacy}`]) {
-      expect(await resolve(alias)).toMatchObject({ pathname: final, status: 308 });
-      expect(await resolve(`${alias}/stats`)).toMatchObject({ pathname: final, status: 301 });
-      expect(await resolve(`${alias}/2024/round/quarter-finals`)).toMatchObject({
-        pathname: `${final}/2024/round/quarter-finals`,
-        status: 308,
-      });
-      expect(await resolve(`${alias}/fixtures`, 'season=2024&ref=cup')).toEqual({
-        kind: 'redirect',
-        pathname: `${final}/2024`,
-        dropSeasonQuery: true,
-        status: 308,
-      });
-    }
-    expect(await resolve(final)).toBeNull();
-    expect(await resolve(`${final}/2024/round/quarter-finals`)).toBeNull();
-    expect(await resolve(`${final}/2024`, 'ref=cup')).toBeNull();
-  });
+    ['en', 'fa-cup', 'gb-eng/fa-cup', '/en/football/england/fa-cup'],
+    ['fr', 'copa-del-rey', 'espagne/coupe-du-roi', '/fr/football/espagne/coupe-du-roi'],
+    ['ar', 'fa-cup', 'إنجلترا/كأس-إنجلترا', '/ar/كرة-القدم/إنجلترا/كأس-إنجلترا'],
+  ] as const)(
+    'migrates cup rounds and tab aliases in one hop in %s',
+    async (locale, slug, legacy, final) => {
+      const archivedRound = final + regionalSuffix('/2024/round/quarter-finals', locale);
+      for (const alias of [`/${locale}/competitions/${slug}`, `/${locale}/competition/${legacy}`]) {
+        expect(await resolve(alias)).toMatchObject({ pathname: final, status: 308 });
+        expect(await resolve(`${alias}/stats`)).toMatchObject({ pathname: final, status: 301 });
+        expect(await resolve(`${alias}/2024/round/quarter-finals`)).toMatchObject({
+          pathname: archivedRound,
+          status: 308,
+        });
+        expect(await resolve(`${alias}/fixtures`, 'season=2024&ref=cup')).toEqual({
+          kind: 'redirect',
+          pathname: `${final}/2024`,
+          dropSeasonQuery: true,
+          status: 308,
+        });
+      }
+      expect(await resolve(final)).toBeNull();
+      expect(await resolve(archivedRound)).toBeNull();
+      expect(await resolve(`${final}/2024`, 'ref=cup')).toBeNull();
+    },
+  );
 
   it('validates the archive and keeps the explicit current edition available across its rollover', async () => {
     expect(await resolve(`${BOTOLA}/2024/round/9`)).toBeNull();
@@ -381,19 +425,17 @@ describe('competition routing before streaming', () => {
   });
 
   it('routes published leagues to the tracker and keeps the season on aliases', async () => {
-    expect(
-      await resolve('/en/competition/england/premier-league/tracker', 'season=2024'),
-    ).toBeNull();
+    expect(await resolve('/en/football/england/premier-league/tracker', 'season=2024')).toBeNull();
     expect(
       await resolve('/en/competition/angleterre/premier-league/tracker', 'season=2024'),
     ).toEqual({
       kind: 'redirect',
-      pathname: '/en/competition/england/premier-league/tracker',
+      pathname: '/en/football/england/premier-league/tracker',
       dropSeasonQuery: false,
       status: 301,
     });
-    expect(await resolve('/en/competition/france/ligue-1/tracker')).toBeNull();
-    expect(await resolve('/en/competition/saudi-arabia/saudi-pro-league/tracker')).toBeNull();
+    expect(await resolve('/en/football/france/ligue-1/tracker')).toBeNull();
+    expect(await resolve('/en/football/saudi-arabia/saudi-pro-league/tracker')).toBeNull();
     expect(await resolve(`${BOTOLA}/tracker`)).toBeNull();
     expect(await resolve('/en/competition/morocco/coupe-du-trone/tracker')).toEqual({
       kind: 'missing',
@@ -402,7 +444,7 @@ describe('competition routing before streaming', () => {
   });
 
   it('sends a country-code URL with an archive query straight to the final tab', async () => {
-    const target = '/en/competition/england/premier-league/2025/fixtures';
+    const target = '/en/football/england/premier-league/2025/fixtures';
     for (const alias of [
       '/en/competition/gb-eng/premier-league/fixtures',
       '/en/leagues/england/premier-league/fixtures',
@@ -442,10 +484,11 @@ describe('competition routing before streaming', () => {
     expect(await resolve(`${UCL}/2024/bracket`)).toBeNull();
   });
 
-  it.each(['ar', 'fr', 'en'])(
+  it.each(['ar', 'fr', 'en'] as const)(
     'preserves flat, federation and transitional aliases in %s',
     async (locale) => {
-      const target = `/${locale}/competition/europe/uefa-champions-league`;
+      const target = localizedPath.ucl[locale];
+      const archivedRound = target + regionalSuffix('/2024/round/knockout-play-offs', locale);
       for (const alias of [
         'competitions/champions-league',
         'competition/uefa/champions-league',
@@ -455,24 +498,25 @@ describe('competition routing before streaming', () => {
         expect(await resolve(previous)).toMatchObject({ pathname: target, status: 308 });
         expect(await resolve(`${previous}/2024/round/round-of-32`)).toEqual({
           kind: 'redirect',
-          pathname: `${target}/2024/round/knockout-play-offs`,
+          pathname: archivedRound,
           dropSeasonQuery: false,
           status: 308,
         });
       }
       expect(await resolve(target)).toBeNull();
-      expect(await resolve(`${target}/2024/round/knockout-play-offs`)).toBeNull();
+      expect(await resolve(archivedRound)).toBeNull();
       expect(await resolve(`/${locale}/competition/caf/caf-champions-league`)).toMatchObject({
-        pathname: `/${locale}/competition/africa/caf-champions-league`,
+        pathname: localizedPath['caf-champions-league'][locale],
         status: 308,
       });
     },
   );
 
-  it.each(['ar', 'fr', 'en'])(
+  it.each(['ar', 'fr', 'en'] as const)(
     'uses the stable World Cup hub and keeps archives in %s',
     async (locale) => {
-      const worldCup = `/${locale}/competition/world/world-cup`;
+      const worldCup = localizedPath['world-cup'][locale];
+      const archivedBracket = worldCup + regionalSuffix('/2022/bracket', locale);
       const edition = `${worldCup}/2026`;
       for (const alias of [
         'competitions/world-cup-2026',
@@ -483,46 +527,50 @@ describe('competition routing before streaming', () => {
         expect(await resolve(previous)).toMatchObject({ pathname: edition, status: 308 });
         if (alias.endsWith('/2026')) continue;
         expect(await resolve(`${previous}/2022/bracket`)).toMatchObject({
-          pathname: `${worldCup}/2022/bracket`,
+          pathname: archivedBracket,
           status: 308,
         });
       }
       expect(await resolve(worldCup)).toBeNull();
       expect(await resolve(edition)).toBeNull();
-      expect(await resolve(`${worldCup}/2022/bracket`)).toBeNull();
+      expect(await resolve(archivedBracket)).toBeNull();
     },
   );
 
-  it.each(['ar', 'fr', 'en'])('localizes named AFCON and WAFCON editions in %s', async (locale) => {
-    for (const [old, target] of [
-      ['afcon-2025', 'afcon/2025'],
-      ['wafcon-2024', 'wafcon/2024'],
-      ['wafcon-2026', 'wafcon/2026'],
-    ]) {
-      const url = `/${locale}/competition/africa/${target}`;
-      expect(await resolve(`/${locale}/competitions/${old}`)).toMatchObject({
-        pathname: url,
-        status: 308,
-      });
-      expect(await resolve(`/${locale}/competition/caf/${old}`)).toMatchObject({
-        pathname: url,
-        status: 308,
-      });
-      expect(await resolve(url)).toBeNull();
-      expect(await resolve(`${url}/bracket`)).toBeNull();
-    }
-    expect(await resolve(`/${locale}/competition/africa/afcon`)).toBeNull();
-    expect(await resolve(`/${locale}/competition/africa/wafcon`)).toBeNull();
-  });
+  it.each(['ar', 'fr', 'en'] as const)(
+    'localizes named AFCON and WAFCON editions in %s',
+    async (locale) => {
+      for (const [old, target] of [
+        ['afcon-2025', 'afcon/2025'],
+        ['wafcon-2024', 'wafcon/2024'],
+        ['wafcon-2026', 'wafcon/2026'],
+      ]) {
+        const [series, year] = target.split('/') as ['afcon' | 'wafcon', string];
+        const url = localizedPath[series][locale] + '/' + year;
+        expect(await resolve(`/${locale}/competitions/${old}`)).toMatchObject({
+          pathname: url,
+          status: 308,
+        });
+        expect(await resolve(`/${locale}/competition/caf/${old}`)).toMatchObject({
+          pathname: url,
+          status: 308,
+        });
+        expect(await resolve(url)).toBeNull();
+        expect(await resolve(url + regionalSuffix('/bracket', locale))).toBeNull();
+      }
+      expect(await resolve(localizedPath.afcon[locale])).toBeNull();
+      expect(await resolve(localizedPath.wafcon[locale])).toBeNull();
+    },
+  );
 
   it('prefers the corresponding editorial edition slug over a redundant numeric suffix', async () => {
     expect(await resolve('/en/competition/caf/wafcon-2026/2024')).toEqual({
       kind: 'redirect',
-      pathname: '/en/competition/africa/wafcon/2024',
+      pathname: '/en/football/africa/wafcon/2024',
       dropSeasonQuery: false,
       status: 308,
     });
-    expect(await resolve('/en/competition/africa/wafcon/2024/bracket')).toBeNull();
+    expect(await resolve('/en/football/africa/wafcon/2024/bracket')).toBeNull();
   });
 
   it('serves only known league-phase knockout placeholders and validates years by edition', async () => {
@@ -538,7 +586,7 @@ describe('competition routing before streaming', () => {
 
   it('lets Next serve a generated Open Graph image, preserving the suffix on canonical redirects', async () => {
     const suffix = '/opengraph-image-i9zysm';
-    const league = '/en/competition/england/premier-league';
+    const league = '/en/football/england/premier-league';
     const lookup = vi.fn(loadSeasons);
     expect(
       await resolveCompetitionRequest(league + suffix, new URLSearchParams('asset-v'), lookup),
@@ -603,7 +651,7 @@ describe('edition-aware language paths', () => {
       2026,
       '/bracket',
     );
-    expect(new URL(languages.fr).pathname).toBe('/fr/competition/world/world-cup/2022/bracket');
+    expect(new URL(languages.fr).pathname).toBe('/fr/football/monde/coupe-du-monde/2022/tableau');
   });
 });
 

@@ -28,7 +28,7 @@ export async function directoryIndexMetadata(locale: Locale): Promise<Metadata> 
   const description = t('countriesDescription');
   const alternates = directoryAlternates(countriesDirectoryPath, locale);
   return {
-    title,
+    title: `${title} | DimaScore`,
     description,
     alternates,
     openGraph: {
@@ -40,6 +40,7 @@ export async function directoryIndexMetadata(locale: Locale): Promise<Metadata> 
       type: 'website',
       images: [DEFAULT_SHARE_IMAGE],
     },
+    twitter: { card: 'summary_large_image', title, description, images: [DEFAULT_SHARE_IMAGE.url] },
   };
 }
 
@@ -57,7 +58,7 @@ export async function countryDirectoryMetadata(
   const images = country.code === 'MA' ? hubOgImage('edition-maroc', locale, title) : null;
 
   return {
-    title,
+    title: `${title} | DimaScore`,
     description,
     alternates,
     robots: { index: true, follow: true },
@@ -74,7 +75,7 @@ export async function countryDirectoryMetadata(
       card: 'summary_large_image',
       title,
       description,
-      ...(images && { images: images.twitter }),
+      images: images?.twitter ?? [DEFAULT_SHARE_IMAGE.url],
     },
   };
 }

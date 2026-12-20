@@ -8,9 +8,23 @@ import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { AFCON_2027_LOGO, resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
+import {
+  buildGraph,
+  buildWebPage,
+  buildBreadcrumbList,
+  buildCompetitionCoverage,
+  buildFixtureItemList,
+  buildStandingsItemList,
+  teamEntityId,
+} from '@/lib/seo/jsonld';
+import { buildFootballCompetitionEntity } from '@/lib/seo/competition-graph';
+import { matchHref } from '@/lib/seo/match-slug';
 import { BASE_URL } from '@/lib/constants/site';
-import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
+import {
+  canonicalCompetitionPath,
+  competitionAlternates,
+  competitionEditionPath,
+} from '@/lib/seo/competition-canonical';
 import { supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import {
   buildCompetitionHrefById,
@@ -30,11 +44,18 @@ import {
 } from '@/lib/db/queries/league';
 import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { getCupXIOverview } from '@/lib/db/queries/premier-league-matchweek';
-import { getStandings } from '@/lib/db/queries';
+import { getCachedCompetitionStandings } from '@/lib/competitions/cached-competition';
 import { supportsCompetitionXI } from '@/lib/competitions/competition-xi-rounds';
 import { isAfconU23QualifyingEdition } from '@/lib/competitions/afcon-u23-2027';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
-import { buildCupRounds } from '@/lib/competitions/domestic-ties';
+import {
+  buildCupRounds,
+  findCupRound,
+  leaguePhaseMatchday,
+  LEAGUE_PHASE_SLUG,
+} from '@/lib/competitions/domestic-ties';
+import { groupFixturesByDay } from '@/lib/competitions/template-model';
+import { isBracketRound } from '@/lib/competitions/bracket';
 import { verifiedFifaU20GroupStandings } from '@/lib/competitions/fifa-u20-group-standings';
 import {
   competitionHomeCards,
@@ -42,9 +63,13 @@ import {
 } from '@/lib/competitions/match-card-labels';
 import {
   GROUP_STAGE_TEMPLATE_IDS,
+  GROUPS_SLUG,
   SINGLE_YEAR_EDITION_IDS,
+  buildGroups,
   editionYearLabel,
+  groupFixtures,
   groupStageRoundSlug,
+  isGroupRound,
 } from '@/lib/competitions/group-stage';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
@@ -54,6 +79,9 @@ import { competitionHubDisplayName, competitionHeading } from '@/lib/competition
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { isConfirmedProviderStandings } from '@/lib/standings/provider-snapshot';
+import { teamHref } from '@/lib/team/hub-paths';
+import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { mcFont } from '@/components/match/centre/font';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
@@ -94,7 +122,9 @@ async function getCachedCupData(
     getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
     getCompetitionTeams(db, competitionId, seasonYear),
     getLeagueStatsMeta(db, competitionId, seasonYear),
-    withStandings ? getStandings(db, competitionId, seasonYear) : Promise.resolve([]),
+    withStandings
+      ? getCachedCompetitionStandings(competitionId, seasonYear, finishedSeason)
+      : Promise.resolve([]),
     xiRead,
   ]);
   return {
@@ -168,20 +198,22 @@ export async function renderDomesticCupPage(
   // Independent reads run together (was ten awaits in series across this renderer); only the cup
   // data below needs the resolved season year.
   const countryCode = competition.countryCode;
-  const [tBc, tL, tMenu, tCup, season, snapshotTime, homeCardLabels, country] = await Promise.all([
-    getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
-    getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
-    getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
-    getTranslations({ locale: rawLocale, namespace: 'domesticCup' }),
-    resolveCompetitionSeason(
-      competition.id,
-      requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
-      GROUP_STAGE_TEMPLATE_IDS.has(competition.id),
-    ),
-    getSiteTime(),
-    getCompetitionMatchCardLabels(rawLocale),
-    isDomesticCup(entry) && countryCode ? getDirectoryCountry(countryCode, locale) : null,
-  ]);
+  const [tBc, tL, tMenu, tCup, tTournament, season, snapshotTime, homeCardLabels, country] =
+    await Promise.all([
+      getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
+      getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
+      getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
+      getTranslations({ locale: rawLocale, namespace: 'domesticCup' }),
+      getTranslations({ locale: rawLocale, namespace: 'tournament' }),
+      resolveCompetitionSeason(
+        competition.id,
+        requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
+        GROUP_STAGE_TEMPLATE_IDS.has(competition.id),
+      ),
+      getSiteTime(),
+      getCompetitionMatchCardLabels(rawLocale),
+      isDomesticCup(entry) && countryCode ? getDirectoryCountry(countryCode, locale) : null,
+    ]);
   const todayKey = toSiteDateKey(new Date(snapshotTime));
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
   const qualifyingOnly = isAfconU23QualifyingEdition(competition.id, seasonYear);
@@ -276,14 +308,22 @@ export async function renderDomesticCupPage(
     : formatSeasonLabel(seasonYear);
 
   const editionPath = competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
-  const storedRound = initialRoundSlug
-    ? buildCupRounds(competition.id, seasonYear, [], rounds).find(
-        ({ slug }) => (groupMode ? groupStageRoundSlug(slug) : slug) === initialRoundSlug,
-      )
-    : undefined;
-  const roundTitle = initialRoundSlug
-    ? localizeRound(storedRound?.label ?? initialRoundSlug.replace(/-/g, ' '), locale)
-    : null;
+  const roundOptions = initialRoundSlug
+    ? buildCupRounds(competition.id, seasonYear, fixtures, rounds)
+    : [];
+  const storedRound = groupMode
+    ? roundOptions.find(({ slug }) => groupStageRoundSlug(slug) === initialRoundSlug)
+    : findCupRound(roundOptions, initialRoundSlug ?? null);
+  const phaseMatchday = leaguePhaseMatchday(storedRound?.label ?? initialRoundSlug);
+  const roundTitle = bracket
+    ? qualifyingOnly
+      ? tCup('qualifyingRounds')
+      : tTournament('bracketPageTitle')
+    : phaseMatchday != null
+      ? `${tCup('leaguePhase')} · ${tCup('matchday', { n: phaseMatchday })}`
+      : initialRoundSlug
+        ? localizeRound(storedRound?.label ?? initialRoundSlug.replace(/-/g, ' '), locale)
+        : null;
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
     ...(countryName
@@ -316,13 +356,119 @@ export async function renderDomesticCupPage(
     }))
     .sort((first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id);
   const bracketHref =
-    qualifyingOnly || supportsCompetitionBracket(competition.id) ? `${editionPath}/bracket` : null;
+    qualifyingOnly || supportsCompetitionBracket(competition.id)
+      ? competitionEditionPath(entry, locale, seasonYear, currentSeasonYear, '/bracket')
+      : null;
   const suffix = bracket ? '/bracket' : initialRoundSlug ? `/round/${initialRoundSlug}` : '';
-  const pageUrl = `${BASE_URL}${editionPath}${suffix}`;
+  const pageUrl = competitionAlternates(
+    entry,
+    locale,
+    seasonYear,
+    currentSeasonYear,
+    suffix,
+  ).canonical;
+  const editionName = competitionHeading(competitionName, seasonLabel);
+  const pageHeading = roundTitle ? `${editionName} · ${roundTitle}` : editionName;
+  const entity = buildFootballCompetitionEntity({
+    entry,
+    locale,
+    name: competitionName,
+    league: false,
+  });
+  const coverage = buildCompetitionCoverage({
+    baseUrl: BASE_URL,
+    locale,
+    competitionId: competition.id,
+    seasonYear,
+    editionName,
+    editionHref: editionPath,
+    round:
+      roundTitle && (bracket || initialRoundSlug)
+        ? { key: bracket ? 'bracket' : initialRoundSlug!, name: roundTitle, href: pageUrl }
+        : undefined,
+  });
+  // The draw and group tables have their own presentation. Describe the fixture list only
+  // where the initial view actually shows the selected round's chronological match cards.
+  const fixtureList =
+    !bracket &&
+    storedRound &&
+    (groupMode ? isGroupRound(storedRound.label) : phaseFormat && !isBracketRound(storedRound.slug))
+      ? buildFixtureItemList(
+          pageUrl,
+          pageHeading,
+          groupFixturesByDay(storedRound.fixtures).flatMap(({ fixtures: dayFixtures }) =>
+            dayFixtures.map(
+              (fixture) =>
+                BASE_URL +
+                matchHref(locale, {
+                  id: fixture.id,
+                  homeSlug: fixture.homeTeam?.slug,
+                  awaySlug: fixture.awayTeam?.slug,
+                }),
+            ),
+          ),
+        )
+      : null;
+  const leaguePhaseTable =
+    phaseFormat && initialRoundSlug === LEAGUE_PHASE_SLUG
+      ? {
+          rows: standings,
+          fixtures,
+          teamCount: phaseFormat.teams,
+          name: tCup('leaguePhaseStandings'),
+        }
+      : null;
+  const groups =
+    groupMode && initialRoundSlug && !options.legacyGroupStage && editionFormat?.groups
+      ? buildGroups(groupStandings)
+      : [];
+  const group =
+    initialRoundSlug === GROUPS_SLUG
+      ? groups[0]
+      : groups.find(({ slug }) => slug === initialRoundSlug);
+  const table =
+    leaguePhaseTable ??
+    (group && editionFormat?.groups
+      ? {
+          rows: group.rows,
+          fixtures: groupFixtures(fixtures, group),
+          teamCount: editionFormat.groups.size,
+          name: localizeRound(group.label, locale),
+        }
+      : null);
+  const standingsList =
+    table &&
+    isConfirmedProviderStandings(
+      table.rows,
+      table.fixtures,
+      competition.id,
+      seasonYear,
+      snapshotTime,
+      table.teamCount,
+    )
+      ? buildStandingsItemList(
+          pageUrl,
+          table.name,
+          table.rows
+            .toSorted((a, b) => a.rank - b.rank)
+            .flatMap(({ team }) =>
+              team
+                ? [
+                    {
+                      name: getTeamDisplayName(team, locale),
+                      url: new URL(teamHref(locale, team), BASE_URL).href,
+                      entityId: teamEntityId(BASE_URL, team),
+                    },
+                  ]
+                : [],
+            ),
+        )
+      : null;
+  const mainList = fixtureList ?? standingsList;
   const seasonLinks = Object.fromEntries(
     availableSeasons.map(({ year }) => [
       year,
-      `${competitionEditionPath(entry, locale, year, currentSeasonYear)}${bracket ? '/bracket' : ''}`,
+      competitionEditionPath(entry, locale, year, currentSeasonYear, bracket ? '/bracket' : ''),
     ]),
   );
 
@@ -332,12 +478,19 @@ export async function renderDomesticCupPage(
         graph={buildGraph(
           buildWebPage({
             url: pageUrl,
-            name: competitionHeading(competitionName, seasonLabel),
+            name: pageHeading,
             locale,
             baseUrl: BASE_URL,
             type: 'CollectionPage',
             hasBreadcrumb: true,
+            collectionId: coverage.collectionId,
+            about: { '@id': entity['@id'] },
+            mainEntityId: mainList?.['@id'] ?? coverage.collectionId,
           }),
+          entity,
+          coverage.season,
+          coverage.round,
+          mainList,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}
       />
@@ -348,6 +501,7 @@ export async function renderDomesticCupPage(
             locale={locale}
             competitionId={competition.id}
             competitionName={competitionName}
+            heading={pageHeading}
             logoSrc={logoSrc}
             invertLogo={invertLogo}
             countryName={countryName}

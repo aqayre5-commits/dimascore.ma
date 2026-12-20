@@ -44,6 +44,7 @@ export async function CountryDirectoryPage({
         <div className="mark country-flag-box">
           <DirectoryFlag
             country={country}
+            alt={t('flagAlt', { country: country.name })}
             className="country-country-flag"
             width={128}
             height={90}

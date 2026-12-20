@@ -2,7 +2,9 @@ import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { ChevronRight, Globe2, Trophy } from 'lucide-react';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { editionYearLabel } from '@/lib/competitions/group-stage';
+import { BASE_URL } from '@/lib/constants/site';
 import {
   countryRanking,
   loadCountryDirectory,
@@ -16,6 +18,7 @@ import {
 } from '@/lib/directory/country';
 import type { Locale } from '@/lib/i18n/config';
 import {
+  countriesDirectoryPath,
   countryDirectoryHref,
   countryDirectoryPath,
   countryDirectorySelection,
@@ -25,6 +28,8 @@ import {
   type CountryDirectorySelection,
   type CountryDirectoryView,
 } from '@/lib/seo/country-directory-url';
+import { countryDirectoryEntity } from '@/lib/seo/directory-jsonld';
+import { buildBreadcrumbList, buildGraph, buildWebPage, webPageId } from '@/lib/seo/jsonld';
 import { CountryFollow } from './CountryFollow';
 import { CountryHighlights } from './CountryHighlights';
 import { CountryTeamRow } from './CountryTeamRow';
@@ -41,6 +46,56 @@ function Rows({ children }: { children: React.ReactNode }) {
   return <ul className="country-panel country-list">{children}</ul>;
 }
 
+const DOMESTIC_PREVIEW_LIMIT = 3;
+
+function overviewNationalTeams(teams: CountryDirectoryTeam[]) {
+  const senior = teams.filter((team) => team.category === 'senior');
+  return senior.length ? senior : teams.slice(0, 2);
+}
+
+function CountryGraph({
+  country,
+  locale,
+  t,
+  links = [],
+}: {
+  country: DirectoryCountry;
+  locale: Locale;
+  t: Labels;
+  links?: readonly { name: string; href: string | null }[];
+}) {
+  const countryEntity = countryDirectoryEntity(country, locale);
+  const { url } = countryEntity;
+  const breadcrumbs = [
+    { label: t('home'), href: `/${locale}` },
+    { label: t('countries'), href: countriesDirectoryPath(locale) },
+    { label: country.name },
+  ];
+  const mentions = links.flatMap(({ name, href }) => {
+    if (!href) return [];
+    const url = new URL(href, BASE_URL).href;
+    return [{ '@type': 'WebPage', '@id': webPageId(url), name, url }];
+  });
+  return (
+    <JsonLd
+      graph={buildGraph(
+        buildWebPage({
+          url,
+          name: country.name,
+          locale,
+          baseUrl: BASE_URL,
+          type: 'CollectionPage',
+          hasBreadcrumb: true,
+          mainEntityId: countryEntity['@id'],
+          mentions,
+        }),
+        countryEntity,
+        buildBreadcrumbList(breadcrumbs, url, BASE_URL),
+      )}
+    />
+  );
+}
+
 function NationalTeams({
   teams,
   country,
@@ -53,7 +108,7 @@ function NationalTeams({
   directoryHref?: string;
 }) {
   const senior = teams.filter((team) => team.category === 'senior');
-  const visible = directoryHref ? (senior.length ? senior : teams.slice(0, 2)) : senior;
+  const visible = directoryHref ? overviewNationalTeams(teams) : senior;
   const groups = [
     { key: 'men', members: teams.filter((team) => !team.isWomen && team.category !== 'senior') },
     { key: 'women', members: teams.filter((team) => team.isWomen && team.category !== 'senior') },
@@ -178,7 +233,7 @@ function DomesticCompetitions({
       </div>
       {competitions.length ? (
         <Rows>
-          {(directoryHref ? competitions.slice(0, 3) : competitions).map((competition) => (
+          {(directoryHref ? competitions.slice(0, DOMESTIC_PREVIEW_LIMIT) : competitions).map((competition) => (
             <CompetitionRow
               key={competition.id}
               {...competition}
@@ -200,7 +255,7 @@ function DomesticCompetitions({
       ) : (
         <p className="country-empty">{t('noCompetitions')}</p>
       )}
-      {directoryHref && competitions.length > 3 && (
+      {directoryHref && competitions.length > DOMESTIC_PREVIEW_LIMIT && (
         <Link className="country-inline-link" href={directoryHref} prefetch={false}>
           {t('allCompetitions')}
           <ChevronRight className="country-chevron" aria-hidden="true" />
@@ -430,9 +485,21 @@ export async function CountryDirectoryContent({
       locale,
       basePath,
     }));
-
     return (
       <>
+        <Suspense>
+          {Promise.all([teams, domestic]).then(([nationalTeams, competitions]) => (
+            <CountryGraph
+              country={country}
+              locale={locale}
+              t={t}
+              links={[
+                ...overviewNationalTeams(nationalTeams),
+                ...competitions.slice(0, DOMESTIC_PREVIEW_LIMIT),
+              ]}
+            />
+          ))}
+        </Suspense>
         <Suspense>
           {teams.then((rows) => (
             <FollowControl teams={rows} country={country} t={t} />
@@ -496,6 +563,7 @@ export async function CountryDirectoryContent({
 
   return (
     <>
+      <CountryGraph country={country} locale={locale} t={t} />
       <FollowControl teams={teams} country={country} t={t} />
       <DirectoryTabs
         view={view}

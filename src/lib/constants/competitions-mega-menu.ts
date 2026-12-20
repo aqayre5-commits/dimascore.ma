@@ -3,7 +3,6 @@ import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { LEAGUE_IDS } from './canonical-ids';
 import { getCountrySlug } from './country-slugs';
 import { botolaPublicPath } from '@/lib/seo/botola-public-routes';
-import { regionalLeaguePath, usesLocalizedFootballRoute } from '@/lib/seo/regional-league-routes';
 
 type CompetitionRegion =
   | 'africa'
@@ -671,19 +670,37 @@ export function competitionGeography(entry: MegaMenuEntry): string {
   );
 }
 
-function competitionPath(geography: string, slug: string): string {
-  return `/competition/${geography}/${slug}`;
+const regionSlugs: Record<CompetitionRegion, Record<Locale, string>> = {
+  africa: { en: 'africa', fr: 'afrique', ar: 'إفريقيا' },
+  asia: { en: 'asia', fr: 'asie', ar: 'آسيا' },
+  europe: { en: 'europe', fr: 'europe', ar: 'أوروبا' },
+  'north-america': { en: 'north-america', fr: 'amerique-du-nord', ar: 'أمريكا-الشمالية' },
+  oceania: { en: 'oceania', fr: 'oceanie', ar: 'أوقيانوسيا' },
+  'south-america': { en: 'south-america', fr: 'amerique-du-sud', ar: 'أمريكا-الجنوبية' },
+  world: { en: 'world', fr: 'monde', ar: 'العالم' },
+};
+
+export function competitionGeographySlug(entry: MegaMenuEntry, locale: Locale): string {
+  const region = entry.region ?? organizerRegions[entry.countryKey];
+  return region ? regionSlugs[region][locale] : getCountrySlug(entry.countryKey, locale);
+}
+
+export function competitionSeriesSlug(entry: MegaMenuEntry, locale: Locale): string {
+  if (locale === 'en' && entry.publicSlug) return entry.publicSlug;
+  const slug = entry.slugs[locale];
+  const yearSuffix = `-${entry.editionYear}`;
+  return entry.editionYear && slug.endsWith(yearSuffix) ? slug.slice(0, -yearSuffix.length) : slug;
 }
 
 export const COUNTRY_COMPETITION_PATHS = {
   [LEAGUE_IDS.BOTOLA_PRO_1]: '/football/morocco/botola-pro',
-  [LEAGUE_IDS.BOTOLA_2]: competitionPath('morocco', 'botola-2'),
+  [LEAGUE_IDS.BOTOLA_2]: '/competition/morocco/botola-2',
 } as const;
 
 export function buildCompetitionSeriesHref(entry: MegaMenuEntry, locale: Locale): string {
   if (entry.competitionId === LEAGUE_IDS.BOTOLA_PRO_1) return botolaPublicPath(locale);
-  if (usesLocalizedFootballRoute(entry.competitionId)) return regionalLeaguePath(entry, locale);
-  return `/${locale}${competitionPath(competitionGeography(entry), entry.publicSlug ?? entry.slugs.en)}`;
+  const sport = locale === 'ar' ? 'كرة-القدم' : 'football';
+  return `/${locale}/${sport}/${competitionGeographySlug(entry, locale)}/${competitionSeriesSlug(entry, locale)}`;
 }
 
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {

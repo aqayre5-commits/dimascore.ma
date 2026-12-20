@@ -22,6 +22,8 @@ import type { Locale } from '@/lib/i18n/config';
 import type { MatchHeaderPreview } from '@/lib/match-header-preview';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { flagImageSrc } from '@/components/shared/Flag';
+import { isCountryFlagSrc } from '@/lib/logos/flag-src';
+import { crestAlt } from '@/lib/i18n/feed-labels';
 import { NavIcon } from './icons';
 import { useCentreBook } from './useCentreData';
 import type { McMatch, McTeam } from './types';
@@ -33,6 +35,7 @@ export const Mark = ({
   className = 'mark',
   size,
   imageSizes,
+  alt,
   name,
   code,
   primary,
@@ -45,6 +48,7 @@ export const Mark = ({
   /** Intrinsic box (width/height attributes) for above-the-fold crests; CSS sets the shown size. */
   size?: number;
   imageSizes?: string;
+  alt?: string;
   name?: string | null;
   code?: string | null;
   primary?: string | null;
@@ -58,6 +62,7 @@ export const Mark = ({
     status={status}
     size={size}
     imageSizes={imageSizes}
+    alt={alt}
     name={name}
     code={code}
     primary={primary}
@@ -152,6 +157,7 @@ export function MatchScoreCard({
           src={tm.logo}
           size={112}
           imageSizes="(max-width: 767px) 64px, clamp(72px, 7.4vw, 112px)"
+          alt={tm.logo ? crestAlt(tm.name, m.locale, isCountryFlagSrc(tm.logo)) : undefined}
           name={tm.name}
           code={tm.code}
           primary={tm.primary}

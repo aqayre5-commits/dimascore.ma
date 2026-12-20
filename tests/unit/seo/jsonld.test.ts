@@ -184,7 +184,7 @@ describe('buildSportsEventMatch: Event rich-result fields, only what the page sh
 describe('verified match venue gate', () => {
   it.each([
     null,
-    { id: 593, name: 'Tottenham Hotspur Stadium' },
+    { id: 593, name: 'White Hart Lane' },
     { id: 10503, name: 'Stamford Bridge' },
     { id: 519, name: null },
   ])('omits the Event node for a missing or unverified venue (%j)', (fixtureVenue) => {

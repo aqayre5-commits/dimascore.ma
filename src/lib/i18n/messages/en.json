@@ -228,6 +228,7 @@
     "breadcrumb": "Breadcrumb",
     "home": "Football",
     "subtitle": "National teams and domestic competitions",
+    "flagAlt": "Flag of {country}",
     "metaTitle": "{country} football — national teams and competitions",
     "metaDescription": "Find {country}’s national teams, international fixtures and results, and domestic leagues and cups.",
     "sections": "{country} sections",

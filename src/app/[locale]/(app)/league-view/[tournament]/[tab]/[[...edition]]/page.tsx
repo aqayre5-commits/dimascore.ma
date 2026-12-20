@@ -21,7 +21,7 @@ import { isCompetitionEditionIndexable } from '@/lib/seo/competition-season-inde
 import { parseLeagueSection, type CompetitionTab } from '@/lib/seo/competition-tab-redirects';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { regionalLeagueContent } from '@/lib/seo/regional-league-content';
-import { leagueSectionDescription } from '@/lib/seo/hub-metadata';
+import { leagueSectionDescription, leagueSectionTitle } from '@/lib/seo/hub-metadata';
 import { getHomePlayerStats } from '@/lib/home/player-stats.server';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import type { Locale } from '@/lib/i18n/config';
@@ -107,10 +107,19 @@ const load = cache(
       tab,
       Boolean(stats?.topScorers.length),
     );
+    const sectionTitle = leagueSectionTitle({
+      competition: name,
+      seasonLabel,
+      locale,
+      section: tab,
+    });
     return {
       t,
-      title: botola?.title ?? regional?.title ?? `${name} ${seasonLabel} · ${label}`,
-      heading: regional?.heading,
+      title:
+        botola?.title ??
+        regional?.title ??
+        (botola ? `${name} ${seasonLabel} · ${label}` : sectionTitle),
+      heading: regional?.heading ?? (botola ? undefined : sectionTitle),
       description:
         botola?.description ??
         regional?.description ??
@@ -146,7 +155,7 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
   const { data, tab } = await route(params);
   return {
     title:
-      data.competition.id === LEAGUE_IDS.BOTOLA_PRO_1 && tab === 'fixtures'
+      data.competition.id !== LEAGUE_IDS.BOTOLA_PRO_1 || tab === 'fixtures'
         ? `${data.title} | DimaScore`
         : data.title,
     description: data.description,

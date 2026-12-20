@@ -7,9 +7,12 @@ import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { type Locale } from '@/lib/i18n/config';
-import { getCachedCompetition } from '@/lib/competitions/cached-competition';
+import {
+  getCachedCompetition,
+  hasChampionsLeaguePhaseStandings,
+} from '@/lib/competitions/cached-competition';
 import { regionalLeagueContent } from '@/lib/seo/regional-league-content';
-import { buildLeagueMeta, tournamentDescription } from '@/lib/seo/hub-metadata';
+import { buildLeagueMeta, buildTournamentMeta } from '@/lib/seo/hub-metadata';
 import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import {
   BOTOLA_PRO_COMPETITION_ID,
@@ -24,6 +27,7 @@ import { requirePublicEdition } from '@/lib/competitions/season-redirect';
 import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { CompetitionContent, resolveEntry } from '../competition-content';
+import { getCachedLeagueOverview } from '../render-league-page';
 
 interface PageProps {
   params: Promise<{ locale: string; country: string; tournament: string; season: string }>;
@@ -87,9 +91,30 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       ? botolaProCompetitionPageTitle(typedLocale, seasonLabel || null)
       : null;
   const leagueMeta =
-    seasonLabel && competition?.type === 'League'
-      ? buildLeagueMeta({ competition: displayName, seasonLabel, locale })
+    seasonLabel && competition?.type === 'League' && !regional && !botolaProTitle
+      ? buildLeagueMeta({
+          competition: displayName,
+          seasonLabel,
+          locale: typedLocale,
+          archived: currentSeasonYear != null && seasonYear < currentSeasonYear,
+          hasStandings:
+            (
+              await getCachedLeagueOverview(
+                competition.id,
+                seasonYear,
+                currentSeasonYear != null && seasonYear < currentSeasonYear,
+              )
+            ).standings.length > 0,
+        })
       : null;
+  const tournamentMeta = buildTournamentMeta(fullName, typedLocale, {
+    competitionId: entry.competitionId,
+    hasLeaguePhaseStandings: await hasChampionsLeaguePhaseStandings(
+      entry.competitionId,
+      seasonYear,
+      currentSeasonYear,
+    ),
+  });
   const qualifyingMeta = isAfconU23QualifyingEdition(entry.competitionId, seasonYear)
     ? AFCON_U23_QUALIFYING_META[typedLocale]
     : null;
@@ -99,18 +124,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     botolaProTitle ??
     leagueMeta?.title ??
     ARCHIVE_TITLES[entry.competitionId]?.[seasonYear]?.[typedLocale] ??
-    fullName;
+    tournamentMeta.title;
   const description =
     qualifyingMeta?.description ??
     regional?.description ??
     (entry.competitionId === BOTOLA_PRO_COMPETITION_ID
       ? botolaProCompetitionMetaDescription(typedLocale, fullName)
-      : (leagueMeta?.description ?? tournamentDescription(fullName, typedLocale)));
+      : (leagueMeta?.description ?? tournamentMeta.description));
 
   const alternates = competitionAlternates(entry, typedLocale, seasonYear, currentSeasonYear);
 
   return {
-    title,
+    title: entry.competitionId === BOTOLA_PRO_COMPETITION_ID ? title : `${title} | DimaScore`,
     description,
     alternates,
     robots: { index: indexable, follow: true },

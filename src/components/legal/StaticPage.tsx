@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
 import { SeoBreadcrumb } from '@/components/chrome/SeoBreadcrumb';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { BASE_URL } from '@/lib/constants/site';
 import type { StaticPageContent } from '@/lib/constants/site-pages-content';
 import type { Locale } from '@/lib/i18n/config';
+import { buildBreadcrumbList, buildGraph, buildWebPage, organizationId } from '@/lib/seo/jsonld';
 import { INTL_LOCALE } from '@/lib/utils/date';
 import { cn } from '@/lib/utils';
 
@@ -24,19 +27,39 @@ export function StaticPage({
   lastUpdated,
   titleIcon,
   children,
+  slug,
 }: {
   content: StaticPageContent;
   locale: Locale;
   lastUpdated?: Date;
   titleIcon?: ReactNode;
   children?: ReactNode;
+  slug?: 'contact' | 'cookies' | 'legal' | 'privacy' | 'terms';
 }) {
+  const breadcrumbs = [{ label: 'DimaScore', href: `/${locale}` }, { label: content.title }];
+  const url = slug ? `${BASE_URL}/${locale}/${slug}` : null;
   return (
     <div data-fit-content className="mx-auto max-w-3xl px-4 py-6">
-      <SeoBreadcrumb
-        segments={[{ label: 'DimaScore', href: `/${locale}` }, { label: content.title }]}
-        compact
-      />
+      <SeoBreadcrumb segments={breadcrumbs} compact emitJsonLd={!url} />
+      {url && (
+        <JsonLd
+          graph={buildGraph(
+            {
+              ...buildWebPage({
+                url,
+                name: content.title,
+                locale,
+                baseUrl: BASE_URL,
+                type: slug === 'contact' ? 'ContactPage' : 'WebPage',
+                hasBreadcrumb: true,
+                about: { '@id': organizationId(BASE_URL) },
+              }),
+              description: content.description,
+            },
+            buildBreadcrumbList(breadcrumbs, url, BASE_URL),
+          )}
+        />
+      )}
       <article className="mt-2">
         <h1
           className={cn(

@@ -59,18 +59,38 @@ describe('competition display name', () => {
   });
 });
 
-describe('league hub titles are standings-first in every locale', () => {
-  it('leads with the table', () => {
-    const vars = { seasonLabel: '2026/27' };
+describe('league overview metadata', () => {
+  it('describes fixtures, scores and available standings in all three languages', () => {
+    const vars = { seasonLabel: '2026/27', hasStandings: true };
     expect(buildLeagueMeta({ competition: 'Ligue 1', locale: 'fr', ...vars }).title).toBe(
-      'Classement Ligue 1 2026/27',
+      'Ligue 1 2026/27 : résultats, calendrier et classement',
     );
     expect(buildLeagueMeta({ competition: 'الدوري الفرنسي', locale: 'ar', ...vars }).title).toBe(
-      'ترتيب الدوري الفرنسي 2026/27',
+      'الدوري الفرنسي 2026/27: النتائج والمباريات والترتيب',
     );
     expect(buildLeagueMeta({ competition: 'Ligue 1', locale: 'en', ...vars }).title).toBe(
-      'Ligue 1 2026/27 table',
+      'Ligue 1 2026/27: scores, fixtures and standings',
     );
+    const fixtures = buildLeagueMeta({
+      competition: 'Ligue 1',
+      locale: 'en',
+      ...vars,
+      hasStandings: false,
+    });
+    expect(fixtures.title).toBe('Ligue 1 2026/27: scores and fixtures');
+    expect(fixtures.description).not.toContain('standings');
+  });
+
+  it('describes archived editions without promising upcoming fixtures', () => {
+    const archive = buildLeagueMeta({
+      competition: 'Ligue 1',
+      locale: 'en',
+      seasonLabel: '2025/26',
+      archived: true,
+      hasStandings: true,
+    });
+    expect(archive.title).toBe('Ligue 1 2025/26 season results and standings');
+    expect(archive.description).not.toContain('upcoming');
   });
 
   it('ships the table copy in all three message packs', () => {

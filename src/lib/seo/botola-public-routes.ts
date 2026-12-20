@@ -13,6 +13,7 @@ const sections = {
   tracker: { ar: 'تطور-ترتيب-البطولة', fr: 'evolution-du-classement', en: 'tracker' },
   calendar: { ar: 'البرنامج', fr: 'calendrier', en: 'calendar' },
   round: { ar: 'الجولة', fr: 'journee', en: 'round' },
+  bracket: { ar: 'الأدوار-الإقصائية', fr: 'tableau', en: 'bracket' },
 } satisfies Record<string, Record<Locale, string>>;
 
 function mapSuffix(suffix: string, mapSection: (segment: string) => string) {

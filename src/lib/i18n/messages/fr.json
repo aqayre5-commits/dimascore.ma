@@ -228,6 +228,7 @@
     "breadcrumb": "Fil d’Ariane",
     "home": "Football",
     "subtitle": "Sélections et compétitions nationales",
+    "flagAlt": "Drapeau national ({country})",
     "metaTitle": "{country} — football, sélections et compétitions",
     "metaDescription": "Retrouvez les sélections, les matchs internationaux et les compétitions nationales pour {country}.",
     "sections": "Rubriques · {country}",

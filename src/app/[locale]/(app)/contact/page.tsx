@@ -22,7 +22,7 @@ export default async function ContactPage({ params }: PageProps) {
   const content = SITE_PAGES_CONTENT[locale as Locale].contact;
 
   return (
-    <StaticPage content={content} locale={locale as Locale}>
+    <StaticPage content={content} locale={locale as Locale} slug="contact">
       <div className="mt-6">
         <a
           href={`mailto:${CONTACT_EMAIL}`}

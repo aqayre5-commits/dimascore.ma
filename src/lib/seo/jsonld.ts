@@ -122,7 +122,7 @@ export function buildSportsLeague(args: {
   competitionId: number;
   name: string;
   url: string;
-  country: { name: string; url?: string };
+  country?: { name: string; url?: string };
   sameAs?: readonly string[];
 }): JsonLdNode & { '@id': string } {
   return {
@@ -132,11 +132,15 @@ export function buildSportsLeague(args: {
     url: args.url,
     sport: 'Football',
     ...(args.sameAs?.length ? { sameAs: args.sameAs } : {}),
-    areaServed: {
-      '@type': 'Country',
-      name: args.country.name,
-      ...(args.country.url ? { url: args.country.url } : {}),
-    },
+    ...(args.country
+      ? {
+          areaServed: {
+            '@type': 'Country',
+            name: args.country.name,
+            ...(args.country.url ? { url: args.country.url } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -156,19 +160,20 @@ export function buildBotolaLeague(baseUrl: string, locale: Locale, name: string)
 }
 
 /** Group published coverage by edition and round, independently of the language or URL rollover. */
-export function buildBotolaCoverage(args: {
+export function buildCompetitionCoverage(args: {
   baseUrl: string;
   locale: Locale;
-  leagueName: string;
+  competitionId: number;
   seasonYear: number;
+  editionName: string;
   editionHref: string;
-  round?: { number: number; name: string; href: string };
+  round?: { key: string | number; name: string; href: string };
 }) {
-  const leagueId = competitionEntityId(args.baseUrl, LEAGUE_IDS.BOTOLA_PRO_1);
+  const leagueId = competitionEntityId(args.baseUrl, args.competitionId);
   const season = {
     '@type': 'Collection',
     '@id': `${leagueId}-season-${args.seasonYear}`,
-    name: `${args.leagueName} ${formatSeasonLabel(args.seasonYear)}`,
+    name: args.editionName,
     url: new URL(args.editionHref, args.baseUrl).href,
     inLanguage: bcp47(args.locale),
     about: { '@id': leagueId },
@@ -176,7 +181,7 @@ export function buildBotolaCoverage(args: {
   const round = args.round
     ? {
         '@type': 'Collection',
-        '@id': `${season['@id']}-round-${args.round.number}`,
+        '@id': `${season['@id']}-round-${encodeURIComponent(args.round.key)}`,
         name: args.round.name,
         url: new URL(args.round.href, args.baseUrl).href,
         inLanguage: bcp47(args.locale),
@@ -186,14 +191,42 @@ export function buildBotolaCoverage(args: {
   return { season, round, collectionId: (round ?? season)['@id'] };
 }
 
-/** Use the same club identity across languages, team tabs and match pages. */
+export function buildBotolaCoverage(args: {
+  baseUrl: string;
+  locale: Locale;
+  leagueName: string;
+  seasonYear: number;
+  editionHref: string;
+  round?: { number: number; name: string; href: string };
+}) {
+  return buildCompetitionCoverage({
+    baseUrl: args.baseUrl,
+    locale: args.locale,
+    competitionId: LEAGUE_IDS.BOTOLA_PRO_1,
+    seasonYear: args.seasonYear,
+    editionName: `${args.leagueName} ${formatSeasonLabel(args.seasonYear)}`,
+    editionHref: args.editionHref,
+    round: args.round
+      ? { key: args.round.number, name: args.round.name, href: args.round.href }
+      : undefined,
+  });
+}
+
+/** Use the same identity across languages, team tabs and match pages. */
+export function teamEntityId(
+  baseUrl: string,
+  team: { id: number } | null | undefined,
+): string | undefined {
+  if (!team || !Number.isSafeInteger(team.id) || team.id <= 0) return undefined;
+  return `${baseUrl}/#team-${team.id}`;
+}
+
+/** Limit affiliations and club membership claims to club profiles. */
 export function clubTeamEntityId(
   baseUrl: string,
   team: { id: number; isNational?: boolean | null } | null | undefined,
 ): string | undefined {
-  if (!team || !Number.isSafeInteger(team.id) || team.id <= 0 || teamHubKind(team) !== 'club')
-    return undefined;
-  return `${baseUrl}/#team-${team.id}`;
+  return team && teamHubKind(team) === 'club' ? teamEntityId(baseUrl, team) : undefined;
 }
 
 export function buildScorerItemList(
@@ -451,6 +484,7 @@ export function buildSportsTeam(args: {
   logo?: string | null;
   competitionName?: string | null;
   competitionEntityId?: string;
+  competitionUrl?: string | null;
   sameAs?: string[];
   athletes?: readonly { entityId: string; name: string; url: string }[];
 }): JsonLdNode {
@@ -466,6 +500,7 @@ export function buildSportsTeam(args: {
           memberOf: {
             '@type': 'SportsOrganization',
             ...(args.competitionEntityId ? { '@id': args.competitionEntityId } : {}),
+            ...(args.competitionUrl ? { url: args.competitionUrl } : {}),
             name: args.competitionName,
           },
         }

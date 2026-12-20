@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { cacheLife } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { buildBotolaTeamMeta, buildTeamMeta } from '@/lib/seo/hub-metadata';
+import { buildBotolaTeamMeta, buildCoveredTeamMeta } from '@/lib/seo/hub-metadata';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import {
   isMoroccoMatchesIndexingTarget,
@@ -14,7 +14,7 @@ import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
-  clubTeamEntityId,
+  teamEntityId,
   buildGraph,
   buildWebPage,
   buildSportsTeam,
@@ -27,13 +27,15 @@ import { db } from '@/lib/db/client';
 import { getTeamBySlug } from '@/lib/db/queries/team';
 import { getVerifiedClubSquadIds } from '@/lib/db/queries/player-club';
 import { getDirectoryCountry } from '@/lib/directory/country';
-import { nationalFlagCountry } from '@/lib/logos/flag-src';
+import { flagImageSrc, isCountryFlagSrc, nationalFlagCountry } from '@/lib/logos/flag-src';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { BASE_URL } from '@/lib/constants/site';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { findEntryByCompetitionId, isDomesticLeague } from '@/lib/constants/competitions-mega-menu';
+import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
 import { getCurrentBotolaClubIds } from '@/lib/competitions/botola-clubs';
 import { playerHref } from '@/lib/seo/person-paths';
-import { getTeamDisplayName } from '@/lib/utils/team-name';
+import { crestAlt } from '@/lib/i18n/feed-labels';
 import { loadTeamHub, type TeamHubData } from '@/lib/team/load-team-hub';
 import { clubCountryCode } from '@/lib/team/club-countries';
 import { hubPath, teamHubKind, type HubKind, type HubTab } from '@/lib/team/hub-paths';
@@ -85,43 +87,48 @@ export async function teamHubMetadata(
   route: TeamHubRoute,
 ): Promise<Metadata> {
   const typedLocale = locale as Locale;
-  const team = await getCachedTeam(teamSlug);
+  const data = await loadTeamHub(teamSlug, typedLocale);
 
   // Unknown team → noindex. Middleware returns the real 404 (or 503 if the DB is down) before
   // this runs; the body still notFound()s so a request that skips middleware gets the 404 UI.
-  if (!team) return { title: 'Team | DimaScore', robots: { index: false, follow: false } };
+  if (!data || !tabHasContent(data, route.tab))
+    return { title: 'Team | DimaScore', robots: { index: false, follow: false } };
 
+  const { team } = data;
   const kind = teamHubKind(team);
-  const name = getTeamDisplayName({ ...team, isNational: kind === 'national' }, typedLocale);
+  const name = team.name;
   // Data-gate: only index teams with real data (fixtures / squad / standings). Mirrors
   // teamIndexableSitemapCondition so the page and sitemap agree.
   const { tab } = route;
   const moroccoMatchesTab = isMoroccoMatchesIndexingTarget(team, MOROCCO_MATCHES_INDEX_LOCALE, tab);
   const countryCode = clubCountryCode(team.id, team.countryCode);
-  const [indexable, botolaClubIds, tTab] = await Promise.all([
+  const [indexable, botolaClubIds] = await Promise.all([
     tab === 'overview' || (moroccoMatchesTab && typedLocale === MOROCCO_MATCHES_INDEX_LOCALE)
       ? isTeamIndexable(db, team.id)
       : false,
     kind === 'club' && tab === 'overview' && (countryCode == null || countryCode === 'MA')
       ? getCurrentBotolaClubIds()
       : null,
-    getTranslations({ locale, namespace: 'teamHub' }),
   ]);
-  const botolaData = botolaClubIds?.includes(team.id)
-    ? await loadTeamHub(team.slug, typedLocale)
-    : null;
-  const meta = botolaData
+  const meta = botolaClubIds?.includes(team.id)
     ? buildBotolaTeamMeta({
         team: name,
         locale: typedLocale,
-        squad: botolaData.populated.squad,
+        squad: data.populated.squad,
         standings:
-          botolaData.standings?.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 &&
-          botolaData.standings.rows.some((row) => row.teamId === team.id),
+          data.standings?.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 &&
+          data.standings.rows.some((row) => row.teamId === team.id),
       })
-    : buildTeamMeta({ team: name, locale });
-  const { description } = meta;
-  const title = tab === 'overview' ? meta.title : `${tTab(tab)} · ${meta.title}`;
+    : buildCoveredTeamMeta({
+        team: name,
+        locale: typedLocale,
+        tab,
+        coverage: {
+          ...data.populated,
+          standings: data.standings?.rows.some((row) => row.teamId === team.id) ?? false,
+        },
+      });
+  const { title, description } = meta;
   const urlFor = (loc: Locale) =>
     `${baseUrl}${hubPath(loc, kind, team.slug, tab, team.countryCode)}`;
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
@@ -138,7 +145,7 @@ export async function teamHubMetadata(
   }
 
   return {
-    title: botolaData ? `${title} | DimaScore` : title,
+    title: `${title} | DimaScore`,
     description,
     alternates: { canonical: pageUrl, languages },
     robots: { index: indexable, follow: true },
@@ -225,6 +232,23 @@ export async function TeamHubPage({
     breadcrumbs.push({ label: crumbComp.name, href: crumbComp.href ?? undefined });
   breadcrumbs.push({ label: team.name });
   const pageUrl = `${baseUrl}${canonicalPath}`;
+  const entityId = teamEntityId(baseUrl, team);
+  const standing = data.standings;
+  const standingEntry = standing && findEntryByCompetitionId(standing.competitionId);
+  const league =
+    kind === 'club' &&
+    standing &&
+    standing.seasonYear === data.seasonYear &&
+    standingEntry &&
+    isDomesticLeague(standingEntry) &&
+    standing.rows.some((row) => row.teamId === team.id)
+      ? {
+          id: competitionEntityId(baseUrl, standing.competitionId),
+          name: standing.competitionName,
+          url: new URL(canonicalCompetitionPath(standingEntry, typedLocale), baseUrl).href,
+        }
+      : null;
+  const identityImage = flagImageSrc({ ...team, teamId: team.id });
 
   return (
     <>
@@ -236,18 +260,18 @@ export async function TeamHubPage({
             locale: typedLocale,
             baseUrl,
             hasBreadcrumb: true,
-            primaryImage: team.logoUrl,
+            primaryImage: identityImage ? new URL(identityImage, baseUrl).href : null,
+            mainEntityId: tabNow === 'overview' ? entityId : undefined,
+            about: entityId ? { '@id': entityId } : undefined,
           }),
           buildSportsTeam({
             url: `${baseUrl}${hubPath(typedLocale, kind, team.slug, 'overview', team.countryCode)}`,
-            entityId: clubTeamEntityId(baseUrl, team),
+            entityId,
             name: team.name,
-            logo: team.logoUrl,
-            competitionName: crumbComp?.name ?? null,
-            competitionEntityId:
-              kind === 'club' && crumbComp?.id === LEAGUE_IDS.BOTOLA_PRO_1
-                ? competitionEntityId(baseUrl, crumbComp.id)
-                : undefined,
+            logo: identityImage ? new URL(identityImage, baseUrl).href : null,
+            competitionName: league?.name,
+            competitionEntityId: league?.id,
+            competitionUrl: league?.url,
             sameAs: sameAsForSportsTeam(team, typedLocale),
             athletes,
           }),
@@ -263,6 +287,11 @@ export async function TeamHubPage({
             initialMatchFilters={matchFilters}
             tabPaths={tabPaths}
             countryLink={countryLink}
+            identityAlt={
+              identityImage
+                ? crestAlt(team.name, typedLocale, isCountryFlagSrc(identityImage))
+                : undefined
+            }
           />
         </div>
       </div>

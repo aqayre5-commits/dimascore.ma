@@ -6,7 +6,7 @@ import { locales } from '@/lib/i18n/config';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
-import { competitionHubDisplayName } from '@/lib/competitions/display-name';
+import { competitionHeading, competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
@@ -33,7 +33,9 @@ import { resolveTrackerComparison, type TrackerComparisonQuery } from './botola-
 import { mcFont } from '@/components/match/centre/font';
 import { BASE_URL } from '@/lib/constants/site';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildBotolaCoverage, buildBotolaLeague, buildGraph, buildWebPage } from '@/lib/seo/jsonld';
+import { buildCompetitionCoverage, buildGraph, buildWebPage } from '@/lib/seo/jsonld';
+import { buildFootballCompetitionEntity } from '@/lib/seo/competition-graph';
+import { buildTrackerMeta } from '@/lib/seo/hub-metadata';
 import '@/components/match/centre/match-centre.css';
 import '@/components/league/competition-page.css';
 
@@ -125,7 +127,7 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
   const leagueYear = year != null && hasLeaguePage(year) ? year : null;
   const leagueHref = competitionEditionPath(entry, locale, leagueYear, season.currentSeasonYear);
   const hashes = LEAGUE_TAB_HASHES[locale];
-  const sectionHrefs = localizedBotola
+  const sectionHrefs = isDomesticLeague(entry)
     ? {
         overview: leagueHref,
         fixtures: competitionEditionPath(
@@ -170,18 +172,30 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
   const heading =
     trackerCopy && chartSeason
       ? trackerCopy('botolaSeasonTitle', { season: chartSeason })
-      : undefined;
+      : year != null
+        ? buildTrackerMeta({ competition: name, seasonLabel: formatSeasonLabel(year), locale })
+            .title
+        : undefined;
   const countryName =
     getLeagueCountryName(competition?.countryCode ?? null, locale) ?? country?.name ?? null;
   const countryHref = country ? countryDirectoryPath(locale, country.code) : undefined;
-  const leagueEntity = localizedBotola ? buildBotolaLeague(BASE_URL, locale, name) : null;
+  const leagueEntity = buildFootballCompetitionEntity({
+    entry,
+    locale,
+    name,
+    league: true,
+    country: countryName
+      ? { name: countryName, url: countryHref ? new URL(countryHref, BASE_URL).href : undefined }
+      : undefined,
+  });
   const coverage =
-    leagueEntity && leagueYear != null
-      ? buildBotolaCoverage({
+    leagueYear != null && edition?.weeks.length
+      ? buildCompetitionCoverage({
           baseUrl: BASE_URL,
           locale,
-          leagueName: name,
+          competitionId: id,
           seasonYear: leagueYear,
+          editionName: competitionHeading(name, formatSeasonLabel(leagueYear)),
           editionHref: leagueHref,
         })
       : null;
@@ -232,24 +246,27 @@ async function TrackerContent({ params, searchParams, localizedBotola }: Tracker
           </div>
         </div>
       </div>
-      {leagueEntity && botolaV3 && heading && sectionHrefs && (
+      {heading && edition?.weeks.length ? (
         <JsonLd
           graph={buildGraph(
             buildWebPage({
-              url: new URL(botolaV3.sourceHref, BASE_URL).href,
+              url: new URL(trackerHref(year), BASE_URL).href,
               name: heading,
               locale,
               baseUrl: BASE_URL,
               type: 'CollectionPage',
               collectionId: coverage?.collectionId,
               about: { '@id': leagueEntity['@id'] },
-              relatedLink: new URL(sectionHrefs.standings, BASE_URL).href,
+              relatedLink: new URL(
+                sectionHrefs?.standings ?? `${leagueHref}#${hashes.standings}`,
+                BASE_URL,
+              ).href,
             }),
             leagueEntity,
             coverage?.season,
           )}
         />
-      )}
+      ) : null}
     </div>
   );
 }

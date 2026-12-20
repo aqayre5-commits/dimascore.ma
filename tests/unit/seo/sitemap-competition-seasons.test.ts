@@ -58,13 +58,14 @@ describe('competition sitemap season windows', () => {
     expect(editionQuery).toContain('s.start_date::text AS start_date');
     expect(editionQuery).toContain('s.end_date::text AS end_date');
 
-    const path = '/competition/africa/afcon-u23';
+    const ar = encodeURI(`${BASE_URL}/ar/كرة-القدم/إفريقيا/كأس-أمم-إفريقيا-تحت-23`);
     const languages = {
-      ar: `${BASE_URL}/ar${path}`,
-      en: `${BASE_URL}/en${path}`,
-      fr: `${BASE_URL}/fr${path}`,
-      'x-default': `${BASE_URL}/ar${path}`,
+      ar,
+      en: `${BASE_URL}/en/football/africa/afcon-u23`,
+      fr: `${BASE_URL}/fr/football/afrique/can-u23`,
+      'x-default': ar,
     };
+    const roundSegment = { ar: encodeURI('الجولة'), fr: 'journee', en: 'round' };
     for (const locale of ['ar', 'en', 'fr'] as const) {
       const hub = rows.find((row) => row.url === languages[locale]);
       expect(hub?.alternates?.languages).toEqual(languages);
@@ -73,7 +74,7 @@ describe('competition sitemap season windows', () => {
         rows.filter((row) => row.url.startsWith(`${languages[locale]}/`)).map(({ url }) => url),
       ).toEqual(
         ['1st', '2nd', '3rd'].map(
-          (round) => `${languages[locale]}/round/${round}-qualifying-round`,
+          (round) => `${languages[locale]}/${roundSegment[locale]}/${round}-qualifying-round`,
         ),
       );
     }
@@ -138,6 +139,6 @@ describe('competition sitemap season windows', () => {
   it('omits the competition and its rounds before qualifying starts', async () => {
     mockEdition(true);
     const rows = await getChunkEntries({ kind: 'static', id: 'static' });
-    expect(rows.some(({ url }) => url.includes('/competition/africa/afcon-u23'))).toBe(false);
+    expect(rows.some(({ url }) => url.includes('/en/football/africa/afcon-u23'))).toBe(false);
   });
 });

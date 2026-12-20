@@ -98,6 +98,7 @@ export async function CompetitionContent({
       rawTournament,
       seasonParam,
       bracket ? 'knockout' : roundSlug ? 'fixtures' : 'overview',
+      roundSlug,
     );
   }
 

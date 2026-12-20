@@ -52,7 +52,7 @@ import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { getDirectoryCountry } from '@/lib/directory/country';
 import { BASE_URL } from '@/lib/constants/site';
-import { buildBotolaPlayerMeta } from '@/lib/seo/hub-metadata';
+import { buildBotolaPlayerMeta, buildCoveredPlayerMeta } from '@/lib/seo/hub-metadata';
 import { buildPlayerMetaForPilot } from '@/lib/seo/player-title-pilot';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
@@ -114,9 +114,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const name = playerProfileName(player, typedLocale, playerSlug);
   // Index policy (src/lib/seo/indexable.ts): Moroccan nationals, or a current team + current/
   // previous-season stats. Runs the same SQL as the sitemap, so page and sitemap agree.
-  const [indexable, botolaPlayer] = await Promise.all([
+  const [indexable, botolaPlayer, seasonStats] = await Promise.all([
     isPlayerIndexable(db, player.id, player.slug),
     hasCurrentBotolaClub(player.currentClub),
+    getVisiblePlayerSeasonStats(player.id),
   ]);
   const club = player.currentClub ? teamLabel(player.currentClub, typedLocale) : undefined;
   const botolaMeta =
@@ -125,19 +126,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           player: name,
           club,
           locale: typedLocale,
-          hasSeasonStats: (await getVisiblePlayerSeasonStats(player.id)).length > 0,
+          hasSeasonStats: seasonStats.length > 0,
         })
       : null;
   const { title, description } =
     botolaMeta ??
-    (await buildPlayerMetaForPilot({
-      playerId: player.id,
-      indexable,
-      player: name,
-      club,
-      locale: typedLocale,
-      position: player.position,
-    }));
+    (await buildPlayerMetaForPilot(
+      {
+        playerId: player.id,
+        indexable,
+        player: name,
+        locale: typedLocale,
+        club,
+        position: player.position,
+      },
+      buildCoveredPlayerMeta({
+        player: name,
+        club,
+        locale: typedLocale,
+        hasSeasonStats: seasonStats.length > 0,
+      }),
+    ));
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
   const pageUrl = `${baseUrl}${playerHref(locale, player.slug)}`;
@@ -149,7 +158,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   languages['x-default'] = `${baseUrl}${playerHref(defaultLocale, player.slug)}`;
 
   return {
-    title: botolaMeta ? `${title} | DimaScore` : title,
+    title: `${title} | DimaScore`,
     description,
     alternates: { canonical: pageUrl, languages },
     robots: { index: indexable, follow: true },
@@ -189,7 +198,6 @@ export default async function PlayerPage({ params }: PageProps) {
 
   const [
     clubRows,
-    botolaPlayer,
     seasonStats,
     transfers,
     trophies,
@@ -203,7 +211,6 @@ export default async function PlayerPage({ params }: PageProps) {
     tMenu,
   ] = await Promise.all([
     club ? getTeamWindowRows(db, club.id, currentYear - 1) : [],
-    hasCurrentBotolaClub(club),
     getVisiblePlayerSeasonStats(player.id),
     getPlayerTransfers(db, player.id),
     getPlayerTrophies(db, player.id),
@@ -306,11 +313,7 @@ export default async function PlayerPage({ params }: PageProps) {
           {(statsSummary || botolaStatsLink) && (
             <section className="player-section">
               <div className="player-section-heading">
-                <h2>
-                  {tPlayer(
-                    botolaPlayer && statsSummary ? 'latestAvailableStats' : 'seasonOverview',
-                  )}
-                </h2>
+                <h2>{tPlayer(statsSummary ? 'latestAvailableStats' : 'seasonOverview')}</h2>
                 {statsSummary ? (
                   <a className="player-section-link" href={`#${encodeURIComponent(hashes.season)}`}>
                     {tLeague('allStats')}

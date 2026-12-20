@@ -151,6 +151,7 @@ export function TeamHub({
   initialMatchFilters,
   tabPaths = null,
   countryLink,
+  identityAlt,
 }: {
   data: TeamHubData;
   locale: Locale;
@@ -160,6 +161,7 @@ export function TeamHub({
   /** Localised path of each populated tab. Null on the earlier `/equipe` URL (hash links only). */
   tabPaths?: Partial<Record<HubTab, string>> | null;
   countryLink?: { href: string; label: string };
+  identityAlt?: string;
 }) {
   const t = useTranslations('teamHub');
   const tLeague = useTranslations('leaguePage');
@@ -1046,6 +1048,7 @@ export function TeamHub({
           isNational={national}
           countryCode={team.countryCode}
           name={team.name}
+          alt={identityAlt}
           code={team.code}
           primary={team.primaryColor}
           secondary={team.secondaryColor}

@@ -390,11 +390,14 @@ async function staticEntries(): Promise<Entry[]> {
         supportsCompetitionBracket(id) &&
         Array.from(indexable).some((slug) => pathSlot(slug) != null)
       ) {
-        addCompetitionPath((loc) => `${editionPath(loc)}/bracket`, {
-          priority: 0.75,
-          changeFrequency: 'daily',
-          lastModified,
-        });
+        addCompetitionPath(
+          (loc) => competitionEditionPath(primary, loc, year, currentYear, '/bracket'),
+          {
+            priority: 0.75,
+            changeFrequency: 'daily',
+            lastModified,
+          },
+        );
       }
       for (const round of indexable) {
         addCompetitionPath(

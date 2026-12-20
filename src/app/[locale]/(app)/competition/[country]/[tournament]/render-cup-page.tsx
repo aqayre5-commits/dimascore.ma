@@ -1,4 +1,4 @@
-import { competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { competitionAlternates, competitionEditionPath } from '@/lib/seo/competition-canonical';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import Link from 'next/link';
 import { cacheLife } from 'next/cache';
@@ -34,7 +34,13 @@ import { buildDynamicBracket } from '@/lib/constants/dynamic-bracket-builder';
 import { WCFixturesTab } from '@/components/tournament/WCFixturesTab';
 import { BestThirdTab } from '@/components/tournament/BestThirdTab';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
+import {
+  buildGraph,
+  buildWebPage,
+  buildBreadcrumbList,
+  buildCompetitionCoverage,
+} from '@/lib/seo/jsonld';
+import { buildFootballCompetitionEntity } from '@/lib/seo/competition-graph';
 import { BASE_URL } from '@/lib/constants/site';
 import { computeBestThirdPlaced } from '@/lib/standings/best-third';
 import type { TournamentPhase } from '@/components/tournament/StatusDescriptor';
@@ -270,9 +276,11 @@ export async function renderCupPage(
   rawTournament: string,
   seasonParam?: string,
   initialTab: 'overview' | 'fixtures' | 'knockout' = 'overview',
+  roundSlug?: string,
 ) {
   const t = await getTranslations({ locale: rawLocale, namespace: 'breadcrumb' });
   const tTournament = await getTranslations({ locale: rawLocale, namespace: 'tournament' });
+  const menu = await getTranslations({ locale: rawLocale, namespace: 'megaMenu' });
 
   let metadata = initialMetadata;
   const competitionId = metadata.competitionId;
@@ -309,7 +317,37 @@ export async function renderCupPage(
   const basePath = entry
     ? competitionEditionPath(entry, locale, seasonYear, currentSeasonYear ?? null)
     : `/${locale}`;
-  const pageUrl = `${BASE_URL}${basePath}`;
+  const roundKey = initialTab === 'knockout' ? 'bracket' : roundSlug;
+  const suffix = initialTab === 'knockout' ? '/bracket' : roundSlug ? `/round/${roundSlug}` : '';
+  const pageUrl = entry
+    ? competitionAlternates(entry, locale, seasonYear, currentSeasonYear ?? null, suffix).canonical
+    : new URL(basePath, BASE_URL).href;
+  const roundName =
+    roundKey == null
+      ? null
+      : initialTab === 'knockout'
+        ? tTournament('bracketPageTitle')
+        : localizeRound(roundKey.replace(/-/g, ' '), locale);
+  const entity = entry
+    ? buildFootballCompetitionEntity({
+        entry,
+        locale,
+        name: menu.has(entry.labelKey) ? menu(entry.labelKey) : fallbackName,
+        league: false,
+      })
+    : null;
+  const coverage = entity
+    ? buildCompetitionCoverage({
+        baseUrl: BASE_URL,
+        locale,
+        competitionId,
+        seasonYear,
+        editionName: pageTitle,
+        editionHref: basePath,
+        round:
+          roundKey && roundName ? { key: roundKey, name: roundName, href: pageUrl } : undefined,
+      })
+    : null;
   const hostNames = metadata.hostCountryCodes.map(
     (code) => getLocalizedCountryName(code, locale) ?? code,
   );
@@ -509,7 +547,14 @@ export async function renderCupPage(
                   locale,
                   baseUrl: BASE_URL,
                   hasBreadcrumb: true,
+                  type: 'CollectionPage',
+                  collectionId: coverage?.collectionId,
+                  about: entity ? { '@id': entity['@id'] } : undefined,
+                  mainEntityId: coverage?.collectionId,
                 }),
+                entity,
+                coverage?.season,
+                coverage?.round,
                 buildBreadcrumbList(breadcrumbSegments, pageUrl, BASE_URL),
               )}
             />

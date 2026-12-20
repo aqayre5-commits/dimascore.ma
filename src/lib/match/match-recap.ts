@@ -46,11 +46,12 @@ type Goal = { event: MatchEvent; side: Side; score: [number, number]; ownGoal: b
 // The match recap uses this verified spelling without changing the player's existing profile H1.
 // https://snrtnews.com/ar/article/157085
 const RECAP_ARABIC_NAMES: Readonly<Partial<Record<number, string>>> = { 146786: 'عبد الله خفيفي' };
+const ARABIC_RECAP_PLAYER_IDS = new Set([1100, 161904]); // Haaland and Barcola
 
 function playerName(event: MatchEvent, locale: string, useVerifiedArabic: boolean) {
   const { id, name: names } = event.player ?? {};
   const verified =
-    useVerifiedArabic && id != null
+    id != null && (useVerifiedArabic || ARABIC_RECAP_PLAYER_IDS.has(id))
       ? (RECAP_ARABIC_NAMES[id] ?? verifiedArabicPlayerName(id, locale))
       : undefined;
   const name = verified || names?.[locale]?.trim() || names?.en?.trim();

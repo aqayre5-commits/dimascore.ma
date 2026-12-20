@@ -152,6 +152,37 @@ describe('full-time recap', () => {
     });
   });
 
+  it('uses the reviewed Arabic surname for Barcola in a Premier League recap', () => {
+    const input = {
+      status: 'FT',
+      teams: [
+        { id: HOME, name: 'تشيلسي' },
+        { id: AWAY, name: 'ليفربول' },
+      ],
+      score: [1, 0],
+      penalties: [null, null],
+      events: [
+        goal(17, HOME, 'M. Caicedo'),
+        ev({
+          type: 'Card',
+          detail: 'Red Card',
+          minute: 60,
+          teamId: AWAY,
+          player: { id: 161904, name: { en: 'B. Barcola' } },
+        }),
+      ],
+      locale: 'ar',
+      competitionId: 39,
+    } satisfies Parameters<typeof buildMatchRecap>[0];
+    expect(buildMatchRecap(input)?.moment).toEqual({
+      key: 'redDefeat',
+      values: { player: 'باركولا' },
+    });
+    expect(buildMatchRecap({ ...input, locale: 'fr' })?.moment.values).toEqual({
+      player: 'Barcola',
+    });
+  });
+
   it('uses the opener when a dismissal at three down adds little context', () => {
     expect(
       recap([goal(10, HOME, 'A'), goal(15, HOME, 'B'), goal(25, HOME, 'C'), red(60, AWAY)], [3, 0])

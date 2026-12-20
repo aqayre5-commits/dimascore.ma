@@ -13,6 +13,15 @@ type MatchStatusOnly =
 
 export type MatchMetaState = 'upcoming' | 'live' | 'finished' | MatchStatusOnly;
 
+interface MatchMetaCoverage {
+  matchweek: number | null;
+  kickoffLabel?: string;
+  hasLineups: boolean;
+  hasKeyEvents: boolean;
+  homePenalties?: number | null;
+  awayPenalties?: number | null;
+}
+
 export interface MatchMetaInput {
   home: string;
   away: string;
@@ -23,14 +32,8 @@ export interface MatchMetaInput {
   awayScore?: number | null;
   dateLabel?: string | null;
   dateLabelLong?: string | null;
-  botola?: {
-    matchweek: number | null;
-    kickoffLabel?: string;
-    hasLineups: boolean;
-    hasKeyEvents: boolean;
-    homePenalties?: number | null;
-    awayPenalties?: number | null;
-  };
+  botola?: MatchMetaCoverage;
+  coverage?: MatchMetaCoverage;
 }
 
 export interface MatchMeta {
@@ -171,7 +174,8 @@ export function buildMatchMeta(input: MatchMetaInput): MatchMeta {
   const { locale, state, competition: comp } = input;
   const score = scoreFor(input);
   const pairing = pairingFor(input, state === 'finished' ? score : null);
-  const suffix = input.botola ? ' | DimaScore' : '';
+  const coverage = input.botola ?? input.coverage;
+  const suffix = coverage ? ' | DimaScore' : '';
   if (state !== 'upcoming' && state !== 'live' && state !== 'finished') {
     const label = (STATUS_COPY[locale] ?? STATUS_COPY.fr)[state];
     return {
@@ -193,19 +197,20 @@ export function buildMatchMeta(input: MatchMetaInput): MatchMeta {
     descriptionDate,
   });
 
-  if (!input.botola) return metadata;
+  if (!coverage) return metadata;
   if (state === 'finished' && input.homeScore != null && input.awayScore != null) {
     return {
       title: `${pairing} — ${comp}${suffix}`,
-      description: botolaFinishedDescription(
+      description: finishedCoverageDescription(
         input,
+        coverage,
         input.homeScore,
         input.awayScore,
         descriptionDate,
       ),
     };
   }
-  const kickoff = input.botola.kickoffLabel;
+  const kickoff = coverage.kickoffLabel;
   if (state === 'upcoming' && kickoff) {
     const description =
       locale === 'ar'
@@ -218,20 +223,22 @@ export function buildMatchMeta(input: MatchMetaInput): MatchMeta {
   return { ...metadata, title: `${metadata.title}${suffix}` };
 }
 
-function botolaFinishedDescription(
+function finishedCoverageDescription(
   input: MatchMetaInput,
+  coverage: MatchMetaCoverage,
   homeScore: number,
   awayScore: number,
   date: string,
 ): string {
-  const { locale, home, away, competition, botola } = input;
+  const { locale, home, away, competition } = input;
   const english = locale === 'en';
   const arabic = locale === 'ar';
-  const { homePenalties, awayPenalties, matchweek: week, hasLineups, hasKeyEvents } = botola ?? {};
+  const { homePenalties, awayPenalties, matchweek: week, hasLineups, hasKeyEvents } = coverage;
   const penaltiesDecided =
     homePenalties != null && awayPenalties != null && homePenalties !== awayPenalties;
   const draw = homeScore === awayScore && !penaltiesDecided;
-  const proseAway = draw && locale === 'fr' && away === 'Maghreb de Fès' ? `le ${away}` : away;
+  const proseAway =
+    input.botola && draw && locale === 'fr' && away === 'Maghreb de Fès' ? `le ${away}` : away;
   const result =
     english && draw
       ? `${home} drew ${homeScore}–${awayScore} with ${away}`

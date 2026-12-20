@@ -5,12 +5,14 @@ import { CountriesDirectoryHeader } from '@/components/directory/CountriesDirect
 import type { DirectoryPageParams } from '@/components/directory/CountryDirectoryPage';
 import { CountryIndex } from '@/components/directory/CountryIndex';
 import { FifaRankingTable } from '@/components/fifa/FifaRankingTable';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { getFullFifaRanking, FIFA_RANKING_META } from '@/lib/constants/fifa-ranking';
 import { getDirectoryCountries } from '@/lib/directory/country';
 import type { Locale } from '@/lib/i18n/config';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import { directoryIndexMetadata } from '@/lib/seo/country-directory-metadata';
-import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { countriesDirectoryPath, countryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { buildDirectoryPageGraph, countryDirectoryEntity } from '@/lib/seo/directory-jsonld';
 
 export async function generateMetadata({ params }: { params: DirectoryPageParams }) {
   return directoryIndexMetadata(requireLocale((await params).locale));
@@ -24,22 +26,35 @@ async function CountryList({ locale }: { locale: Locale }) {
     getTranslations({ locale, namespace: 'countryDirectory' }),
     getTranslations({ locale, namespace: 'homepage' }),
   ]);
-  if (!countries.length) return <p className="country-empty">{t('noCountries')}</p>;
+  const graph = buildDirectoryPageGraph({
+    locale,
+    path: countriesDirectoryPath(locale),
+    name: t('directoryHeading'),
+    breadcrumbs: [{ label: t('home'), href: `/${locale}` }, { label: t('countries') }],
+    destinations: countries.map((country) => countryDirectoryEntity(country, locale)),
+  });
 
   return (
-    <CountryIndex
-      entries={countries.map((country) => ({
-        ...country,
-        href: countryDirectoryPath(locale, country.code),
-      }))}
-      labels={{
-        label: t('countries'),
-        search: home('findCountry'),
-        clear: t('clearCountrySearch'),
-        noResults: home('noResults'),
-        rankings: t('rankings'),
-      }}
-    />
+    <>
+      <JsonLd graph={graph} />
+      {countries.length ? (
+        <CountryIndex
+          entries={countries.map((country) => ({
+            ...country,
+            href: countryDirectoryPath(locale, country.code),
+          }))}
+          labels={{
+            label: t('countries'),
+            search: home('findCountry'),
+            clear: t('clearCountrySearch'),
+            noResults: home('noResults'),
+            rankings: t('rankings'),
+          }}
+        />
+      ) : (
+        <p className="country-empty">{t('noCountries')}</p>
+      )}
+    </>
   );
 }
 

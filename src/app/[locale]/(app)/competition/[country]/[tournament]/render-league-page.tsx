@@ -25,8 +25,7 @@ import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
-  buildBotolaCoverage,
-  buildBotolaLeague,
+  buildCompetitionCoverage,
   buildGraph,
   buildWebPage,
   buildBreadcrumbList,
@@ -36,6 +35,7 @@ import {
   buildScorerItemList,
   playerEntityId,
 } from '@/lib/seo/jsonld';
+import { buildFootballCompetitionEntity } from '@/lib/seo/competition-graph';
 import {
   groupFixturesByDay,
   listedRoundFixtures,
@@ -48,6 +48,7 @@ import { teamHref } from '@/lib/team/hub-paths';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import {
   isConfirmedArchivedBotolaStandings,
+  isConfirmedArchivedLeagueStandings,
   isConfirmedProviderStandings,
 } from '@/lib/standings/provider-snapshot';
 import { playerHref } from '@/lib/seo/person-paths';
@@ -174,8 +175,6 @@ export async function LeagueStats({
         timeZone: SITE_TZ,
       }).format(new Date(statsMeta.throughAt))
     : null;
-  const isBotolaStatsPage =
-    Boolean(statsPageUrl) && edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1;
   const t =
     statsPageUrl && topScorers.length
       ? await getTranslations({ locale: edition.locale, namespace: 'leaguePage' })
@@ -205,9 +204,9 @@ export async function LeagueStats({
         locale={edition.locale}
         playerCount={statsMeta.playerCount}
         throughLabel={throughLabel}
-        leaderSources={isBotolaStatsPage ? leaderSources : undefined}
+        leaderSources={statsPageUrl ? leaderSources : undefined}
         renderCollapsedScorerRows={renderCollapsedScorerRows && topScorers.length > 0}
-        linkClubs={edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1}
+        linkClubs={Boolean(statsPageUrl) || edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1}
         showMetricHeading={
           edition.competitionId === LEAGUE_IDS.BOTOLA_PRO_1 ||
           Boolean(statsPageUrl && topScorers.length)
@@ -336,6 +335,7 @@ export async function renderLeaguePage(
   const exactRound = labels != null && requestedRound != null;
   const activeSection = exactRound ? 'fixtures' : section;
   const storedRound = rounds.find(({ roundNumber }) => roundNumber === requestedRound)?.round;
+  const publishedRound = requestedRound != null && storedRound !== undefined;
   const roundTitle =
     requestedRound == null
       ? null
@@ -350,12 +350,11 @@ export async function renderLeaguePage(
   const nextRound = roundIndex >= 0 ? rounds[roundIndex + 1]?.roundNumber : undefined;
   const regional = regionalLeagueContent(competition.id, locale, seasonLabel, section);
   const heading =
-    roundTitle && exactRound
-      ? `${competitionName} ${seasonLabel} · ${roundTitle}`
+    roundTitle && publishedRound
+      ? `${regional?.heading ?? competitionHeading(competitionName, seasonLabel)} · ${roundTitle}`
       : labels && section
         ? botolaSectionContent(locale, section, seasonLabel)?.heading
-        : (view?.heading ??
-          (regional && roundTitle ? `${regional.heading} · ${roundTitle}` : regional?.heading));
+        : (view?.heading ?? regional?.heading);
   const editionHref = (year: number, tab?: CompetitionTab) =>
     competitionEditionPath(entry, locale, year, currentSeasonYear, tab ? `/${tab}` : '');
   const editionPath = editionHref(seasonYear);
@@ -405,26 +404,24 @@ export async function renderLeaguePage(
     section ? `/${section}` : requestedRound == null ? '' : `/round/${requestedRound}`,
   ).canonical;
   const pageHeading = heading ?? competitionHeading(competitionName, seasonLabel);
-  const coverage = isBotola
-    ? buildBotolaCoverage({
-        baseUrl: BASE_URL,
-        locale,
-        leagueName: competitionName,
-        seasonYear,
-        editionHref: editionPath,
-        round:
-          exactRound && storedRound && roundTitle
-            ? { number: requestedRound, name: roundTitle, href: pageUrl }
-            : undefined,
-      })
-    : null;
+  const coverage = buildCompetitionCoverage({
+    baseUrl: BASE_URL,
+    locale,
+    competitionId: competition.id,
+    editionName: competitionHeading(competitionName, seasonLabel),
+    seasonYear,
+    editionHref: editionPath,
+    round:
+      publishedRound && roundTitle
+        ? { key: requestedRound, name: roundTitle, href: pageUrl }
+        : undefined,
+  });
   const isRegionalLeague =
     competition.id === LEAGUE_IDS.ALGERIA_LIGUE_1 ||
     competition.id === LEAGUE_IDS.TUNISIA_LIGUE_1 ||
     competition.id === LEAGUE_IDS.BOTOLA_2;
-  const supportsLeagueLists = isBotola || (isRegionalLeague && seasonYear === currentSeasonYear);
   const roundPageHrefs =
-    isRegionalLeague && section === 'fixtures'
+    !isBotola && section === 'fixtures'
       ? Object.fromEntries(
           rounds.flatMap(({ roundNumber }) =>
             roundNumber == null
@@ -444,48 +441,58 @@ export async function renderLeaguePage(
           ),
         )
       : undefined;
-  const statsPageUrl = supportsLeagueLists && section === 'stats' ? pageUrl : undefined;
+  const statsPageUrl = section === 'stats' ? pageUrl : undefined;
   const renderCollapsedScorerRows =
     section === 'stats' &&
     !finishedSeason &&
     (isBotolaPilot || (isDomesticLeague(entry) && seasonYear === currentSeasonYear));
   // Only canonical round pages represent a specific round before user interaction.
-  const fixtureList =
-    requestedRound !== null &&
-    storedRound !== undefined &&
-    (exactRound || (supportsLeagueLists && isRegionalLeague))
-      ? buildFixtureItemList(
-          pageUrl,
-          pageHeading,
-          groupFixturesByDay(listedRoundFixtures(fixtures, requestedRound, storedRound)).flatMap(
-            ({ fixtures: dayFixtures }) =>
-              dayFixtures.map(
-                (fixture) =>
-                  BASE_URL +
-                  matchHref(locale, {
-                    id: fixture.id,
-                    homeSlug: fixture.homeTeam?.slug,
-                    awaySlug: fixture.awayTeam?.slug,
-                  }),
-              ),
-          ),
-        )
-      : null;
+  const fixtureList = publishedRound
+    ? buildFixtureItemList(
+        pageUrl,
+        pageHeading,
+        groupFixturesByDay(listedRoundFixtures(fixtures, requestedRound, storedRound)).flatMap(
+          ({ fixtures: dayFixtures }) =>
+            dayFixtures.map(
+              (fixture) =>
+                BASE_URL +
+                matchHref(locale, {
+                  id: fixture.id,
+                  homeSlug: fixture.homeTeam?.slug,
+                  awaySlug: fixture.awayTeam?.slug,
+                }),
+            ),
+        ),
+      )
+    : null;
   const tableCaption = tL('tableCaption', { competition: competitionName, season: seasonLabel });
   let standingsList: ReturnType<typeof buildStandingsItemList> = null;
-  if (
-    supportsLeagueLists &&
-    section === 'standings' &&
-    (isBotola || uniqueGroups(standings).length <= 1)
-  ) {
+  if (section === 'standings' && (isBotola || uniqueGroups(standings).length <= 1)) {
     const source = standingsRowsForGroup(standings, undefined);
     const { rows } = standingsForSplit(source, fixtures, 'overall');
     // The overlay returns source rows only when no live or pending final is applied.
+    const teamCount = isBotola || isRegionalLeague ? undefined : competitionTeams.length;
     if (
       rows === source &&
       (isBotolaArchive
         ? isConfirmedArchivedBotolaStandings(rows, fixtures, seasonYear, snapshotTime)
-        : isConfirmedProviderStandings(rows, fixtures, competition.id, seasonYear, snapshotTime))
+        : isConfirmedProviderStandings(
+            rows,
+            fixtures,
+            competition.id,
+            seasonYear,
+            snapshotTime,
+            teamCount,
+          ) ||
+          (finishedSeason &&
+            isConfirmedArchivedLeagueStandings(
+              rows,
+              fixtures,
+              competition.id,
+              seasonYear,
+              snapshotTime,
+              competitionTeams.length,
+            )))
     ) {
       standingsList = buildStandingsItemList(
         pageUrl,
@@ -505,7 +512,15 @@ export async function renderLeaguePage(
     }
   }
   const mainList = fixtureList ?? standingsList;
-  const leagueEntity = isBotola ? buildBotolaLeague(BASE_URL, locale, competitionName) : null;
+  const leagueEntity = buildFootballCompetitionEntity({
+    entry,
+    locale,
+    name: competitionName,
+    league: true,
+    country: countryName
+      ? { name: countryName, url: countryHref ? new URL(countryHref, BASE_URL).href : undefined }
+      : undefined,
+  });
   const homeCards = competitionHomeCards(
     homeCardLabels,
     fixtures,
@@ -641,20 +656,17 @@ export async function renderLeaguePage(
             name: pageHeading,
             locale,
             baseUrl: BASE_URL,
-            type:
-              activeSection && !mainList && !(isBotola && statsPageUrl)
-                ? 'WebPage'
-                : 'CollectionPage',
+            type: activeSection && !mainList && !statsPageUrl ? 'WebPage' : 'CollectionPage',
             hasBreadcrumb: true,
-            collectionId: coverage?.collectionId,
-            about: leagueEntity ? { '@id': leagueEntity['@id'] } : undefined,
+            collectionId: coverage.collectionId,
+            about: { '@id': leagueEntity['@id'] },
             mainEntityId:
               mainList?.['@id'] ??
-              (!activeSection ? (coverage?.season['@id'] ?? leagueEntity?.['@id']) : undefined),
+              (!activeSection && !publishedRound ? coverage.season['@id'] : undefined),
           }),
           leagueEntity,
-          coverage?.season,
-          coverage?.round,
+          coverage.season,
+          coverage.round,
           mainList,
           buildBreadcrumbList(breadcrumbs, pageUrl, BASE_URL),
         )}

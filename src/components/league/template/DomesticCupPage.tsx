@@ -70,6 +70,7 @@ import {
   uefaBracketRounds,
 } from '@/lib/competitions/bracket';
 import '../competition-page.css';
+import { localizeFootballSuffix } from '@/lib/seo/botola-public-routes';
 import '../cup-page.css';
 import '@/components/home/home-page.css';
 
@@ -85,6 +86,7 @@ export interface DomesticCupPageProps {
   locale: Locale;
   competitionId: number;
   competitionName: string;
+  heading?: string;
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
@@ -147,6 +149,7 @@ export function DomesticCupPage({
   locale,
   competitionId,
   competitionName,
+  heading,
   logoSrc,
   invertLogo,
   countryName,
@@ -335,7 +338,7 @@ export function DomesticCupPage({
   function hrefFor(slug: string): string {
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
     const urlSlug = groupStage ? groupStageRoundSlug(slug) : slug;
-    return `${editionPath}/round/${urlSlug}${hash}`;
+    return `${editionPath}${localizeFootballSuffix(locale, `/round/${urlSlug}`)}${hash}`;
   }
 
   function roundLabel(r: { label: string; earlier?: boolean }): string {
@@ -604,6 +607,7 @@ export function DomesticCupPage({
       <CompetitionIdentity
         competitionId={competitionId}
         name={competitionName}
+        heading={heading}
         logoSrc={logoSrc}
         invertLogo={invertLogo}
         countryName={countryName}

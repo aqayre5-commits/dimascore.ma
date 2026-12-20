@@ -111,8 +111,28 @@ describe('match round navigation', () => {
       },
     };
     await expect(getMatchNavigation(match, 'en')).resolves.toMatchObject({
-      competitionHref: '/en/competition/england/premier-league',
+      competitionHref: '/en/football/england/premier-league',
+      editionHref: null,
       roundHref: undefined,
+    });
+  });
+
+  it('links an archived non-Botola fixture to its exact edition and published matchweek', async () => {
+    const match = {
+      ...playOff,
+      round: 'Regular Season - 9',
+      roundNumber: 9,
+      competition: {
+        ...playOff.competition,
+        id: PREMIER_LEAGUE_ID,
+        countryCode: 'GB',
+      },
+    };
+    await expect(getMatchNavigation(match, 'en')).resolves.toMatchObject({
+      competitionHref: '/en/football/england/premier-league/2025',
+      editionHref: '/en/football/england/premier-league/2025',
+      roundHref: '/en/football/england/premier-league/2025/round/9',
+      roundKey: '9',
     });
   });
 

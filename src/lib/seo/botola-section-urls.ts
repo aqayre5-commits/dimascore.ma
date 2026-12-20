@@ -2,6 +2,7 @@ import { locales, type Locale } from '@/lib/i18n/config';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import {
   COUNTRY_COMPETITION_PATHS,
+  buildCompetitionHref,
   findEntryByCompetitionId,
 } from '@/lib/constants/competitions-mega-menu';
 import {
@@ -9,7 +10,6 @@ import {
   localizeFootballSuffix,
   parseBotolaPublicPath,
 } from './botola-public-routes';
-import { regionalLeaguePath } from './regional-league-routes';
 
 const botolaProPath = botolaPublicPath('en').slice(3);
 const botola2Path = COUNTRY_COMPETITION_PATHS[LEAGUE_IDS.BOTOLA_2];
@@ -40,7 +40,7 @@ const sections = {
 export function botola2CompetitionPath(locale: Locale, suffix = ''): string {
   const entry = findEntryByCompetitionId(LEAGUE_IDS.BOTOLA_2);
   if (!entry) throw new Error('Missing Botola 2 competition route');
-  return regionalLeaguePath(entry, locale) + localizeFootballSuffix(locale, suffix);
+  return buildCompetitionHref(entry, locale) + localizeFootballSuffix(locale, suffix);
 }
 
 export function botolaSectionPath(locale: Locale, section: BotolaSection) {

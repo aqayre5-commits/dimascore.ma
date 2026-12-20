@@ -20,6 +20,11 @@ export default async function TermsPage({ params }: PageProps) {
   setRequestLocale(locale);
   const content = SITE_PAGES_CONTENT[locale as Locale].terms;
   return (
-    <StaticPage content={content} locale={locale as Locale} lastUpdated={new Date(2026, 9, 1)} />
+    <StaticPage
+      content={content}
+      locale={locale as Locale}
+      slug="terms"
+      lastUpdated={new Date(2026, 9, 1)}
+    />
   );
 }

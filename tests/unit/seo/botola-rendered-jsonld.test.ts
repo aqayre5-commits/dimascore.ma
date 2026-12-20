@@ -17,6 +17,7 @@ import { teamHref } from '@/lib/team/hub-paths';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
+import { competitionAlternates } from '@/lib/seo/competition-canonical';
 
 const { fixturesByEdition, standingsByEdition, scorersByEdition } = vi.hoisted(() => ({
   fixturesByEdition: new Map<number, FixtureWithTeams[]>(),
@@ -201,6 +202,43 @@ describe('rendered Botola Pro matchweek JSON-LD', () => {
     expect(html).not.toContain('"mainEntity"');
   });
 });
+
+it.each(['ar', 'fr', 'en'] as const)(
+  'connects the %s Premier League matchweek to its archived season',
+  async (locale) => {
+    const premierEntry = resolveCompetitionEntry('premier-league')!;
+    const premier = {
+      ...competition,
+      id: premierEntry.competitionId,
+      slug: 'premier-league',
+      countryCode: 'GB',
+      name: { ar: 'الدوري الإنجليزي الممتاز', fr: 'Premier League', en: 'Premier League' },
+    };
+    fixturesByEdition.set(2025, [fixture(8603, new Date('2025-11-02T15:00:00Z'))]);
+    const markup = renderToStaticMarkup(
+      await renderLeaguePage(premier, premierEntry, locale, locale, '2025', '10'),
+    );
+    const nodes = jsonLdNodes(markup);
+    const url = competitionAlternates(premierEntry, locale, 2025, 2026, '/round/10').canonical;
+    const leagueId = `${BASE_URL}/#competition-${premier.id}`;
+    const seasonId = `${leagueId}-season-2025`;
+    const roundId = `${seasonId}-round-10`;
+    expect(nodes.find((node) => node['@id'] === `${url}#webpage`)).toMatchObject({
+      about: { '@id': leagueId },
+      isPartOf: expect.arrayContaining([{ '@id': roundId }]),
+      mainEntity: { '@id': `${url}#fixtures` },
+    });
+    expect(nodes.find((node) => node['@id'] === roundId)).toMatchObject({
+      '@type': 'Collection',
+      isPartOf: { '@id': seasonId },
+      url,
+    });
+    expect(nodes.find((node) => node['@id'] === seasonId)).toMatchObject({
+      about: { '@id': leagueId },
+      url: competitionAlternates(premierEntry, locale, 2025, 2026).canonical,
+    });
+  },
+);
 
 describe('rendered Botola Pro Calendar and Tracker JSON-LD', () => {
   it.each(['ar', 'fr', 'en'] as const)('connects the %s Calendar page to its league entity', async (locale) => {

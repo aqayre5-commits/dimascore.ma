@@ -71,7 +71,7 @@ export async function competitionBracketMetadata(
     '/bracket',
   );
   return {
-    title,
+    title: `${title} | DimaScore`,
     description,
     alternates,
     robots: {
