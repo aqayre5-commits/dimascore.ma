@@ -40,6 +40,10 @@ vi.mock('@/lib/competitions/league-season-query', () => ({
 vi.mock('@/lib/competitions/cached-competition', () => ({
   getCachedCompetition: async () => competition,
 }));
+vi.mock('@/lib/seo/competition-calendar-data', () => ({
+  hasCompetitionCalendarData: async (_id: number, year: number) =>
+    year === 2024 || year === 2025,
+}));
 vi.mock('@/lib/competitions/standings-tracker-data', () => ({
   getStandingsTrackerSeasons: async () => [2026, 2025],
   getStandingsTrackerEdition: async () => ({
@@ -241,6 +245,22 @@ it.each(['ar', 'fr', 'en'] as const)(
 );
 
 describe('rendered Botola Pro Calendar and Tracker JSON-LD', () => {
+  it.each(['ar', 'fr', 'en'] as const)(
+    'links %s Calendar rows directly to their matchweeks and previous Calendars',
+    async (locale) => {
+      const stream = await renderToReadableStream(await BotolaSeasonOpenerPage({ locale }));
+      const html = await new Response(stream).text();
+      for (const round of [10, 11]) {
+        const href = `href="${botolaRoundPath(locale, round, 2026)}"`;
+        expect(html.split(href)).toHaveLength(2);
+      }
+      expect(html).not.toContain('?matchweek=');
+      for (const year of [2024, 2025]) {
+        expect(html).toContain(`href="${botolaPublicPath(locale, `/${year}/calendar`)}"`);
+      }
+    },
+  );
+
   it.each(['ar', 'fr', 'en'] as const)('connects the %s Calendar page to its league entity', async (locale) => {
     const stream = await renderToReadableStream(await BotolaSeasonOpenerPage({ locale }));
     const nodes = jsonLdNodes(await new Response(stream).text());

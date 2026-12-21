@@ -30,12 +30,12 @@ vi.mock('@/lib/seo/competition-season-indexability', () => ({
   isCompetitionEditionIndexable: async () => true,
 }));
 vi.mock('@/lib/seo/competition-calendar-data', () => ({
-  getCompetitionCalendarFixtures: async () => [
+  getCompetitionCalendarFixtures: async (_competitionId: number, year: number) => [
     {
       id: 7030,
       round: 'Regular Season - 7',
       roundNumber: 7,
-      kickoffAt: new Date('2025-11-09T17:00:00Z'),
+      kickoffAt: new Date(`${year}-11-09T17:00:00Z`),
       homeTeamId: 976,
       awayTeamId: 968,
     },
@@ -43,10 +43,22 @@ vi.mock('@/lib/seo/competition-calendar-data', () => ({
       id: 7031,
       round: null,
       roundNumber: null,
-      kickoffAt: new Date('2025-11-10T17:00:00Z'),
+      kickoffAt: new Date(`${year}-11-10T17:00:00Z`),
       homeTeamId: 968,
       awayTeamId: 976,
     },
+    ...(year === 2025
+      ? [
+          {
+            id: 7032,
+            round: 'Relegation Play-offs',
+            roundNumber: 37,
+            kickoffAt: new Date('2026-05-24T17:00:00Z'),
+            homeTeamId: 976,
+            awayTeamId: 968,
+          },
+        ]
+      : []),
   ],
   getCalendarTeams: async () =>
     new Map([
@@ -64,33 +76,35 @@ const paths = {
 } as const;
 
 describe('archived competition Calendar', () => {
-  it.each(['ar', 'fr', 'en'] as const)(
-    'renders real dates and season-correct links in %s',
-    async (locale) => {
-      const props = {
-        params: Promise.resolve({ locale, tournament: 'botola-pro', season: '2025' }),
-      };
-      const metadata = await generateMetadata(props);
-      const [hub, calendar, round, fixtures] = paths[locale];
-      const canonical = new URL(`${hub}/2025/${calendar}`, BASE_URL).href;
-      const roundHref = `${hub}/2025/${round}/7`;
-      expect(metadata.title).toMatch(/2025\/26.*\| DimaScore$/);
-      expect(metadata.alternates?.canonical).toBe(canonical);
-      expect(metadata.alternates?.languages).toMatchObject({
-        en: new URL('/en/football/morocco/botola-pro/2025/calendar', BASE_URL).href,
-        fr: new URL('/fr/football/maroc/botola-pro/2025/calendrier', BASE_URL).href,
-        ar: new URL('/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2025/البرنامج', BASE_URL).href,
-      });
+  it.each(
+    (['ar', 'fr', 'en'] as const).flatMap((locale) =>
+      [2024, 2025].map((year) => [locale, year] as const),
+    ),
+  )('renders dates and canonical matchweek links in %s for season %i', async (locale, year) => {
+    const props = {
+      params: Promise.resolve({ locale, tournament: 'botola-pro', season: String(year) }),
+    };
+    const metadata = await generateMetadata(props);
+    const [hub, calendar, round, fixtures] = paths[locale];
+    const canonical = new URL(`${hub}/${year}/${calendar}`, BASE_URL).href;
+    const roundBase = `${hub}/${year}/${round}`;
+    const seasonLabel = `${year}/${String(year + 1).slice(-2)}`;
+    expect(metadata.title).toMatch(new RegExp(`${seasonLabel}.*\\| DimaScore$`));
+    expect(metadata.alternates?.canonical).toBe(canonical);
+    expect(metadata.alternates?.languages).toMatchObject({
+      en: new URL(`/en/football/morocco/botola-pro/${year}/calendar`, BASE_URL).href,
+      fr: new URL(`/fr/football/maroc/botola-pro/${year}/calendrier`, BASE_URL).href,
+      ar: new URL(`/ar/كرة-القدم/المغرب/البطولة-الاحترافية/${year}/البرنامج`, BASE_URL).href,
+    });
 
-      const html = await new Response(
-        await renderToReadableStream(await CalendarPage(props)),
-      ).text();
-      expect(html).toContain(`href="${roundHref}"`);
-      expect(html).toContain(`href="${hub}/2025/${fixtures}"`);
-      expect(html).toContain(`href="/${locale}/match/wydad-ac-vs-raja-ca-7031"`);
-      expect(html).toContain('dateTime="2025-11-10"');
-      expect(html).toContain(`${canonical}#schedule`);
-      expect(html).toContain('#competition-200-season-2025-round-7');
-    },
-  );
+    const html = await new Response(await renderToReadableStream(await CalendarPage(props))).text();
+    expect(html).toContain(`href="${roundBase}/7"`);
+    expect(html).toContain(`href="${hub}/${year}/${fixtures}"`);
+    expect(html).not.toContain('?matchweek=');
+    if (year === 2025) expect(html).toContain(`href="${roundBase}/37"`);
+    expect(html).toContain(`href="/${locale}/match/wydad-ac-vs-raja-ca-7031"`);
+    expect(html).toContain(`dateTime="${year}-11-10"`);
+    expect(html).toContain(`${canonical}#schedule`);
+    expect(html).toContain(`#competition-200-season-${year}-round-7`);
+  });
 });

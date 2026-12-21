@@ -2,9 +2,10 @@ import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { botolaPublicPath } from '@/lib/seo/botola-public-routes';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { hasCompetitionCalendarData } from '@/lib/seo/competition-calendar-data';
 import { botolaPageContent } from '@/lib/competitions/botola-page-content';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
-import { MATCHWEEK_QUERY_PARAM } from '@/lib/competitions/matchweek-query';
 import { buildMatchweekOptions } from '@/lib/competitions/template-model';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
@@ -57,7 +58,19 @@ async function getPublishedProgramme(locale: Locale) {
       (n) => tLeague('roundNumber', { n }),
     ).map((round) => [round.roundNumber, round.rangeLabel]),
   );
-  return { edition, editionSuffix, dates, rounds, tLeague };
+  const archiveYears = season.seasons
+    .filter(({ year, fixtureCount }) => year < BOTOLA_SEASON_OPENER_YEAR && fixtureCount > 0)
+    .map(({ year }) => year);
+  const archiveCoverage = await Promise.allSettled(
+    archiveYears.map(async (year) => ({
+      year,
+      available: await hasCompetitionCalendarData(BOTOLA_SEASON_OPENER_COMPETITION_ID, year),
+    })),
+  );
+  const archiveCalendars = archiveCoverage.flatMap((coverage) =>
+    coverage.status === 'fulfilled' && coverage.value.available ? [coverage.value.year] : [],
+  );
+  return { edition, editionSuffix, dates, rounds, tLeague, archiveCalendars };
 }
 
 async function BotolaProgramme({ locale }: { locale: Locale }) {
@@ -106,27 +119,16 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
             {programme.rounds.map(({ roundNumber }) => {
               const label = programme.tLeague('roundNumber', { n: roundNumber });
               return (
-                <li
-                  key={roundNumber}
-                  className="flex flex-wrap items-center justify-between gap-x-4 px-2 text-sm"
-                >
+                <li key={roundNumber}>
                   <Link
-                    href={`${fixturesHref}?${MATCHWEEK_QUERY_PARAM}=${roundNumber}`}
+                    href={botolaRoundPath(locale, roundNumber, BOTOLA_SEASON_OPENER_YEAR)}
                     prefetch={false}
-                    className="flex min-h-11 flex-1 flex-wrap items-center gap-x-3 py-1 font-medium hover:underline"
+                    className="flex min-h-11 flex-wrap items-center gap-x-3 px-2 py-1 text-sm font-medium hover:underline"
                   >
                     <span>{label}</span>
                     <bdi className="font-normal text-text-secondary">
                       {programme.dates.get(roundNumber) || labels.roundDatesPending}
                     </bdi>
-                  </Link>
-                  <Link
-                    href={botolaRoundPath(locale, roundNumber, BOTOLA_SEASON_OPENER_YEAR)}
-                    prefetch={false}
-                    aria-label={`${labels.roundPage} · ${label}`}
-                    className="flex min-h-11 items-center text-xs text-text-secondary underline"
-                  >
-                    {labels.roundPage}
                   </Link>
                 </li>
               );
@@ -136,6 +138,25 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
           <p className="py-3 text-sm text-text-secondary">{t('fixturesEmpty')}</p>
         )}
       </section>
+
+      {programme.archiveCalendars.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-medium text-text-primary">{t('archiveCalendars')}</h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {programme.archiveCalendars.map((year) => (
+              <li key={year}>
+                <Link
+                  href={botolaPublicPath(locale, `/${year}/calendar`)}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center text-sm underline"
+                >
+                  <bdi>{formatSeasonLabel(year)}</bdi>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-6">
         <h2 className="text-lg font-medium text-text-primary">{t('standingsTitle')}</h2>
