@@ -11,6 +11,16 @@ export const BOTOLA_LEGACY_PUBLIC_HUBS = [
 
 export const BOTOLA_LEGACY_AR_HUB = '/ar/بطولة/المغرب/البطولة-الاحترافية';
 
+const ARCHIVE_CALENDAR_YEARS: readonly number[] = [2025, 2024];
+
+export function isBotolaArchiveCalendarYear(year: number) {
+  return ARCHIVE_CALENDAR_YEARS.includes(year);
+}
+
+export function botolaCalendarPath(locale: Locale, year: number) {
+  return botolaPublicPath(locale, `/${year}/calendar`);
+}
+
 export const BOTOLA_CALENDAR_PATHS = {
   ar: botolaPublicPath('ar', '/2026/calendar'),
   fr: botolaPublicPath('fr', '/2026/calendar'),
@@ -33,6 +43,16 @@ export function resolveBotolaCalendarPath(pathname: string) {
   const path = new URL(pathname, 'https://dimascore.invalid').pathname;
   const locale = locales.find((lang) => path.startsWith(`/${lang}/`));
   if (!locale || path === calendarRenderers.ar) return null;
+  const publicRoute = parseBotolaPublicPath(path);
+  const archiveYear = Number(/^\/(\d{4})\/calendar$/.exec(publicRoute?.suffix ?? '')?.[1]);
+  if (isBotolaArchiveCalendarYear(archiveYear)) {
+    return {
+      locale,
+      canonical: botolaCalendarPath(locale, archiveYear),
+      renderer: `/${locale}/botola-archive-calendar/${archiveYear}`,
+      year: archiveYear,
+    };
+  }
   const canonical = BOTOLA_CALENDAR_PATHS[locale];
   const aliases = [
     calendarRenderers[locale],
@@ -45,11 +65,12 @@ export function resolveBotolaCalendarPath(pathname: string) {
         ]
       : []),
   ];
-  return parseBotolaPublicPath(path)?.suffix === '/2026/calendar' || aliases.includes(path)
-    ? { locale, canonical, renderer: calendarRenderers[locale] }
+  return publicRoute?.suffix === '/2026/calendar' || aliases.includes(path)
+    ? { locale, canonical, renderer: calendarRenderers[locale], year: 2026 }
     : null;
 }
 
 export function rewriteBotolaSeasonOpenerPath(pathname: string, locale: Locale): string | null {
-  return resolveBotolaCalendarPath(pathname) ? BOTOLA_CALENDAR_PATHS[locale] : null;
+  const calendar = resolveBotolaCalendarPath(pathname);
+  return calendar ? botolaCalendarPath(locale, calendar.year) : null;
 }

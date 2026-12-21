@@ -1174,6 +1174,10 @@
     "empty": "Tournament schedules are currently unavailable."
   },
   "botolaSeasonOpener": {
+    "archiveTitle": "Botola Pro {season} season calendar",
+    "archiveDescription": "Browse the Botola Pro {season} calendar by matchweek. Open a matchweek to see its fixtures and results.",
+    "archiveBreadcrumb": "{season} calendar",
+    "archiveCalendars": "Previous season calendars",
     "metaTitle": "Botola Pro 2026/27 Calendar | Fixtures and Results",
     "metaDescription": "Browse the 2026/27 Botola Pro Inwi season calendar by matchweek. Open a matchweek for kick-off times and available results.",
     "h1": "Botola Pro 2026/27 season calendar",

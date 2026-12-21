@@ -180,7 +180,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/ar/botola-2026-render/')) return routeError('ar', 'missing');
-  const privateLeague = /^\/(ar|en|fr)\/league-view(?:\/|$)/.exec(pathname);
+  const privateLeague = /^\/(ar|en|fr)\/(?:league-view|botola-archive-calendar)(?:\/|$)/.exec(pathname);
   if (privateLeague) return routeError(privateLeague[1] as Locale, 'missing');
 
   const calendar = resolveBotolaCalendarPath(pathname);

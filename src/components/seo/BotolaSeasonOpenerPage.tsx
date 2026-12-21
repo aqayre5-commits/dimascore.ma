@@ -1,10 +1,12 @@
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import Link from 'next/link';
 import { botolaPublicPath } from '@/lib/seo/botola-public-routes';
+import { botolaCalendarPath, isBotolaArchiveCalendarYear } from '@/lib/seo/botola-calendar-urls';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
-import { botolaPageContent } from '@/lib/competitions/botola-page-content';
+import { botolaPageContent, botolaRoundStageLabel } from '@/lib/competitions/botola-page-content';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
-import { MATCHWEEK_QUERY_PARAM } from '@/lib/competitions/matchweek-query';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
+import { notFound } from 'next/navigation';
 import { buildMatchweekOptions } from '@/lib/competitions/template-model';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
@@ -18,30 +20,25 @@ import { BASE_URL } from '@/lib/constants/site';
 import {
   BOTOLA_SEASON_OPENER_YEAR,
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
-  botolaSeasonOpenerPath,
 } from '@/lib/seo/botola-season-opener';
 
-export async function BotolaSeasonOpenerPage({ locale }: { locale: Locale }) {
-  return <BotolaProgramme locale={locale} />;
-}
-
-async function getCachedBotolaProgramme() {
+async function getCachedBotolaProgramme(year: number) {
   'use cache';
   cacheLife('minutes');
   return Promise.all([
-    getLeagueRounds(db, BOTOLA_SEASON_OPENER_COMPETITION_ID, BOTOLA_SEASON_OPENER_YEAR),
-    getLeagueFixtures(db, BOTOLA_SEASON_OPENER_COMPETITION_ID, BOTOLA_SEASON_OPENER_YEAR),
+    getLeagueRounds(db, BOTOLA_SEASON_OPENER_COMPETITION_ID, year),
+    getLeagueFixtures(db, BOTOLA_SEASON_OPENER_COMPETITION_ID, year),
   ]);
 }
 
-async function getPublishedProgramme(locale: Locale) {
-  const [tLeague, season, [rounds, fixtures]] = await Promise.all([
+async function getPublishedProgramme(locale: Locale, year: number) {
+  const [tLeague, season, [storedRounds, fixtures]] = await Promise.all([
     getTranslations({ locale, namespace: 'leaguePage' }),
-    resolveCompetitionSeason(BOTOLA_SEASON_OPENER_COMPETITION_ID, BOTOLA_SEASON_OPENER_YEAR),
-    getCachedBotolaProgramme(),
+    resolveCompetitionSeason(BOTOLA_SEASON_OPENER_COMPETITION_ID, year),
+    getCachedBotolaProgramme(year),
   ]);
-  const editionSuffix =
-    season.currentSeasonYear === BOTOLA_SEASON_OPENER_YEAR ? '' : `/${BOTOLA_SEASON_OPENER_YEAR}`;
+  const rounds = storedRounds.filter(({ roundNumber }) => roundNumber > 0);
+  const editionSuffix = season.currentSeasonYear === year ? '' : `/${year}`;
   const edition = botolaPublicPath(locale, editionSuffix);
   const dates = new Map(
     buildMatchweekOptions(
@@ -51,16 +48,30 @@ async function getPublishedProgramme(locale: Locale) {
       (n) => tLeague('roundNumber', { n }),
     ).map((round) => [round.roundNumber, round.rangeLabel]),
   );
-  return { edition, editionSuffix, dates, rounds, tLeague };
+  const archiveCalendars = season.seasons.filter(
+    ({ year: archiveYear, fixtureCount }) => isBotolaArchiveCalendarYear(archiveYear) && fixtureCount > 0,
+  );
+  return { edition, editionSuffix, dates, rounds, tLeague, archiveCalendars };
 }
 
-async function BotolaProgramme({ locale }: { locale: Locale }) {
+export async function BotolaSeasonOpenerPage({
+  locale,
+  year = BOTOLA_SEASON_OPENER_YEAR,
+}: {
+  locale: Locale;
+  year?: number;
+}) {
+  const isOpener = year === BOTOLA_SEASON_OPENER_YEAR;
+  const season = formatSeasonLabel(year);
   const [t, programme] = await Promise.all([
     getTranslations({ locale, namespace: 'botolaSeasonOpener' }),
-    getPublishedProgramme(locale),
+    getPublishedProgramme(locale, year),
   ]);
+  if (!isOpener && programme.rounds.length === 0) notFound();
+
   const labels = botolaPageContent(locale);
-  const calendarUrl = new URL(botolaSeasonOpenerPath(locale), BASE_URL).href;
+  const heading = isOpener ? t('h1') : t('archiveTitle', { season });
+  const calendarUrl = new URL(botolaCalendarPath(locale, year), BASE_URL).href;
   const leagueEntity = buildBotolaLeague(BASE_URL, locale, t('linkBotola'));
   const fixturesHref = botolaPublicPath(locale, `${programme.editionSuffix}/fixtures`);
   const standingsHref = botolaPublicPath(locale, `${programme.editionSuffix}/standings`);
@@ -68,14 +79,16 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
     { label: 'DimaScore', href: `/${locale}` },
     { label: t('linkMaroc'), href: countryDirectoryPath(locale, 'MA') },
     { label: t('linkBotola'), href: programme.edition },
-    { label: t('breadcrumb') },
+    { label: isOpener ? t('breadcrumb') : t('archiveBreadcrumb', { season }) },
   ];
 
   return (
     <div className="mx-auto w-full max-w-[800px] px-4 py-6">
       <SeoBreadcrumb segments={breadcrumbs} compact emitJsonLd={false} />
-      <h1 className="mt-2 text-2xl font-medium text-text-primary">{t('h1')}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('lead')}</p>
+      <h1 className="mt-2 text-2xl font-medium text-text-primary">{heading}</h1>
+      <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+        {isOpener ? t('lead') : t('archiveDescription', { season })}
+      </p>
 
       <section className="mt-6">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -91,29 +104,20 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
         {programme.rounds.length > 0 ? (
           <ul className="divide-y divide-border-subtle border-y border-border-subtle">
             {programme.rounds.map(({ roundNumber }) => {
-              const label = programme.tLeague('roundNumber', { n: roundNumber });
+              const label =
+                botolaRoundStageLabel(BOTOLA_SEASON_OPENER_COMPETITION_ID, year, roundNumber, locale) ??
+                programme.tLeague('roundNumber', { n: roundNumber });
               return (
-                <li
-                  key={roundNumber}
-                  className="flex flex-wrap items-center justify-between gap-x-4 px-2 text-sm"
-                >
+                <li key={roundNumber}>
                   <Link
-                    href={`${fixturesHref}?${MATCHWEEK_QUERY_PARAM}=${roundNumber}`}
+                    href={botolaRoundPath(locale, roundNumber, year)}
                     prefetch={false}
-                    className="flex min-h-11 flex-1 flex-wrap items-center gap-x-3 py-1 font-medium hover:underline"
+                    className="flex min-h-11 flex-wrap items-center gap-x-3 px-2 py-1 text-sm font-medium hover:underline"
                   >
                     <span>{label}</span>
                     <bdi className="font-normal text-text-secondary">
                       {programme.dates.get(roundNumber) || labels.roundDatesPending}
                     </bdi>
-                  </Link>
-                  <Link
-                    href={botolaRoundPath(locale, roundNumber, BOTOLA_SEASON_OPENER_YEAR)}
-                    prefetch={false}
-                    aria-label={`${labels.roundPage} · ${label}`}
-                    className="flex min-h-11 items-center text-xs text-text-secondary underline"
-                  >
-                    {labels.roundPage}
                   </Link>
                 </li>
               );
@@ -123,6 +127,25 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
           <p className="py-3 text-sm text-text-secondary">{t('fixturesEmpty')}</p>
         )}
       </section>
+
+      {isOpener && programme.archiveCalendars.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-medium text-text-primary">{t('archiveCalendars')}</h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {programme.archiveCalendars.map(({ year: archiveYear }) => (
+              <li key={archiveYear}>
+                <Link
+                  href={botolaCalendarPath(locale, archiveYear)}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center text-sm underline"
+                >
+                  <bdi>{formatSeasonLabel(archiveYear)}</bdi>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-6">
         <h2 className="text-lg font-medium text-text-primary">{t('standingsTitle')}</h2>
@@ -135,16 +158,18 @@ async function BotolaProgramme({ locale }: { locale: Locale }) {
         </Link>
       </section>
 
-      <section className="mt-6">
-        <h2 className="text-lg font-medium text-text-primary">{t('startDateTitle')}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('startDateBody')}</p>
-      </section>
+      {isOpener && (
+        <section className="mt-6">
+          <h2 className="text-lg font-medium text-text-primary">{t('startDateTitle')}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t('startDateBody')}</p>
+        </section>
+      )}
 
       <JsonLd
         graph={buildGraph(
           buildWebPage({
             url: calendarUrl,
-            name: t('h1'),
+            name: heading,
             locale,
             baseUrl: BASE_URL,
             hasBreadcrumb: true,

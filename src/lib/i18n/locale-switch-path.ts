@@ -5,6 +5,8 @@ import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import type { Locale } from '@/lib/i18n/config';
 import {
   BOTOLA_CALENDAR_PATHS,
+  botolaCalendarPath,
+  isBotolaArchiveCalendarYear,
   rewriteBotolaSeasonOpenerPath,
 } from '@/lib/seo/botola-calendar-urls';
 import { rewriteBotolaClassementPath } from '@/lib/seo/botola-classement';
@@ -69,6 +71,10 @@ function playerHash(hash: string, locale: Locale) {
 function localizedRendererPath(pathname: string, locale: Locale): string | null {
   if (pathname === '/ar/botola-tracker-preview') return botolaTrackerPath(locale);
   if (pathname === '/ar/botola-2026-render/calendar') return BOTOLA_CALENDAR_PATHS[locale];
+  const archiveYear = Number(
+    /^\/(?:ar|fr|en)\/botola-archive-calendar\/(\d{4})$/.exec(pathname)?.[1],
+  );
+  if (isBotolaArchiveCalendarYear(archiveYear)) return botolaCalendarPath(locale, archiveYear);
   const round = /^\/ar\/botola-2026-render\/round\/([1-9]\d*)$/.exec(pathname)?.[1];
   if (round) return botolaRoundPath(locale, round);
   const league =

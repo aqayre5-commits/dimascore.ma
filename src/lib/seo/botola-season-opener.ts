@@ -1,4 +1,4 @@
-import { BOTOLA_CALENDAR_PATHS, BOTOLA_COMPETITION_HUB } from './botola-calendar-urls';
+import { BOTOLA_COMPETITION_HUB, botolaCalendarPath } from './botola-calendar-urls';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 
@@ -32,15 +32,15 @@ export const BOTOLA_SEASON_OPENER_HIGHLIGHTS = [
 ] as const;
 
 export function botolaSeasonOpenerPath(locale: Locale): string {
-  return BOTOLA_CALENDAR_PATHS[locale];
+  return botolaCalendarPath(locale, BOTOLA_SEASON_OPENER_YEAR);
 }
 
-export function botolaSeasonOpenerHreflang(baseUrl: string): Record<string, string> {
+export function botolaSeasonOpenerHreflang(baseUrl: string, year = BOTOLA_SEASON_OPENER_YEAR): Record<string, string> {
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = new URL(botolaSeasonOpenerPath(loc), baseUrl).href;
+    languages[loc] = new URL(botolaCalendarPath(loc, year), baseUrl).href;
   }
-  languages['x-default'] = new URL(botolaSeasonOpenerPath(defaultLocale), baseUrl).href;
+  languages['x-default'] = new URL(botolaCalendarPath(defaultLocale, year), baseUrl).href;
   return languages;
 }
 

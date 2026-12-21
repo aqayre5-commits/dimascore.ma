@@ -1179,6 +1179,10 @@
     "empty": "Les calendriers des tournois sont actuellement indisponibles."
   },
   "botolaSeasonOpener": {
+    "archiveTitle": "Calendrier de la Botola Pro {season}",
+    "archiveDescription": "Consultez le calendrier de la Botola Pro {season} par journée. Chaque journée ouvre la liste de ses matchs et résultats.",
+    "archiveBreadcrumb": "Calendrier {season}",
+    "archiveCalendars": "Calendriers des saisons précédentes",
     "metaTitle": "Calendrier Botola Pro 2026/27 | Matchs et résultats",
     "metaDescription": "Consultez le calendrier de la Botola Pro Inwi 2026/27 par journée. Ouvrez une journée pour voir les horaires des matchs et les résultats disponibles.",
     "h1": "Calendrier de la Botola Pro 2026/2027",

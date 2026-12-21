@@ -1,3 +1,4 @@
+import { botolaCalendarPath, isBotolaArchiveCalendarYear } from '@/lib/seo/botola-calendar-urls';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import {
   canonicalCompetitionPath,
@@ -7,7 +8,6 @@ import {
 import { BOTOLA_URL_SEASON, botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
-  botolaSeasonOpenerPath,
 } from '@/lib/seo/botola-season-opener';
 import { Suspense, type ReactNode } from 'react';
 import { cacheLife } from 'next/cache';
@@ -515,9 +515,12 @@ export async function renderLeaguePage(
                 ? {
                     identity: labels.identity,
                     teams: labels.teams,
-                    programme: isBotolaPilot
-                      ? { href: botolaSeasonOpenerPath(locale), label: labels.programme }
-                      : undefined,
+                    programme:
+                      isBotolaPilot ||
+                      (isBotolaArchiveCalendarYear(seasonYear) &&
+                        rounds.some(({ roundNumber }) => roundNumber > 0))
+                        ? { href: botolaCalendarPath(locale, seasonYear), label: labels.programme }
+                        : undefined,
                     round: exactRound
                       ? {
                           previous:

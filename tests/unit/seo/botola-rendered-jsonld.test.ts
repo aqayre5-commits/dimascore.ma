@@ -9,6 +9,7 @@ import { BASE_URL } from '@/lib/constants/site';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { TeamSnapshot } from '@/lib/db/queries-hydrate';
 import type { JsonLdGraph } from '@/lib/seo/jsonld';
+import { botolaCalendarPath } from '@/lib/seo/botola-calendar-urls';
 import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
@@ -194,6 +195,21 @@ describe('rendered Botola Pro Calendar and Tracker JSON-LD', () => {
     expect(nodes.filter((node) => node['@id'] === leagueId)).toEqual([
       expect.objectContaining({ '@type': 'SportsOrganization' }),
     ]);
+  });
+
+  it.each(['ar', 'fr', 'en'] as const)('uses direct, season-specific URLs in the %s Calendars', async (locale) => {
+    for (const year of [2024, 2025, 2026]) {
+      const html = renderToStaticMarkup(await BotolaSeasonOpenerPage({ locale, year }));
+      expect(html).toContain(`href="${botolaRoundPath(locale, 10, year)}"`);
+      expect(html).toContain(`href="${botolaRoundPath(locale, 11, year)}"`);
+      expect(html).not.toContain('?matchweek=');
+      expect(html.includes('startDateBody')).toBe(year === 2026);
+      if (year === 2026) {
+        for (const archiveYear of [2024, 2025]) {
+          expect(html).toContain(`href="${botolaCalendarPath(locale, archiveYear)}"`);
+        }
+      }
+    }
   });
 
   it.each([2026, 2025])('connects the %i Tracker page with published data', async (year) => {

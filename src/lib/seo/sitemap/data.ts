@@ -30,6 +30,7 @@ import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
   botolaSeasonOpenerPath,
 } from '@/lib/seo/botola-season-opener';
+import { botolaCalendarPath, isBotolaArchiveCalendarYear } from '@/lib/seo/botola-calendar-urls';
 import { botolaClassementPath } from '@/lib/seo/botola-classement';
 import { botola2ClassementPath } from '@/lib/seo/botola-2-classement';
 import { botolaMatchsPath } from '@/lib/seo/botola-matchs';
@@ -363,6 +364,17 @@ async function staticEntries(): Promise<Entry[]> {
       }, undefined);
       const editionPath = (loc: Locale) => competitionEditionPath(primary, loc, year, currentYear);
       addCompetitionPath(editionPath, { priority: 0.7, changeFrequency: 'weekly', lastModified });
+      if (
+        id === BOTOLA_SEASON_OPENER_COMPETITION_ID &&
+        isBotolaArchiveCalendarYear(year) &&
+        stored.some(({ round_number }) => Number(round_number) > 0)
+      ) {
+        addCompetitionPath((loc) => botolaCalendarPath(loc, year), {
+          priority: 0.7,
+          changeFrequency: 'weekly',
+          lastModified,
+        });
+      }
       if (isDomesticLeague(primary)) {
         const sections = [];
         if (id !== 200 || year !== currentYear) sections.push('fixtures');

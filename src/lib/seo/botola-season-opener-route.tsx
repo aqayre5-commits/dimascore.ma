@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { isCompetitionEditionIndexable } from './competition-season-indexability';
-import { BOTOLA_URL_SEASON } from './botola-round-urls';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -9,31 +9,38 @@ import { BASE_URL } from '@/lib/constants/site';
 import { BotolaSeasonOpenerPage } from '@/components/seo/BotolaSeasonOpenerPage';
 import {
   BOTOLA_SEASON_OPENER_COMPETITION_ID,
+  BOTOLA_SEASON_OPENER_YEAR,
   botolaSeasonOpenerHreflang,
 } from '@/lib/seo/botola-season-opener';
 
 const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA' };
 
-export async function generateBotolaSeasonOpenerMetadata(locale: string): Promise<Metadata> {
+export async function generateBotolaSeasonOpenerMetadata(
+  locale: string,
+  year = BOTOLA_SEASON_OPENER_YEAR,
+): Promise<Metadata> {
   const typed = locale as Locale;
   const [t, indexable] = await Promise.all([
     getTranslations({ locale, namespace: 'botolaSeasonOpener' }),
-    isCompetitionEditionIndexable(BOTOLA_SEASON_OPENER_COMPETITION_ID, BOTOLA_URL_SEASON),
+    isCompetitionEditionIndexable(BOTOLA_SEASON_OPENER_COMPETITION_ID, year),
   ]);
-  const languages = botolaSeasonOpenerHreflang(BASE_URL);
+  const languages = botolaSeasonOpenerHreflang(BASE_URL, year);
   const pageUrl = languages[typed];
-  const title = t('metaTitle');
+  const isOpener = year === BOTOLA_SEASON_OPENER_YEAR;
+  const season = formatSeasonLabel(year);
+  const title = isOpener ? t('metaTitle') : t('archiveTitle', { season });
+  const description = isOpener ? t('metaDescription') : t('archiveDescription', { season });
 
   const ogImage = hubOgImage('botola-calendrier', locale, title);
 
   return {
     title: `${title} | DimaScore`,
-    description: t('metaDescription'),
+    description,
     alternates: { canonical: pageUrl, languages },
     robots: { index: indexable, follow: true },
     openGraph: {
       title,
-      description: t('metaDescription'),
+      description,
       url: pageUrl,
       siteName: 'DimaScore',
       locale: OG_LOCALE[typed],
@@ -43,7 +50,7 @@ export async function generateBotolaSeasonOpenerMetadata(locale: string): Promis
     twitter: {
       card: 'summary_large_image' as const,
       title,
-      description: t('metaDescription'),
+      description,
       images: ogImage.twitter,
     },
   };

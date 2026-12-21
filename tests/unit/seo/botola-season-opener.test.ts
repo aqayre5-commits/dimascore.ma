@@ -4,10 +4,12 @@ import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FixtureRow } from '@/components/shared/FixtureRow';
 import {
+  botolaCalendarPath,
   resolveBotolaCalendarPath,
   rewriteBotolaSeasonOpenerPath,
 } from '@/lib/seo/botola-calendar-urls';
 import { botolaRoundPath, parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
+import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 import { describe, expect, it } from 'vitest';
 import ar from '@/lib/i18n/messages/ar.json';
 import en from '@/lib/i18n/messages/en.json';
@@ -33,6 +35,35 @@ describe('botola season opener routes', () => {
     expect(botolaSeasonOpenerPath('ar')).toBe(
       '/ar/كرة-القدم/المغرب/البطولة-الاحترافية/2026/البرنامج',
     );
+  });
+
+  it.each([2024, 2025])('resolves and switches the %s archive Calendar in every language', (year) => {
+    const canonical = {
+      ar: `/ar/كرة-القدم/المغرب/البطولة-الاحترافية/${year}/البرنامج`,
+      fr: `/fr/football/maroc/botola-pro/${year}/calendrier`,
+      en: `/en/football/morocco/botola-pro/${year}/calendar`,
+    };
+    const languages = botolaSeasonOpenerHreflang('https://dimascore.ma', year);
+    for (const locale of ['ar', 'fr', 'en'] as const) {
+      const renderer = `/${locale}/botola-archive-calendar/${year}`;
+      expect(botolaCalendarPath(locale, year)).toBe(canonical[locale]);
+      expect(resolveBotolaCalendarPath(encodeURI(canonical[locale]))).toEqual({
+        locale,
+        canonical: canonical[locale],
+        renderer,
+        year,
+      });
+      expect(languages[locale]).toBe(encodeURI(`https://dimascore.ma${canonical[locale]}`));
+      expect(rewriteBotolaSeasonOpenerPath(canonical[locale], 'ar')).toBe(canonical.ar);
+      expect(localeSwitchPath({ pathname: renderer, search: '', hash: '' }, 'fr')).toBe(canonical.fr);
+      expect(resolveBotolaCalendarPath(renderer)).toBeNull();
+    }
+    expect(languages['x-default']).toBe(languages.ar);
+  });
+
+  it('leaves other competitions and unsupported archive editions alone', () => {
+    expect(resolveBotolaCalendarPath('/en/football/england/premier-league/2025/calendar')).toBeNull();
+    expect(resolveBotolaCalendarPath('/en/football/morocco/botola-pro/2023/calendar')).toBeNull();
   });
 
   it('maps hreflang with x-default to Arabic', () => {
