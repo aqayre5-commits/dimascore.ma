@@ -11,6 +11,12 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
 import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { hasChampionsLeagueCalendarData } from '@/lib/seo/champions-league-calendar-data';
+import {
+  CHAMPIONS_LEAGUE_ID,
+  championsLeagueLinkPath,
+} from '@/lib/seo/champions-league-link-urls';
+import { hasChampionsLeagueSectionData } from '@/lib/seo/champions-league-section-data';
 import { supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import {
   buildCompetitionHrefById,
@@ -152,6 +158,9 @@ const CUP_SCORER_PILOT_EDITIONS = new Map([
 
 interface DomesticCupOptions {
   legacyGroupStage?: boolean;
+  section?: 'fixtures' | 'stats';
+  heading?: string;
+  sectionHeading?: string;
 }
 
 export async function renderDomesticCupPage(
@@ -233,13 +242,24 @@ export async function renderDomesticCupPage(
       (competition.id === 2 && editionFormat?.groups != null) ||
       (!!options.legacyGroupStage && editionFormat?.leaguePhase == null));
   const phaseFormat = groupMode || qualifyingOnly ? null : (editionFormat?.leaguePhase ?? null);
-  const cupData = await getCachedCupData(
-    competition.id,
-    seasonYear,
-    locale,
-    phaseFormat != null || groupMode,
-    currentSeasonYear != null && seasonYear < currentSeasonYear,
-  );
+  const [cupData, championsLeagueCoverage] = await Promise.all([
+    getCachedCupData(
+      competition.id,
+      seasonYear,
+      locale,
+      phaseFormat != null || groupMode,
+      currentSeasonYear != null && seasonYear < currentSeasonYear,
+    ),
+    competition.id === CHAMPIONS_LEAGUE_ID
+      ? Promise.all([
+          hasChampionsLeagueCalendarData(seasonYear).catch(() => false),
+          options.section === 'fixtures' ||
+            hasChampionsLeagueSectionData(competition.id, seasonYear, 'fixtures').catch(() => false),
+          options.section === 'stats' ||
+            hasChampionsLeagueSectionData(competition.id, seasonYear, 'stats').catch(() => false),
+        ])
+      : undefined,
+  ]);
   const {
     rounds,
     fixtures,
@@ -317,8 +337,26 @@ export async function renderDomesticCupPage(
     .sort((first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id);
   const bracketHref =
     qualifyingOnly || supportsCompetitionBracket(competition.id) ? `${editionPath}/bracket` : null;
+  const [calendarAvailable, fixturesAvailable, statsAvailable] = championsLeagueCoverage ?? [];
+  const sectionHrefs = championsLeagueCoverage
+    ? {
+        fixtures: fixturesAvailable
+          ? championsLeagueLinkPath(locale, seasonYear, currentSeasonYear, 'fixtures')
+          : undefined,
+        stats: statsAvailable
+          ? championsLeagueLinkPath(locale, seasonYear, currentSeasonYear, 'stats')
+          : undefined,
+      }
+    : undefined;
+  const calendarLink = calendarAvailable
+    ? {
+        href: championsLeagueLinkPath(locale, seasonYear, currentSeasonYear, 'calendar'),
+        label: (await getTranslations({ locale, namespace: 'championsLeagueCalendar' }))('link'),
+      }
+    : undefined;
   const suffix = bracket ? '/bracket' : initialRoundSlug ? `/round/${initialRoundSlug}` : '';
-  const pageUrl = `${BASE_URL}${editionPath}${suffix}`;
+  const sectionHref = options.section ? sectionHrefs?.[options.section] : undefined;
+  const pageUrl = BASE_URL + (sectionHref ?? editionPath + suffix);
   const seasonLinks = Object.fromEntries(
     availableSeasons.map(({ year }) => [
       year,
@@ -332,7 +370,7 @@ export async function renderDomesticCupPage(
         graph={buildGraph(
           buildWebPage({
             url: pageUrl,
-            name: competitionHeading(competitionName, seasonLabel),
+            name: options.heading ?? competitionHeading(competitionName, seasonLabel),
             locale,
             baseUrl: BASE_URL,
             type: 'CollectionPage',
@@ -348,6 +386,7 @@ export async function renderDomesticCupPage(
             locale={locale}
             competitionId={competition.id}
             competitionName={competitionName}
+            heading={options.heading}
             logoSrc={logoSrc}
             invertLogo={invertLogo}
             countryName={countryName}
@@ -360,6 +399,10 @@ export async function renderDomesticCupPage(
             basePath={basePath}
             editionPath={editionPath}
             seasonLinks={seasonLinks}
+            section={options.section}
+            sectionHeading={options.sectionHeading}
+            sectionHrefs={sectionHrefs}
+            calendarLink={calendarLink}
             bracketHref={bracketHref}
             initialBracket={bracket}
             hashes={hashes}

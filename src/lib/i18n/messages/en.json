@@ -1173,6 +1173,12 @@
     "qualifiers": "Other qualifiers",
     "empty": "Tournament schedules are currently unavailable."
   },
+  "championsLeagueCalendar": {
+    "link": "Calendar",
+    "title": "UEFA Champions League {season} calendar",
+    "description": "Browse the UEFA Champions League {season} schedule by round, with direct links to fixtures and results.",
+    "roundDates": "Round dates"
+  },
   "premierLeagueCalendar": {
     "link": "Season calendar",
     "title": "Premier League {season} calendar",

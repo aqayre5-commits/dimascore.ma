@@ -1,6 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams } from '@/lib/db/queries';
@@ -85,6 +94,7 @@ export interface DomesticCupPageProps {
   locale: Locale;
   competitionId: number;
   competitionName: string;
+  heading?: string;
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
@@ -97,6 +107,10 @@ export interface DomesticCupPageProps {
   basePath: string;
   editionPath: string;
   seasonLinks: Record<number, string>;
+  section?: StandaloneCupSection;
+  sectionHeading?: string;
+  sectionHrefs?: Partial<Record<StandaloneCupSection, string>>;
+  calendarLink?: { href: string; label: string };
   bracketHref?: string | null;
   initialBracket?: boolean;
   hashes: CupTabHashes;
@@ -124,6 +138,27 @@ export interface DomesticCupPageProps {
 
 type LegacyStageTab = 'standings' | 'knockout';
 type TabKey = keyof CupTabHashes | LegacyStageTab;
+type StandaloneCupSection = 'fixtures' | 'stats';
+type CupTab = { key: TabKey; hash: string; label: string };
+
+function CupPanel({
+  activeSection,
+  name,
+  className,
+  children,
+}: {
+  activeSection?: StandaloneCupSection;
+  name: TabKey;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (activeSection && activeSection !== name) return null;
+  return (
+    <div data-pl-panel={name} className={className}>
+      {children}
+    </div>
+  );
+}
 
 function hashToKey(
   tabHashes: Readonly<Partial<Record<string, TabKey>>>,
@@ -147,6 +182,7 @@ export function DomesticCupPage({
   locale,
   competitionId,
   competitionName,
+  heading,
   logoSrc,
   invertLogo,
   countryName,
@@ -159,6 +195,10 @@ export function DomesticCupPage({
   basePath,
   editionPath,
   seasonLinks,
+  section,
+  sectionHeading,
+  sectionHrefs,
+  calendarLink,
   bracketHref,
   initialBracket = false,
   hashes,
@@ -299,6 +339,7 @@ export function DomesticCupPage({
   );
 
   const [tab, setTab] = useState<TabKey>(() => {
+    if (section) return section;
     if (initialBracket) return hasLegacyKnockout ? 'knockout' : defaultStagesTab;
     if (!initialRoundSlug) return 'overview';
     // Group-stage tournaments: a group matchday opens Fixtures; groups and the draw open Stages.
@@ -401,6 +442,7 @@ export function DomesticCupPage({
       ? stageSlug
       : defaultKnockoutSlug;
   useEffect(() => {
+    if (section) return;
     function apply() {
       const hash = window.location.hash.slice(1);
       const key = hashToKey(tabHashes, hash);
@@ -415,7 +457,7 @@ export function DomesticCupPage({
     apply();
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, [tabHashes]);
+  }, [section, tabHashes]);
 
   const select = useCallback(
     (key: TabKey) => {
@@ -430,7 +472,7 @@ export function DomesticCupPage({
     [hashes],
   );
 
-  const visibleTabs: { key: TabKey; hash: string; label: string }[] = [
+  const visibleTabs: CupTab[] = [
     { key: 'overview', hash: hashes.overview, label: t('overviewTab') },
     { key: 'fixtures', hash: hashes.fixtures, label: t('viewFixtures') },
     ...(hasTable
@@ -459,13 +501,20 @@ export function DomesticCupPage({
     ...(clubs.length > 0 ? [{ key: 'teams' as const, hash: hashes.teams, label: teamsLabel }] : []),
   ];
 
+  function tabHref({ key, hash }: CupTab) {
+    if ((key === 'fixtures' || key === 'stats') && sectionHrefs?.[key]) {
+      return sectionHrefs[key];
+    }
+    if (section) return key === 'overview' ? editionPath : `${editionPath}#${hash}`;
+  }
+
   function onTabKey(e: KeyboardEvent, index: number) {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     const right = locale === 'ar' ? -1 : 1;
     const offset = e.key === 'ArrowRight' ? right : -right;
     const next = (index + offset + visibleTabs.length) % visibleTabs.length;
-    select(visibleTabs[next].key);
+    if (!tabHref(visibleTabs[next])) select(visibleTabs[next].key);
     e.currentTarget.parentElement?.querySelectorAll<HTMLAnchorElement>('.pl-tab')[next]?.focus();
   }
 
@@ -503,7 +552,7 @@ export function DomesticCupPage({
       current={activeRound?.slug ?? roundSlug}
       options={fixtureOptions}
       hrefFor={hrefFor}
-      onSelect={selectRound}
+      onSelect={section ? undefined : selectRound}
     />
   );
   const stagePicker = (
@@ -604,6 +653,7 @@ export function DomesticCupPage({
       <CompetitionIdentity
         competitionId={competitionId}
         name={competitionName}
+        heading={heading}
         logoSrc={logoSrc}
         invertLogo={invertLogo}
         countryName={countryName}
@@ -618,25 +668,37 @@ export function DomesticCupPage({
       />
 
       <div ref={rootRef} className="pl-panels" data-tab={tab} data-pl-tabs suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: initScript(tabHashes) }} />
+        {!section && <script dangerouslySetInnerHTML={{ __html: initScript(tabHashes) }} />}
         <nav className="pl-tabs" aria-label={competitionName}>
-          {visibleTabs.map((item, i) => (
-            <a
-              key={item.key}
-              href={`#${item.hash}`}
-              className="pl-tab"
-              data-pl-tab={item.key}
-              aria-current={tab === item.key ? 'page' : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                select(item.key);
-              }}
-              onKeyDown={(e) => onTabKey(e, i)}
-            >
-              {item.label}
-            </a>
-          ))}
+          {visibleTabs.map((item, i) => {
+            const href = tabHref(item);
+            return (
+              <Link
+                key={item.key}
+                href={href ?? `#${item.hash}`}
+                prefetch={false}
+                className="pl-tab"
+                data-pl-tab={item.key}
+                aria-current={tab === item.key ? 'page' : undefined}
+                onClick={(e) => {
+                  if (href) return;
+                  e.preventDefault();
+                  select(item.key);
+                }}
+                onKeyDown={(e) => onTabKey(e, i)}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
+        {calendarLink && (
+          <div className="pl-context-links">
+            <Link href={calendarLink.href} className="pl-context-link" prefetch={false}>
+              {calendarLink.label}
+            </Link>
+          </div>
+        )}
         {qualifyingOnly && <p className="cup-note">{tCup('afconU23QualifyingNotice')}</p>}
         {currentQualificationHref && (
           <p className="cup-note">
@@ -646,7 +708,11 @@ export function DomesticCupPage({
           </p>
         )}
 
-        <div data-pl-panel="overview" className={xi?.view ? 'pl-matchweek-panel' : undefined}>
+        <CupPanel
+          activeSection={section}
+          name="overview"
+          className={xi?.view ? 'pl-matchweek-panel' : undefined}
+        >
           <div className="pl-layout pl-overview">
             <section className="pl-feature">
               {featured ? (
@@ -730,12 +796,17 @@ export function DomesticCupPage({
               </div>
             )}
           </div>
-        </div>
+        </CupPanel>
 
-        <div data-pl-panel="fixtures">
+        <CupPanel activeSection={section} name="fixtures">
           <div className="pl-mobile-top">{whenRail}</div>
           <div className="pl-layout">
             <div className="pl-main">
+              {section === 'fixtures' && sectionHeading && (
+                <div className="pl-head">
+                  <h2>{sectionHeading}</h2>
+                </div>
+              )}
               <div className="ds-fixture-toolbar cup-controls">
                 <CompetitionFixtureFilters value={filter} onChange={setFilter} />
                 {roundPicker}
@@ -783,9 +854,9 @@ export function DomesticCupPage({
               {phaseSummary}
             </aside>
           </div>
-        </div>
+        </CupPanel>
 
-        <div data-pl-panel="stages">
+        <CupPanel activeSection={section} name="stages">
           <div className="pl-mobile-top">{whenRail}</div>
           {bracketHref && !initialBracket && tab !== 'standings' && (
             <div className="pl-head">
@@ -867,13 +938,18 @@ export function DomesticCupPage({
               </aside>
             </div>
           )}
-        </div>
+        </CupPanel>
 
         {showStats && (
-          <div data-pl-panel="stats">
+          <CupPanel activeSection={section} name="stats">
             <div className="pl-mobile-top">{whenRail}</div>
             <div className="pl-layout">
               <div className="pl-main pl-stats-boards">
+                {section === 'stats' && sectionHeading && (
+                  <div className="pl-head">
+                    <h2>{sectionHeading}</h2>
+                  </div>
+                )}
                 <StatsBoard
                   scorers={mapScorers(topScorers)}
                   assists={mapAssists(topAssists)}
@@ -886,9 +962,9 @@ export function DomesticCupPage({
               </div>
               <aside className="pl-side pl-aux-desktop">{whenRail}</aside>
             </div>
-          </div>
+          </CupPanel>
         )}
-        {clubs.length > 0 && (
+        {!section && clubs.length > 0 && (
           <div data-pl-panel="teams">
             <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
           </div>

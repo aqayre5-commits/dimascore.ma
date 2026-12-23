@@ -1,3 +1,4 @@
+import { championsLeagueLinkPath } from '@/lib/seo/champions-league-link-urls';
 import { switchBotolaFixtureLocale } from '@/lib/seo/match-slug';
 import { botolaRoundPath, parseBotolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { LEAGUE_TAB_HASHES } from '@/lib/competitions/league-navigation';
@@ -71,6 +72,13 @@ function playerHash(hash: string, locale: Locale) {
 function localizedRendererPath(pathname: string, locale: Locale): string | null {
   if (pathname === '/ar/botola-tracker-preview') return botolaTrackerPath(locale);
   if (pathname === '/ar/botola-2026-render/calendar') return BOTOLA_CALENDAR_PATHS[locale];
+  const champions =
+    /^\/(?:ar|fr|en)\/champions-league-view\/(calendar|fixtures|stats)\/(current|[1-9]\d{3})$/.exec(pathname);
+  if (champions) {
+    const section = champions[1] as 'calendar' | 'fixtures' | 'stats';
+    const year = champions[2] === 'current' ? null : Number(champions[2]);
+    return championsLeagueLinkPath(locale, year, null, section);
+  }
   const archiveYear = Number(
     /^\/(?:ar|fr|en)\/botola-archive-calendar\/(\d{4})$/.exec(pathname)?.[1],
   );

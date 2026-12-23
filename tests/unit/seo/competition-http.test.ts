@@ -3,6 +3,7 @@ import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
 import { competitionAlternates, rewriteCompetitionPath } from '@/lib/seo/competition-canonical';
 import { competitionFixtureRoundSlug, competitionRoundSlugs } from '@/lib/seo/competition-rounds';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
+import { localeSwitchPath } from '@/lib/i18n/locale-switch-path';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { premierLeagueCalendarPath } from '@/lib/seo/premier-league-calendar-urls';
@@ -130,7 +131,7 @@ describe('Premier League season calendars', () => {
     expect(await resolve('/en/competition/england/premier-league/2030/calendar')).toEqual({
       kind: 'missing',
     });
-    expect(await resolve('/en/competition/europe/uefa-champions-league/2026/calendar')).toEqual({
+    expect(await resolve('/en/competition/europe/uefa-europa-league/2026/calendar')).toEqual({
       kind: 'missing',
     });
     expect(
@@ -150,6 +151,55 @@ describe('Premier League season calendars', () => {
       dropSeasonQuery: true,
       status: 308,
     });
+  });
+});
+
+describe('Champions League calendar and section routes', () => {
+  const resolveSection = (path: string, query = '', coverage = true) =>
+    resolveCompetitionRequest(
+      path,
+      new URLSearchParams(query),
+      loadSeasons,
+      loadRounds,
+      async () => coverage,
+    );
+
+  it.each(['ar', 'fr', 'en'] as const)('keeps every section in its edition in %s', async (locale) => {
+    const base = `/${locale}/competition/europe/uefa-champions-league`;
+    for (const year of [2024, 2025, 2026]) {
+      for (const section of ['calendar', 'fixtures', 'stats'] as const) {
+        const dated = year !== 2026 || section === 'calendar';
+        const path = `${base}${dated ? `/${year}` : ''}/${section}`;
+        const renderer = `/${locale}/champions-league-view/${section}/${dated ? year : 'current'}`;
+        expect(await resolveSection(path)).toEqual({ kind: 'view', pathname: renderer, locale });
+        expect(localeSwitchPath({ pathname: renderer, search: '', hash: '' }, 'en')).toBe(
+          path.replace(/^\/[^/]+/, '/en'),
+        );
+      }
+    }
+  });
+
+  it('redirects season aliases directly and preserves the fallback for unavailable sections', async () => {
+    expect(await resolveSection(`${UCL}/calendar`)).toEqual({
+      kind: 'redirect',
+      pathname: `${UCL}/2026/calendar`,
+      dropSeasonQuery: false,
+      status: 307,
+    });
+    expect(await resolveSection(`${UCL}/fixtures`, 'season=2025')).toEqual({
+      kind: 'redirect',
+      pathname: `${UCL}/2025/fixtures`,
+      dropSeasonQuery: true,
+      status: 308,
+    });
+    expect(await resolveSection(`${UCL}/stats`, '', false)).toEqual({
+      kind: 'redirect',
+      pathname: UCL,
+      dropSeasonQuery: false,
+      status: 301,
+    });
+    expect(await resolveSection(`${UCL}/2030/stats`)).toEqual({ kind: 'missing' });
+    expect(await resolveSection(`${UCL}/2024/bracket`)).toBeNull();
   });
 });
 

@@ -1,5 +1,7 @@
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { premierLeagueCalendarPath } from './premier-league-calendar-urls';
+import { CHAMPIONS_LEAGUE_ID, championsLeagueLinkPath } from './champions-league-link-urls';
+import type { Locale } from '@/lib/i18n/config';
 import { BOTOLA_URL_SEASON, botolaRoundPath, parseBotolaRoundPath } from './botola-round-urls';
 import { botolaPublicPath } from './botola-public-routes';
 import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from './botola-season-opener';
@@ -31,13 +33,24 @@ import type { SeasonSnapshot } from './competition-season-redirect';
 type Resolution =
   | { kind: 'missing' }
   | { kind: 'unavailable' }
+  | { kind: 'view'; pathname: string; locale: Locale }
   | { kind: 'redirect'; pathname: string; dropSeasonQuery: boolean; status: 301 | 307 | 308 };
 
 const MISSING = { kind: 'missing' } as const;
 const COMPETITION_PREFIX = /^\/(fr|en|ar)\/(?:competition|competitions|leagues)(?:\/|$)/;
 const LEAF = /^(?:\/(\d{4}))?(?:\/(bracket|round\/([^/]+)))?$/;
+const CHAMPIONS_LEAGUE_SECTION = /^\/(?:([1-9]\d{3})\/)?(calendar|fixtures|stats)$/;
 // Next appends a base-36 suffix to metadata files inside a route group.
 const OPEN_GRAPH_IMAGE = /^\/opengraph-image(?:-[a-z0-9]{1,6})?(?:\/[^/]+)?$/;
+
+async function loadChampionsLeagueSection(year: number, section: 'calendar' | 'fixtures' | 'stats') {
+  if (section === 'calendar') {
+    const { hasChampionsLeagueCalendarData } = await import('./champions-league-calendar-data');
+    return hasChampionsLeagueCalendarData(year);
+  }
+  const { hasChampionsLeagueSectionData } = await import('./champions-league-section-data');
+  return hasChampionsLeagueSectionData(CHAMPIONS_LEAGUE_ID, year, section);
+}
 
 export function competitionPublicSeasons(
   competitionId: number,
@@ -67,6 +80,7 @@ export async function resolveCompetitionRequest(
   query: URLSearchParams,
   loadSeasons: typeof lookupSeasonSnapshot = lookupSeasonSnapshot,
   loadRounds: typeof lookupCompetitionRounds = lookupCompetitionRounds,
+  loadChampionsLeagueData: typeof loadChampionsLeagueSection = loadChampionsLeagueSection,
 ): Promise<Resolution | null> {
   const botolaRound = parseBotolaRoundPath(pathname);
   if (!botolaRound && !COMPETITION_PREFIX.test(pathname) && !parseCompetitionPath(pathname)) {
@@ -107,6 +121,33 @@ export async function resolveCompetitionRequest(
         return MISSING;
       }
       return redirect(premierLeagueCalendarPath(locale, year), query.has('season'));
+    } catch {
+      return { kind: 'unavailable' };
+    }
+  }
+
+  const championsSection =
+    competitionId === CHAMPIONS_LEAGUE_ID ? CHAMPIONS_LEAGUE_SECTION.exec(suffix) : null;
+  if (championsSection) {
+    const section = championsSection[2] as 'calendar' | 'fixtures' | 'stats';
+    const requestedYear = championsSection[1] ?? query.get('season');
+    if (requestedYear != null && !/^[1-9]\d{3}$/.test(requestedYear)) return MISSING;
+    try {
+      const { currentYear, years } = competitionPublicSeasons(competitionId, await loadSeasons(competitionId));
+      const year = requestedYear == null ? currentYear : Number(requestedYear);
+      if (year == null || !years.includes(year)) return MISSING;
+      if (await loadChampionsLeagueData(year, section)) {
+        const target = championsLeagueLinkPath(locale, year, currentYear, section);
+        const floatingAlias =
+          section === 'calendar' ? requestedYear == null : year === currentYear && requestedYear != null;
+        const rendererYear = section !== 'calendar' && year === currentYear ? 'current' : year;
+        return redirect(target, query.has('season'), floatingAlias ? 307 : 308) ?? {
+          kind: 'view',
+          pathname: `/${locale}/champions-league-view/${section}/${rendererYear}`,
+          locale,
+        };
+      }
+      // Undated Fixtures and Stats aliases still lead to the hub without section data.
     } catch {
       return { kind: 'unavailable' };
     }

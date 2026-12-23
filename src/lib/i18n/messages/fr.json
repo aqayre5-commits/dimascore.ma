@@ -1178,6 +1178,12 @@
     "qualifiers": "Autres qualifications",
     "empty": "Les calendriers des tournois sont actuellement indisponibles."
   },
+  "championsLeagueCalendar": {
+    "link": "Calendrier",
+    "title": "Calendrier de la Ligue des champions {season}",
+    "description": "Consultez les dates de chaque tour de la Ligue des champions {season} et accédez aux matchs et aux résultats.",
+    "roundDates": "Dates des tours"
+  },
   "premierLeagueCalendar": {
     "link": "Calendrier de la saison",
     "title": "Calendrier de la Premier League {season}",
