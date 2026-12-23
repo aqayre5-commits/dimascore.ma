@@ -86,23 +86,21 @@ describe('renderSitemapIndex', () => {
   });
 });
 
-it('advertises and validates the paged active fixture feed separately from the archive', () => {
+it('lists match months and retires the overlapping active chunks', () => {
   const chunks = planChunks({
     teams: 0,
     players: 0,
-    activeMatches: CHUNK_SIZE + 1,
-    matchesByMonth: [{ month: '2026-12', count: 30 }],
+    matchesByMonth: [
+      { month: '2026-12', count: CHUNK_SIZE + 1 },
+      { month: '2027-01', count: 30 },
+    ],
   });
   expect(chunks.map((chunk) => chunk.id)).toEqual([
     'static',
-    'matches-active',
-    'matches-active-1',
+    'matches-2027-01',
     'matches-2026-12',
+    'matches-2026-12-1',
   ]);
-  expect(parseChunkId('matches-active-1')).toEqual({
-    kind: 'active-matches',
-    id: 'matches-active-1',
-    page: 1,
-  });
-  expect(parseChunkId('matches-active-0')).toBeNull();
+  expect(parseChunkId('matches-active')).toBeNull();
+  expect(parseChunkId('matches-active-1')).toBeNull();
 });

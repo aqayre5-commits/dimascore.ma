@@ -54,11 +54,6 @@ type Entry = MetadataRoute.Sitemap[number];
 const baseUrl = BASE_URL;
 
 /** Real per-fixture change time, never in the future. Unqualified columns → FROM fixtures. */
-const ACTIVE_MATCH_WINDOW = sql`
-  fixtures.kickoff_at >= NOW() - INTERVAL '14 days'
-  AND fixtures.kickoff_at < NOW() + INTERVAL '14 days'
-`;
-
 const FIXTURE_LASTMOD = sql`LEAST(GREATEST(updated_at, COALESCE(details_synced_at, updated_at)), NOW())`;
 
 const COMPETITION_TIERS: { priority: number; ids: number[] }[] = [
@@ -146,7 +141,7 @@ async function getTeamLastmodMap(): Promise<Map<number, Date | undefined>> {
 // ── Counts → chunk plan ──
 
 export async function getSitemapChunks(): Promise<SitemapChunk[]> {
-  const [teamRows, playerRows, monthRows, activeRows] = await Promise.all([
+  const [teamRows, playerRows, monthRows] = await Promise.all([
     rows<{ n: number | string }>(
       sql`SELECT COUNT(*) AS n FROM teams WHERE ${teamIndexableSitemapCondition}`,
     ),
@@ -158,21 +153,17 @@ export async function getSitemapChunks(): Promise<SitemapChunk[]> {
       FROM fixtures
       WHERE ${matchIndexableSitemapCondition}
       GROUP BY 1`),
-    rows<{ n: number | string }>(sql`
-      SELECT COUNT(*) AS n FROM fixtures
-      WHERE ${ACTIVE_MATCH_WINDOW} AND ${matchIndexableSitemapCondition}`),
   ]);
   return planChunks({
     teams: Number(teamRows[0]?.n ?? 0),
     players: Number(playerRows[0]?.n ?? 0),
-    activeMatches: Number(activeRows[0]?.n ?? 0),
     matchesByMonth: monthRows.map((r) => ({ month: r.month, count: Number(r.n) })),
   });
 }
 
 /** Chunk list + a real lastmod per chunk, for the sitemap index. */
 export async function getSitemapIndexEntries(): Promise<{ id: string; lastModified?: Date }[]> {
-  const [chunks, monthLm, globalLm, activeLm] = await Promise.all([
+  const [chunks, monthLm, globalLm] = await Promise.all([
     getSitemapChunks(),
     rows<{ month: string; lm: string | Date | null }>(sql`
       SELECT to_char(kickoff_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month, MAX(${FIXTURE_LASTMOD}) AS lm
@@ -182,18 +173,13 @@ export async function getSitemapIndexEntries(): Promise<{ id: string; lastModifi
     rows<{ lm: string | Date | null }>(
       sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
     ),
-    rows<{ lm: string | Date | null }>(sql`
-      SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures
-      WHERE ${ACTIVE_MATCH_WINDOW} AND ${matchIndexableSitemapCondition}`),
   ]);
   const byMonth = new Map(monthLm.map((r) => [r.month, toDate(r.lm)]));
   const global = toDate(globalLm[0]?.lm);
-  const active = toDate(activeLm[0]?.lm);
   return chunks.map((c) => ({
     id: c.id,
     // Paged match months share the month's lastmod; static/teams/players move with live data.
-    lastModified:
-      c.kind === 'matches' ? byMonth.get(c.month) : c.kind === 'active-matches' ? active : global,
+    lastModified: c.kind === 'matches' ? byMonth.get(c.month) : global,
   }));
 }
 
@@ -559,13 +545,8 @@ async function playerEntries(page: number): Promise<Entry[]> {
   );
 }
 
-function matchMonth(month: string): SQL {
+async function matchEntries(month: string, page: number): Promise<Entry[]> {
   const { start, end } = monthRange(month);
-  return sql`fixtures.kickoff_at >= ${start.toISOString()}::timestamptz
-    AND fixtures.kickoff_at < ${end.toISOString()}::timestamptz`;
-}
-
-async function matchEntries(window: SQL, page: number): Promise<Entry[]> {
   const list = await rows<{
     id: number | string;
     home_slug: string | null;
@@ -576,7 +557,9 @@ async function matchEntries(window: SQL, page: number): Promise<Entry[]> {
     FROM fixtures
     LEFT JOIN teams ht ON ht.id = fixtures.home_team_id
     LEFT JOIN teams aw ON aw.id = fixtures.away_team_id
-    WHERE ${window} AND ${matchIndexableSitemapCondition}
+    WHERE fixtures.kickoff_at >= ${start.toISOString()}::timestamptz
+      AND fixtures.kickoff_at < ${end.toISOString()}::timestamptz
+      AND ${matchIndexableSitemapCondition}
     ORDER BY fixtures.id
     LIMIT ${CHUNK_SIZE} OFFSET ${page * CHUNK_SIZE}`);
   return list.flatMap((m) => {
@@ -598,8 +581,6 @@ export async function getChunkEntries(chunk: SitemapChunk): Promise<Entry[]> {
     case 'players':
       return playerEntries(chunk.page);
     case 'matches':
-      return matchEntries(matchMonth(chunk.month), chunk.page);
-    case 'active-matches':
-      return matchEntries(ACTIVE_MATCH_WINDOW, chunk.page);
+      return matchEntries(chunk.month, chunk.page);
   }
 }
