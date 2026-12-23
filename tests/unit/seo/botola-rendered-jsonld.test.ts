@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { renderLeaguePage } from '@/app/[locale]/(app)/competition/[country]/[tournament]/render-league-page';
 import { CompetitionTrackerPage } from '@/components/league/tracker/CompetitionTrackerPage';
+import type { CompetitionPageProps } from '@/components/league/template/CompetitionPage';
 import { BotolaSeasonOpenerPage } from '@/components/seo/BotolaSeasonOpenerPage';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
 import { BASE_URL } from '@/lib/constants/site';
@@ -14,8 +16,9 @@ import { botolaRoundPath } from '@/lib/seo/botola-round-urls';
 import { botolaTrackerPath } from '@/lib/seo/botola-tracker-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
 
-const { fixturesByEdition } = vi.hoisted(() => ({
+const { fixturesByEdition, renderCompetition } = vi.hoisted(() => ({
   fixturesByEdition: new Map<number, FixtureWithTeams[]>(),
+  renderCompetition: vi.fn<(props: CompetitionPageProps) => null>(() => null),
 }));
 
 vi.mock('next/cache', () => ({ cacheLife: () => undefined }));
@@ -56,7 +59,7 @@ vi.mock('@/lib/db/queries/league', () => ({
 vi.mock('@/components/chrome/SeoBreadcrumb', () => ({ SeoBreadcrumb: () => null }));
 vi.mock('@/components/match/centre/font', () => ({ mcFont: { variable: '' } }));
 vi.mock('@/components/league/template/CompetitionPage', () => ({
-  CompetitionPage: () => null,
+  CompetitionPage: renderCompetition,
   LeagueStatsPanel: () => null,
 }));
 vi.mock('@/components/league/template/PremierLeagueMatchweek', () => ({
@@ -174,6 +177,60 @@ describe('rendered Botola Pro matchweek JSON-LD', () => {
     expect(html).toContain(`"about":{"@id":"${BASE_URL}/#competition-200"}`);
     expect(html).not.toContain('"@type":"ItemList"');
     expect(html).not.toContain('"mainEntity"');
+  });
+});
+
+describe('Premier League Calendar and matchweek navigation', () => {
+  it.each([
+    ['ar', 2026],
+    ['fr', 2025],
+    ['en', 2024],
+  ] as const)('links the %s %i Overview and Fixtures to the same edition', async (locale, year) => {
+    const premier = {
+      ...competition,
+      id: PREMIER_LEAGUE_ID,
+      slug: 'premier-league',
+      countryCode: 'GB-ENG',
+    };
+    const premierEntry = resolveCompetitionEntry(premier.slug)!;
+    const root = `/${locale}/competition/england/premier-league`;
+    const edition = year === 2026 ? root : `${root}/${year}`;
+
+    renderToStaticMarkup(
+      await renderLeaguePage(premier, premierEntry, locale, locale, String(year)),
+    );
+    expect(renderCompetition.mock.lastCall?.[0].calendarLink?.href).toBe(
+      `${root}/${year}/calendar`,
+    );
+
+    renderToStaticMarkup(
+      await renderLeaguePage(premier, premierEntry, locale, locale, String(year), undefined, {
+        section: 'fixtures',
+        selectedMatchweek: 11,
+      }),
+    );
+    expect(renderCompetition.mock.lastCall?.[0]).toMatchObject({
+      calendarLink: { href: `${root}/${year}/calendar` },
+      roundPageHrefs: { 10: `${edition}/round/10`, 11: `${edition}/round/11` },
+      selectedMatchweek: 11,
+    });
+
+    for (const [round, neighbor, direction] of [
+      [10, 11, 'next'],
+      [11, 10, 'previous'],
+    ] as const) {
+      renderToStaticMarkup(
+        await renderLeaguePage(premier, premierEntry, locale, locale, String(year), String(round)),
+      );
+      const roundPage = renderCompetition.mock.lastCall?.[0];
+      expect(roundPage?.section).toBe('fixtures');
+      expect(roundPage?.defaultRound).toBe(round);
+      expect(roundPage?.calendarLink?.href).toBe(`${root}/${year}/calendar`);
+      expect(roundPage?.sectionHrefs?.fixtures).toBe(`${edition}/fixtures`);
+      expect(Object.entries(roundPage?.roundNavigation ?? {}).filter(([, href]) => href)).toEqual([
+        [direction, `${edition}/round/${neighbor}`],
+      ]);
+    }
   });
 });
 

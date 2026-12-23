@@ -1,3 +1,5 @@
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import { premierLeagueCalendarPath } from './premier-league-calendar-urls';
 import { BOTOLA_URL_SEASON, botolaRoundPath, parseBotolaRoundPath } from './botola-round-urls';
 import { botolaPublicPath } from './botola-public-routes';
 import { BOTOLA_SEASON_OPENER_COMPETITION_ID } from './botola-season-opener';
@@ -93,6 +95,22 @@ export async function resolveCompetitionRequest(
           status: migratingBotola && status !== 307 ? 301 : status,
         }
       : null;
+
+  const calendar = /^\/([1-9]\d{3})\/calendar$/.exec(suffix);
+  if (competitionId === PREMIER_LEAGUE_ID && calendar) {
+    const year = Number(calendar[1]);
+    try {
+      const { years } = competitionPublicSeasons(competitionId, await loadSeasons(competitionId));
+      if (!years.includes(year)) return MISSING;
+      const { type, rounds } = await loadRounds(competitionId, year);
+      if (type !== 'League' || !rounds.some(({ roundNumber }) => (roundNumber ?? 0) > 0)) {
+        return MISSING;
+      }
+      return redirect(premierLeagueCalendarPath(locale, year), query.has('season'));
+    } catch {
+      return { kind: 'unavailable' };
+    }
+  }
 
   const leagueSection = isDomesticLeague(entry) && parseLeagueSection(suffix);
   if (leagueSection) {

@@ -85,8 +85,9 @@ export interface CompetitionPageProps {
     identity: string;
     teams: string;
     programme?: { href: string; label: string };
-    round?: { previous?: string; next?: string };
   };
+  calendarLink?: { href: string; label: string };
+  roundNavigation?: { previous?: string; next?: string };
   logoSrc: string | null;
   invertLogo: boolean;
   countryName: string | null;
@@ -165,6 +166,8 @@ export function CompetitionPage({
   competitionName,
   heading,
   botolaContent,
+  calendarLink,
+  roundNavigation,
   logoSrc,
   invertLogo,
   countryName,
@@ -227,7 +230,7 @@ export function CompetitionPage({
   const selectedDay = days.includes(day)
     ? day
     : defaultDayKey(patched, timeZone ? now : new Date(), timeZone);
-  const usesMatchweekNavigation = section === 'fixtures' && !botolaContent?.round;
+  const usesMatchweekNavigation = section === 'fixtures' && !roundNavigation;
   const [round, setRound] = useState(selectedMatchweek ?? defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
 
@@ -248,11 +251,11 @@ export function CompetitionPage({
     (usesMatchweekNavigation
       ? matchweeks.find((w) => w.roundNumber === defaultRound)
       : undefined) ??
-    (botolaContent?.round ? undefined : matchweeks[0]);
+    (roundNavigation ? undefined : matchweeks[0]);
   const fixtureRound = usesMatchweekNavigation ? (currentWeek?.roundNumber ?? defaultRound) : round;
   const tvMatchweek =
     currentWeek && currentWeek.roundNumber > 0 ? currentWeek.roundNumber : undefined;
-  const FixtureDateHeading = roundPageHrefs && !fixturesHeading ? 'h2' : 'h3';
+  const FixtureDateHeading = (roundNavigation || roundPageHrefs) && !fixturesHeading ? 'h2' : 'h3';
   const roundPageHref =
     usesMatchweekNavigation && tvMatchweek != null
       ? competitionId === LEAGUE_IDS.BOTOLA_PRO_1
@@ -334,9 +337,10 @@ export function CompetitionPage({
   );
 
   const showProvisionalNote = !isPremierLeague;
-  const programmeLink = botolaContent?.programme && (
-    <Link href={botolaContent.programme.href} className="pl-context-link" prefetch={false}>
-      {botolaContent.programme.label}
+  const programme = botolaContent?.programme ?? calendarLink;
+  const programmeLink = programme && (
+    <Link href={programme.href} className="pl-context-link" prefetch={false}>
+      {programme.label}
     </Link>
   );
   const viewFixtures = botolaContent && sectionHrefs?.fixtures && dayFixtures.length > 0 && (
@@ -502,15 +506,15 @@ export function CompetitionPage({
             <div className="pl-mobile-top">{rail}</div>
             <div className="pl-layout">
               <div className="pl-main">
-                {botolaContent?.round ? (
+                {roundNavigation ? (
                   <nav className="pl-round-context" aria-label={t('round')}>
-                    {botolaContent.round.previous && (
-                      <Link href={botolaContent.round.previous} prefetch={false}>
+                    {roundNavigation.previous && (
+                      <Link href={roundNavigation.previous} prefetch={false}>
                         {t('prevRound')}
                       </Link>
                     )}
-                    {botolaContent.round.next && (
-                      <Link href={botolaContent.round.next} prefetch={false}>
+                    {roundNavigation.next && (
+                      <Link href={roundNavigation.next} prefetch={false}>
                         {t('nextRound')}
                       </Link>
                     )}

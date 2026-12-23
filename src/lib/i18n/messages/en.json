@@ -1173,6 +1173,13 @@
     "qualifiers": "Other qualifiers",
     "empty": "Tournament schedules are currently unavailable."
   },
+  "premierLeagueCalendar": {
+    "link": "Season calendar",
+    "title": "Premier League {season} calendar",
+    "description": "Browse the Premier League {season} calendar by matchweek, with direct links to fixtures and results.",
+    "matchweeks": "Matchweek dates",
+    "datesPending": "Dates to be confirmed"
+  },
   "botolaSeasonOpener": {
     "archiveTitle": "Botola Pro {season} season calendar",
     "archiveDescription": "Browse the Botola Pro {season} calendar by matchweek. Open a matchweek to see its fixtures and results.",

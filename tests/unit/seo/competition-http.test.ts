@@ -4,6 +4,8 @@ import { competitionAlternates, rewriteCompetitionPath } from '@/lib/seo/competi
 import { competitionFixtureRoundSlug, competitionRoundSlugs } from '@/lib/seo/competition-rounds';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { LEAGUE_IDS } from '@/lib/constants/canonical-ids';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import { premierLeagueCalendarPath } from '@/lib/seo/premier-league-calendar-urls';
 
 const year = (value: number, isCurrent = false) => ({ year: value, fixtureCount: 42, isCurrent });
 const loadSeasons = async (id: number) => ({
@@ -17,6 +19,7 @@ const loadSeasons = async (id: number) => ({
   ],
 });
 const leagueIds = new Set<number>([
+  PREMIER_LEAGUE_ID,
   LEAGUE_IDS.BOTOLA_PRO_1,
   LEAGUE_IDS.BOTOLA_2,
   LEAGUE_IDS.ALGERIA_LIGUE_1,
@@ -111,6 +114,43 @@ describe('2027 AFCON U23 qualifying links', () => {
       expect(await resolveRound(`${base}/bracket`)).toBeNull();
     },
   );
+});
+
+describe('Premier League season calendars', () => {
+  it.each(['ar', 'fr', 'en'] as const)('serves three dated calendars in %s', async (locale) => {
+    for (const season of [2024, 2025, 2026]) {
+      const path = `/${locale}/competition/england/premier-league/${season}/calendar`;
+      expect(premierLeagueCalendarPath(locale, season)).toBe(path);
+      expect(await resolve(path)).toBeNull();
+      expect(rewriteCompetitionPath(path, 'en')).toBe(premierLeagueCalendarPath('en', season));
+    }
+  });
+
+  it('keeps existing seasons and non-Premier calendars outside this route', async () => {
+    expect(await resolve('/en/competition/england/premier-league/2030/calendar')).toEqual({
+      kind: 'missing',
+    });
+    expect(await resolve('/en/competition/europe/uefa-champions-league/2026/calendar')).toEqual({
+      kind: 'missing',
+    });
+    expect(
+      await resolveCompetitionRequest(
+        premierLeagueCalendarPath('en', 2024),
+        new URLSearchParams(),
+        loadSeasons,
+        async () => ({ type: 'League', rounds: [], groupLabels: [] }),
+      ),
+    ).toEqual({ kind: 'missing' });
+  });
+
+  it('keeps a calendar on its explicit season when normalizing aliases', async () => {
+    expect(await resolve('/fr/competitions/england/premier-league/2024/calendar', 'season=2026')).toEqual({
+      kind: 'redirect',
+      pathname: premierLeagueCalendarPath('fr', 2024),
+      dropSeasonQuery: true,
+      status: 308,
+    });
+  });
 });
 
 describe('competition routing before streaming', () => {

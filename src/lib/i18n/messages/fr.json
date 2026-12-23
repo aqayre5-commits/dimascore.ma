@@ -1178,6 +1178,13 @@
     "qualifiers": "Autres qualifications",
     "empty": "Les calendriers des tournois sont actuellement indisponibles."
   },
+  "premierLeagueCalendar": {
+    "link": "Calendrier de la saison",
+    "title": "Calendrier de la Premier League {season}",
+    "description": "Consultez le calendrier de la Premier League {season} et retrouvez les matchs et résultats de chaque journée.",
+    "matchweeks": "Dates des journées",
+    "datesPending": "Dates à confirmer"
+  },
   "botolaSeasonOpener": {
     "archiveTitle": "Calendrier de la Botola Pro {season}",
     "archiveDescription": "Consultez le calendrier de la Botola Pro {season} par journée. Chaque journée ouvre la liste de ses matchs et résultats.",
